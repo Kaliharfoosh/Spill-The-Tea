@@ -51,6 +51,8 @@ api/index.js               Vercel serverless entry (wraps the Express app); must
 backend/
   app.js                   Express API: routes, security headers (all access checks go here)
   server.js                Local dev server (npm run dev); Vercel uses api/index.js instead
+  log.js                   Safe logging (logSafe), request IDs, generic error replies
+  *.test.js                Tests (npm test, Node's built-in test runner)
   db/connection.js         Neon (production) / PGlite (local) database connection
   db/schema.js             Tables
   db/seed.js               Demo data (inserted only into an empty database)

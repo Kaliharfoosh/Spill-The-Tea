@@ -38,7 +38,9 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
    at rest; keys come from env vars, never from the database or the repo.
 5. Passwords: bcrypt, cost factor >= 12, minimum length 12. MFA: TOTP (speakeasy + qrcode), with
    replay protection, step-up before sensitive changes, and hashed single-use recovery codes.
-6. Never log post authors, reporter identities, passwords, codes or decrypted sensitive data.
+6. Never log post authors, reporter identities, passwords, codes or decrypted sensitive data. Log only
+   through `logSafe()` from `backend/log.js` (it redacts those fields and strips newlines), never with
+   `console.*` directly. Errors reach clients only as `{ error, requestId }` via `errorHandler`.
 7. Never expose exact post timestamps to clients; use the fuzzy time labels.
 8. Reports store a hashed reporter tag, never a reporter id.
 9. Secrets only in `.env` / Vercel env vars. `.env` is git-ignored.

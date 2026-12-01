@@ -3,10 +3,14 @@
 
 import express from 'express';
 import { query, getDb } from './db/connection.js';
+import { requestId, errorHandler, publicMessage } from './log.js';
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '20kb' }));
+
+// Order matters: the request ID and the security headers come BEFORE body parsing, so even a
+// request rejected for bad JSON gets an ID and the headers on its error reply.
+app.use(requestId);
 
 // Security headers. HSTS tells browsers to only ever use HTTPS (TLS in transit).
 app.use((req, res, next) => {
@@ -18,6 +22,8 @@ app.use((req, res, next) => {
   });
   next();
 });
+
+app.use(express.json({ limit: '20kb' }));
 
 app.get('/api/health', async (req, res) => {
   const db = await getDb();
@@ -49,11 +55,9 @@ app.get('/api/posts', async (req, res) => {
   res.json(rows.map(({ created_at, ...post }) => ({ ...post, when: fuzzyTime(created_at) })));
 });
 
-app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+app.use('/api', (req, res) => res.status(404).json({ error: publicMessage(404), requestId: req.id }));
 
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: 'Something spilled on our side' });
-});
+// Generic replies to the client, details only in the server log (see backend/log.js).
+app.use(errorHandler);
 
 export default app;
