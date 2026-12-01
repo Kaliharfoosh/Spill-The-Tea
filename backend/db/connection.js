@@ -9,14 +9,27 @@ import { seed } from './seed.js';
 
 let dbPromise;
 
+// Timeouts (WP 1.7, ASVS-API-01). A slow or stuck query must not hold a serverless function
+// (and a database connection) until Vercel kills it at maxDuration (10 s, see vercel.json).
+// statement_timeout is enforced by Postgres itself, so it cancels the query on the server too.
+// Note: PGlite (local) ignores statement_timeout; it is proven against real Postgres in CI.
+export const STATEMENT_TIMEOUT_MS = 5000;
+export const CONNECT_TIMEOUT_MS = 5000;
+
+export function poolOptions(connectionString) {
+  return {
+    connectionString,
+    ssl: { rejectUnauthorized: true }, // TLS in transit: app server -> database
+    max: 3,
+    statement_timeout: STATEMENT_TIMEOUT_MS, // Postgres cancels any query running longer
+    connectionTimeoutMillis: CONNECT_TIMEOUT_MS, // give up if the database can't be reached
+  };
+}
+
 async function connect() {
   if (process.env.DATABASE_URL) {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: true }, // TLS in transit: app server -> database
-      max: 3,
-    });
+    const pool = new pg.Pool(poolOptions(process.env.DATABASE_URL));
     // Create tables + demo data on first start. The advisory lock stops two
     // serverless instances starting at once from seeding twice.
     const client = await pool.connect();

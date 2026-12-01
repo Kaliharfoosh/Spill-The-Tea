@@ -48,10 +48,12 @@ See [SECURITY.md](SECURITY.md); please don't open a public issue.
   pull_request_template.md PR checklist (privacy rules, controls, build log)
 .zap/rules.tsv             Accepted ZAP findings, each with a reason
 api/index.js               Vercel serverless entry (wraps the Express app); must stay in api/
+vercel.json                Vercel build, security headers for the page, 10 s function limit
 backend/
   app.js                   Express API: routes, security headers (all access checks go here)
   server.js                Local dev server (npm run dev); Vercel uses api/index.js instead
   log.js                   Safe logging (logSafe), request IDs, generic error replies
+  securityHeaders.js       Security headers for API answers (the page gets the same via vercel.json)
   *.test.js                Tests (npm test, Node's built-in test runner)
   db/connection.js         Neon (production) / PGlite (local) database connection
   db/schema.js             Tables

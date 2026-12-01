@@ -16,9 +16,24 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # Tests need no database service: with DATABASE_URL unset, the app uses PGlite
-    # (Postgres in WASM), a throwaway database that exists only for this run.
+    # App tests use PGlite (Postgres in WASM): with DATABASE_URL unset, nothing else is needed.
     # Never set DATABASE_URL here: CI must not touch the real Neon database.
+    # PGlite ignores statement_timeout, so a throwaway real Postgres is started for the timeout
+    # test (backend/db/timeout.test.js). It exists only for this run; its password is CI-only.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:ci-only-password@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
 

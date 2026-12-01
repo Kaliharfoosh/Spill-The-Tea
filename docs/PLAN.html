@@ -604,6 +604,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <ul>
                 <li>Only <code>/api</code> responses get security headers today; the React page gets none. Add the same headers to a <code>headers</code> block in <code>vercel.json</code> for every path. Moaaz's WP 3.3 later adds CSP and Permissions-Policy in both places.</li>
                 <li>Timeouts: <code>maxDuration</code> for the API function in <code>vercel.json</code>, and a Postgres <code>statement_timeout</code> (5 s) on every connection.</li>
+                <li><b>Built 1 Dec</b> on <code>habiba</code>: one header list in <code>backend/securityHeaders.js</code>, mirrored in <code>vercel.json</code>, with a test that fails if they drift. <code>maxDuration</code> 10 s, <code>statement_timeout</code> 5 s, connect timeout 5 s, local server timeouts. Found while building: PGlite ignores <code>statement_timeout</code>, so CI now starts a throwaway Postgres to prove the cancel.</li>
               </ul>
               <dl><dt>Files</dt><dd><code>vercel.json</code>, <code>backend/db/connection.js</code></dd><dt>Needs</dt><dd>Nothing. Start now.</dd><dt>Done when</dt><dd><code>curl -I</code> on <code>/</code> and on <code>/api/health</code> of the preview both show HSTS, nosniff and Referrer-Policy; a deliberately slow query is cancelled.</dd><dt>Controls</dt><dd>ASVS-HDR-01, HDR-02, API-01</dd></dl>
             </div>
