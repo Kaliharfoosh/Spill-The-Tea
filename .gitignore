@@ -1,5 +1,6 @@
 node_modules/
 dist/
+build/
 .pglite/
 .vercel/
 .env
@@ -7,4 +8,5 @@ dist/
 !.env.example
 *.log
 .idea/
+.vscode/
 .DS_Store
