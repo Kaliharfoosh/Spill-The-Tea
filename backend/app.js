@@ -4,6 +4,7 @@
 import express from 'express';
 import { query, getDb } from './db/connection.js';
 import { requestId, errorHandler, publicMessage } from './log.js';
+import { securityHeaders } from './securityHeaders.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -12,16 +13,8 @@ app.disable('x-powered-by');
 // request rejected for bad JSON gets an ID and the headers on its error reply.
 app.use(requestId);
 
-// Security headers. HSTS tells browsers to only ever use HTTPS (TLS in transit).
-app.use((req, res, next) => {
-  res.set({
-    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-    'Cache-Control': 'no-store',
-  });
-  next();
-});
+// Security headers (list in backend/securityHeaders.js; the React page gets the same ones from vercel.json).
+app.use(securityHeaders);
 
 app.use(express.json({ limit: '20kb' }));
 
