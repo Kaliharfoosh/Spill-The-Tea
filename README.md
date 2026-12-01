@@ -1,5 +1,7 @@
 # 🫖 Spill The Tea
 
+[![CI](https://github.com/Kaliharfoosh/Spill-The-Tea/actions/workflows/ci.yml/badge.svg)](https://github.com/Kaliharfoosh/Spill-The-Tea/actions/workflows/ci.yml)
+
 An anonymous campus "tea" and confessions board, built as a privacy-hardened mini-application
 for the BUE Data Privacy module (26CSCN26H).
 
@@ -27,11 +29,24 @@ To use the real cloud database instead, copy `.env.example` to `.env` and fill i
 2. In the Vercel project: **Storage → Create Database → Neon** (free plan) and connect it.
    This adds `DATABASE_URL` to the project automatically. Then redeploy.
 3. Tables and demo data are created automatically on the first request.
-4. Every push to `main` redeploys automatically.
+4. Every merge to `main` redeploys production automatically; pull requests get preview deploys.
+5. Secrets (database URL, keys) are added only in Vercel's environment-variable settings, never in
+   files in this repo.
+
+## Contributing
+
+Work on your own branch and open a pull request; `main` is protected and CI (`test` + `secrets`)
+must be green before merging. See [CONTRIBUTING.md](CONTRIBUTING.md). Found a security problem?
+See [SECURITY.md](SECURITY.md); please don't open a public issue.
 
 ## Project layout
 
 ```
+.github/
+  workflows/ci.yml         CI on every PR and push to main: tests, npm audit, build, gitleaks
+  workflows/zap-baseline.yml  Manual passive ZAP scan of the live site
+  pull_request_template.md PR checklist (privacy rules, controls, build log)
+.zap/rules.tsv             Accepted ZAP findings, each with a reason
 api/index.js               Vercel serverless entry (wraps the Express app); must stay in api/
 backend/
   app.js                   Express API: routes, security headers (all access checks go here)
@@ -43,9 +58,11 @@ frontend/
   index.html               Page shell
   vite.config.js           Vite config; proxies /api to the local API on :3001
   src/                     React app (App.jsx, main.jsx, styles.css)
-docs/                      Delivery plan (PLAN.html) and team task briefs (TASKS.md)
+docs/                      Delivery plan (PLAN.html), team task briefs (TASKS.md)
 evidence/                  Screenshots and command output for the report
 CLAUDE.md                  Project rules (also read by Claude Code)
+CONTRIBUTING.md            Branch, pull request and CI workflow
+SECURITY.md                How to report a vulnerability privately
 BUILD_LOG.md               Who built what, and why
 ```
 
