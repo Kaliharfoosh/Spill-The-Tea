@@ -2,15 +2,18 @@
 
 Each task lives in its own files, so the three of us can work in parallel without merge conflicts.
 
-**How to work**
-1. Get the latest code into your branch: `git checkout mayan` (or `moaaz` / `habiba`), then
-   `git pull origin main`.
-2. Make your changes and test them with `npm run dev`.
+**How to work** (full rules in `CONTRIBUTING.md`)
+1. Get the latest code into your branch: `git switch main && git pull`, then
+   `git switch mayan` (or `moaaz` / `habiba`) and `git merge main`.
+2. Make your changes and test them: `npm test`, `npm run build`, and try it with `npm run dev`.
 3. Commit and push your branch. Vercel builds a preview of it.
-4. Open a **Pull Request** into `main` and merge it yourself whenever you're ready. Any merge button
-   works. Every merge to `main` deploys to the live site.
-5. Add a line to `BUILD_LOG.md` for what you built.
-6. Using Claude in WebStorm? Tell it: *"Do Task A from docs/TASKS.md"*. It already reads
+4. Open a **Pull Request** into `main` and fill in the template. Without the `gh` CLI, use
+   `https://github.com/Kaliharfoosh/Spill-The-Tea/pull/new/<your-branch>`.
+5. Wait for CI to be green (`test` and `secrets`), explain the change to a teammate in two minutes,
+   then merge it yourself. GitHub needs no approval, but `main` blocks direct and force pushes.
+   Every merge to `main` deploys to the live site.
+6. Add a line to `BUILD_LOG.md` for what you built.
+7. Using Claude in WebStorm? Tell it: *"Do Task A from docs/TASKS.md"*. It already reads
    `CLAUDE.md` for the project rules.
 
 ---
@@ -101,6 +104,43 @@ section 4 of the proposal as your starting list.
 - Posting (goes to `brewing`), Moderator approve/hide, reactions, reports
 - Then: TOTP MFA, and wiring in Mayan's `crypto.js`
 - Later: the "new cups served" banner, Spill Inspection console, `attack.sh`
+
+---
+
+## Task D: Habiba (with Claude), security standards hardening (branch: `habiba`)
+
+Added 1 Dec 2026. We adopted our security standards (OWASP ASVS Level 2 + an OWASP/NIST spec) as
+the baseline. Every control was checked against `docs/PLAN.html`; Habiba keeps the
+control-by-control coverage table. **All added work is Habiba's**, so nobody else's task changes.
+Full details for each work package (WP) are in `docs/PLAN.html`.
+
+**Start now (they depend on nothing):**
+- WP 1.5 Request IDs and safe errors (`backend/log.js`)
+- WP 1.6 Security checks on every PR (`.github/workflows/security.yml`, PR template with a "Controls:" line)
+- WP 1.7 Security headers on the React page too (`vercel.json`) and timeouts. Today only `/api` gets headers.
+- WP 1.8 Input validation with `zod` (`backend/validate.js`, `backend/schemas.js`)
+
+**With the schema (WP 1.3):**
+- WP 1.9 Rate limiter stored in the database, IPs only as HMAC hashes
+- WP 1.10 Database triggers for allowed status changes, append-only `audit_log`, restricted Neon role
+
+**Inside Habiba's own WPs:** status-change checks in `requirePerm()` (1.2); `__Host-sid` cookie, password
+rules, change-password route, session timeouts and revocation (2.1); CSRF header and no CORS (2.5).
+
+**On top of teammates' work. Wait for their PR to merge and give them a heads-up before touching their files:**
+| WP | Builds on | What |
+|---|---|---|
+| 1.11 | Mayan's crypto module (1.4) | GCM additional data per field; `IDENTITY_KEY` + `CONTENT_KEY` |
+| 2.6 | Mayan's audit log (2.4) | Log logins, MFA, 403s, validation anomalies, exports; cup events never carry an actor |
+| 2.7 | Moaaz's attack suite (2.3) | 413 / 415 / 429 / CSRF / smuggled-field checks, every role × route |
+| 3.5 | Mayan's TOTP MFA (3.1) | Replay protection, step-up, 8 hashed recovery codes |
+| 4.4 | Moaaz's k-anonymity (4.1, 4.2) | Homogeneity check; export Admin-only, 1 per hour, logged without filters |
+| 5.5 | Moaaz's runbook (5.1) | Scenario C (key exposure) and D (k too low); rotate both keys |
+
+**Throughout:** WP 6.6, keep the standards coverage table current as each WP merges.
+
+**Teammates:** nothing to do differently, except Moaaz's WP 3.3 now puts CSP and Permissions-Policy in
+`vercel.json` as well as `backend/app.js`.
 
 ---
 
