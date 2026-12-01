@@ -584,6 +584,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
                 <li>Every request gets a random ID (<code>crypto.randomUUID()</code>), returned in an <code>X-Request-Id</code> header.</li>
                 <li>The error handler replies <code>{ error, requestId }</code> only. Stack traces and database errors go to the server log, never to the client.</li>
                 <li>A <code>logSafe()</code> helper strips newlines and control characters and drops password, cookie, authorization, code and secret fields before anything is logged.</li>
+                <li><b>Built 1 Dec</b> on <code>habiba</code>: 16 tests. Found while building: Node's JSON parser copies part of a broken body into its error message, so 4xx errors log only the error type, never the message. The request ID and security headers now run before body parsing, so rejected requests get them too.</li>
               </ul>
               <dl><dt>Files</dt><dd><code>backend/app.js</code> (error handler), <code>backend/log.js</code>, <code>backend/log.test.js</code></dd><dt>Needs</dt><dd>Nothing. Start now.</dd><dt>Done when</dt><dd>A forced error returns only the generic message and an ID; a test proves <code>logSafe</code> removes a password and a newline.</dd><dt>Controls</dt><dd>00 rule 5, ASVS-LOG-02, spec 5.1</dd></dl>
             </div>
