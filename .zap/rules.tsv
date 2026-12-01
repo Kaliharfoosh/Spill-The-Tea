@@ -1,0 +1,1 @@
+# rule id	IGNORE|WARN|FAIL	reason (every IGNORE must say why). Add a row per accepted finding after the first scan.

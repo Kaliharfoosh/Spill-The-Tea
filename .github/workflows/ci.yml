@@ -1,0 +1,60 @@
+# CI: runs on every pull request and on every push to main.
+# Job "test":    installs everything, runs the tests, checks for vulnerable packages, builds.
+# Job "secrets": scans the whole git history for leaked passwords or keys (gitleaks).
+# Both jobs are required by the "protect-main" ruleset, so nothing merges while either is red.
+# No real secrets are used here.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read # the workflow's token can only read the repo
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Tests need no database service: with DATABASE_URL unset, the app uses PGlite
+    # (Postgres in WASM), a throwaway database that exists only for this run.
+    # Never set DATABASE_URL here: CI must not touch the real Neon database.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Check packages for known vulnerabilities
+        run: npm audit --audit-level=high
+
+      # Standards 00 rule 3 (output encoding): React escapes text by default, so these
+      # are the only ways to inject raw HTML or code. Fail if any appear in the frontend.
+      - name: Block dangerous HTML sinks
+        run: |
+          if grep -rnE "dangerouslySetInnerHTML|\.innerHTML\s*=|\beval\(" frontend/src; then
+            echo "::error::Dangerous HTML sink found (see lines above). Render text through React instead."
+            exit 1
+          fi
+
+      - name: Build
+        run: npm run build --if-present
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so old commits are scanned too
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
