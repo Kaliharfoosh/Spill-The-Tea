@@ -1,4 +1,4 @@
-// Database schema, version 2 (WP 1.3). Kept as a JS string (not a .sql file) so Vercel bundles it
+// Database schema, version 3 (WP 1.3, 1.10). Kept as a JS string (not a .sql file) so Vercel bundles it
 // with the serverless function automatically. Diagram and reasons: docs/data-model.md.
 //
 // Privacy notes (see CLAUDE.md):
@@ -9,16 +9,21 @@
 // - Columns ending in _enc hold AES-256-GCM ciphertext ("v1:iv:tag:ct", Mayan's crypto module,
 //   WP 1.4); columns ending in _hash hold HMAC blind indexes. Nothing in this file encrypts: the
 //   routes do (WP 3.2).
-// - posts.content is still plain text: it becomes content_enc in WP 3.2, when the crypto module
-//   exists. Renaming it earlier would give a column called "encrypted" that holds plain text.
-// - Not here yet: posts.flagged (team decision pending), the status-change and append-only
-//   triggers and the restricted database role (WP 1.10).
+// - posts.content is still plain text: it becomes content_enc in WP 3.2, when routes start
+//   encrypting. Renaming it earlier would give a column called "encrypted" that holds plain text.
+// - Cup times are stored rounded down to the hour (threat I2, timing correlation), by trigger.
+// - WP 1.10: triggers allow only legal cup status changes and keep audit_log append-only, even for
+//   SQL typed by hand. On Neon the app connects as a restricted role (docs/db-roles.md).
+// - Not here yet: posts.flagged (team decision pending).
 //
 // Tables are created with IF NOT EXISTS, which never changes a table that is already there. So a
 // database still on an older version is refused at start-up (checkSchemaVersion) instead of half
 // working. Neon only holds demo data, so we reset rather than migrate: `npm run db:reset -- --yes`.
+// The app builds tables only in an EMPTY database; after that it never runs CREATE, so on Neon it can
+// connect as a role that isn't allowed to create or drop anything.
 
-export const SCHEMA_VERSION = 2;
+// v3: cup times rounded to the hour; status-change and append-only triggers; app role grants.
+export const SCHEMA_VERSION = 3;
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -77,11 +82,11 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS posts (
   id          SERIAL PRIMARY KEY,
   content     TEXT NOT NULL,                  -- becomes content_enc in WP 3.2
-  author_tag  TEXT UNIQUE,                    -- HMAC(PEPPER, user_id:post_id); empty for seed cups
+  author_tag  TEXT UNIQUE,                    -- authorTag(): HMAC(PEPPER, "author:" + user_id + ":" + post_id); empty for seed cups
   status      TEXT NOT NULL DEFAULT 'brewing'
               CHECK (status IN ('brewing','served','drained')),
   verdict     TEXT CHECK (verdict IN ('steeped','weak')),
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),  -- never sent to clients; fuzzy labels only
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),  -- rounded to the hour by posts_guard; never sent to clients
   -- A cup still brewing can't carry a verdict. (A served cup that is later drained keeps its
   -- verdict. WP 1.10's trigger also stops verdicts being given to anything but served cups.)
   CONSTRAINT no_verdict_while_brewing CHECK (verdict IS NULL OR status <> 'brewing')
@@ -167,6 +172,64 @@ CREATE TABLE IF NOT EXISTS campus_stats (
   PRIMARY KEY (age_band, faculty, study_year, gender, role)
 );
 
+-- ---------- WP 1.10: rules the database enforces itself ----------
+-- These hold even for SQL typed by hand or a buggy route. requirePerm() checks the same rules first
+-- (backend/permissions.js STATUS_CHANGES), so a user sees a clean 403 instead of a database error.
+
+-- Cups: a new cup starts brewing with no verdict; status moves only brewing -> served / drained and
+-- served -> drained; verdicts change only on a served cup; time and author tag never change.
+-- Time is rounded down to the hour, so a cup's time can't be matched to who was online (threat I2).
+CREATE OR REPLACE FUNCTION posts_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'brewing' OR NEW.verdict IS NOT NULL THEN
+      RAISE EXCEPTION 'a new cup must start brewing, with no verdict' USING ERRCODE = 'check_violation';
+    END IF;
+    NEW.created_at := date_trunc('hour', NEW.created_at);
+    RETURN NEW;
+  END IF;
+
+  IF NEW.created_at IS DISTINCT FROM OLD.created_at OR NEW.author_tag IS DISTINCT FROM OLD.author_tag THEN
+    RAISE EXCEPTION 'a cup''s time and author tag never change' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.status <> OLD.status AND NOT (
+       (OLD.status = 'brewing' AND NEW.status IN ('served', 'drained'))
+    OR (OLD.status = 'served' AND NEW.status = 'drained')) THEN
+    RAISE EXCEPTION 'a cup cannot go from % to %', OLD.status, NEW.status USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.verdict IS DISTINCT FROM OLD.verdict AND (OLD.status <> 'served' OR NEW.status <> 'served') THEN
+    RAISE EXCEPTION 'verdicts are given only to served cups' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER posts_guard BEFORE INSERT OR UPDATE ON posts
+  FOR EACH ROW EXECUTE FUNCTION posts_guard();
+
+-- Audit log: rows can be added, never changed or removed (ASVS-LOG-02). The restricted app role also
+-- has no UPDATE/DELETE grant on it, so it can't disable this trigger either.
+CREATE OR REPLACE FUNCTION audit_log_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_log is append-only' USING ERRCODE = 'insufficient_privilege';
+END $$;
+CREATE OR REPLACE TRIGGER audit_log_no_change BEFORE UPDATE OR DELETE ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION audit_log_append_only();
+CREATE OR REPLACE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON audit_log
+  FOR EACH STATEMENT EXECUTE FUNCTION audit_log_append_only();
+
+-- Restricted app role (docs/db-roles.md). Only where the role exists (Neon); PGlite has none.
+-- The app may read and write app tables, but not change audit_log or schema_version, and it can't
+-- CREATE, DROP or ALTER anything because it doesn't own the tables.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'spill_app') THEN
+    GRANT USAGE ON SCHEMA public TO spill_app;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO spill_app;
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO spill_app;
+    REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM spill_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON schema_version FROM spill_app;
+  END IF;
+END $$;
+
 INSERT INTO schema_version (version) VALUES (${SCHEMA_VERSION}) ON CONFLICT DO NOTHING;
 `;
 
@@ -174,17 +237,19 @@ INSERT INTO schema_version (version) VALUES (${SCHEMA_VERSION}) ON CONFLICT DO N
 export const RESET = `
 DROP TABLE IF EXISTS campus_stats, audit_log, rate_limits, recovery_codes, sessions, reports,
   reaction_marks, reactions, posts, users, schema_version CASCADE;
+DROP FUNCTION IF EXISTS posts_guard(), audit_log_append_only() CASCADE;
 `;
 
-// Run BEFORE applying SCHEMA. An empty database is fine (SCHEMA creates everything). A database
-// built by an older version of this file is refused with instructions, because IF NOT EXISTS would
-// leave its old tables in place and the app would fail later in confusing ways.
+// Run at start-up. Returns true for an EMPTY database (the caller then applies SCHEMA) and false for
+// one already on this version (the caller must not run SCHEMA: on Neon the app role can't CREATE).
+// A database built by an older version of this file is refused with instructions, because IF NOT
+// EXISTS would leave its old tables in place and the app would fail later in confusing ways.
 export async function checkSchemaVersion(db) {
   const { rows } = await db.query(
     `SELECT to_regclass('public.users') IS NOT NULL AS has_users,
             to_regclass('public.schema_version') IS NOT NULL AS has_version`,
   );
-  if (!rows[0].has_users) return;
+  if (!rows[0].has_users) return true;
 
   let version = 1; // version 1 had no schema_version table
   if (rows[0].has_version) {
@@ -197,4 +262,5 @@ export async function checkSchemaVersion(db) {
         'It holds demo data only, so reset it: npm run db:reset -- --yes (see docs/data-model.md)',
     );
   }
+  return false;
 }
