@@ -49,6 +49,24 @@ export const STATUS_CHANGES = Object.freeze({
     ['served', 'drained'],
   ]),
   'cups:verdict': Object.freeze([['served', 'served']]),
+  // A Spiller may edit a cup only while it is still brewing. Editing a served cup would let new
+  // text go live without a Moderator ever seeing it (moderation bypass, threat T-2).
+  'cups:edit-own': Object.freeze([['brewing', 'brewing']]),
+});
+
+// Which role changes a permission may make, as [current role, new role] pairs. The current role
+// always comes from the database. Admin is never in this table: the one seeded Admin signs in with a
+// password, students sign in with Google, and the database's one_way_to_sign_in constraint refuses
+// to turn one into the other. So nobody can be made Admin, or stop being Admin, through the app.
+const STUDENT_ROLES = ROLES.filter((r) => r !== 'admin');
+export const ROLE_CHANGES = Object.freeze({
+  // A Moderator can only promote a Sipper to Witness. Without the "from" check, "promote to Witness"
+  // aimed at a Verifier or a Moderator would quietly demote them (threat E2).
+  'users:promote-witness': Object.freeze([['sipper', 'witness']]),
+  // An Admin can move a student between any two student roles.
+  'users:manage': Object.freeze(
+    STUDENT_ROLES.flatMap((from) => STUDENT_ROLES.filter((to) => to !== from).map((to) => Object.freeze([from, to]))),
+  ),
 });
 
 // Does this role have this permission? Unknown roles and unknown permissions are always "no"
@@ -66,6 +84,13 @@ export function canChange(role, perm, from, to) {
   return allowed.some(([f, t]) => f === from && t === to);
 }
 
+// May a user with role `actorRole` change someone from `fromRole` to `toRole` using this permission?
+export function canChangeRole(actorRole, perm, fromRole, toRole) {
+  if (!can(actorRole, perm)) return false;
+  const allowed = Object.hasOwn(ROLE_CHANGES, perm) ? ROLE_CHANGES[perm] : [];
+  return allowed.some(([f, t]) => f === fromRole && t === toRole);
+}
+
 export function needsMfa(role) {
   return MFA_ROLES.includes(role);
 }
@@ -74,15 +99,25 @@ export function needsMfa(role) {
 //
 //   app.get('/api/queue', requirePerm('queue:read'), handler);
 //   app.post('/api/cups/:id/serve', requirePerm('cups:moderate', { to: 'served', statusOf }), handler);
+//   app.post('/api/users/:id/role', validate(...), requirePerm('users:manage', { roleOf, newRoleOf }), handler);
 //
 // - 401 when nobody is logged in (req.user is set by the session middleware, WP 2.1).
 // - 403 when the role lacks the permission, or the permission name doesn't exist.
 // - With `to`, the route also passes `statusOf(req)`, which reads the cup's CURRENT status from the
 //   database. 404 if there is no such cup, 403 if this change isn't allowed from that status.
-export function requirePerm(perm, { to, statusOf } = {}) {
+// - With `roleOf` (reads the target user's CURRENT role from the database) and `newRoleOf` (the
+//   requested role, from req.valid after validate()): 404 if there is no such user, 403 if this
+//   role change isn't in ROLE_CHANGES.
+export function requirePerm(perm, { to, statusOf, roleOf, newRoleOf } = {}) {
+  // Programming mistakes, caught when the app starts rather than on the first request.
   if (to !== undefined && typeof statusOf !== 'function') {
-    // A programming mistake, caught when the app starts rather than on the first request.
     throw new Error(`requirePerm('${perm}'): a status change needs a statusOf(req) function`);
+  }
+  // users:promote-witness does nothing but change a role, so it always needs the role check.
+  // users:manage also covers non-role actions (disabling an account), so there the route opts in.
+  const roleChange = perm === 'users:promote-witness' || roleOf !== undefined || newRoleOf !== undefined;
+  if (roleChange && (typeof roleOf !== 'function' || typeof newRoleOf !== 'function')) {
+    throw new Error(`requirePerm('${perm}'): a role change needs roleOf(req) and newRoleOf(req) functions`);
   }
 
   return async function checkPermission(req, res, next) {
@@ -97,6 +132,16 @@ export function requirePerm(perm, { to, statusOf } = {}) {
         return res.status(404).json({ error: publicMessage(404), requestId: req.id });
       }
       if (!canChange(role, perm, from, to)) return deny(req, res, 403, perm, 'status-change-not-allowed', role);
+    }
+
+    if (roleChange) {
+      const fromRole = await roleOf(req);
+      if (fromRole === undefined || fromRole === null) {
+        return res.status(404).json({ error: publicMessage(404), requestId: req.id });
+      }
+      if (!canChangeRole(role, perm, fromRole, newRoleOf(req))) {
+        return deny(req, res, 403, perm, 'role-change-not-allowed', role);
+      }
     }
 
     next();

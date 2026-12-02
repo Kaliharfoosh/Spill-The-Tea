@@ -36,8 +36,9 @@ async function connect() {
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(7331)');
-      await checkSchemaVersion(client); // refuse a database built by an older schema.js
-      await client.query(SCHEMA);
+      // Build tables only in an empty database. After that the app never runs CREATE, so it can
+      // connect as the restricted spill_app role (WP 1.10, docs/db-roles.md).
+      if (await checkSchemaVersion(client)) await client.query(SCHEMA); // refuses an older schema
       await seed(client);
       await client.query('COMMIT');
     } catch (err) {
@@ -52,8 +53,7 @@ async function connect() {
   const { PGlite } = await import('@electric-sql/pglite');
   const lite = new PGlite('./.pglite');
   const db = { kind: 'pglite', query: (sql, params) => lite.query(sql, params), exec: (sql) => lite.exec(sql) };
-  await checkSchemaVersion(db);
-  await db.exec(SCHEMA);
+  if (await checkSchemaVersion(db)) await db.exec(SCHEMA);
   await seed(db);
   return db;
 }

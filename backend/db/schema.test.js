@@ -1,4 +1,4 @@
-// Tests for schema v2 (WP 1.3). Each test gets a fresh in-memory PGlite: real Postgres, no files,
+// Tests for schema v3 (WP 1.3, 1.10). Each test gets a fresh in-memory PGlite: real Postgres, no files,
 // never DATABASE_URL, so nothing here can touch Neon.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ const DUPLICATE = (err) => err.code === '23505';
 const student = (extra = '') =>
   `INSERT INTO users (handle, role, google_sub_hash${extra ? ', ' + extra : ''})`;
 
-test('a fresh database builds, records version 2, and building again changes nothing', async () => {
+test('a fresh database builds, records its version, and building again changes nothing', async () => {
   const db = await freshDb();
   await checkSchemaVersion(db);
   await db.exec(SCHEMA); // second start, like every cold start on Vercel
@@ -50,7 +50,7 @@ test('RULE 1: no column anywhere can link a cup to a user', async () => {
 test('a database from the old schema is refused with reset instructions', async () => {
   const db = new PGlite();
   await db.exec(`CREATE TABLE users (id SERIAL PRIMARY KEY, handle TEXT, role TEXT)`); // v1 had no schema_version
-  await assert.rejects(checkSchemaVersion(db), /schema v1 .* needs v2.*npm run db:reset/);
+  await assert.rejects(checkSchemaVersion(db), new RegExp(`schema v1 .* needs v${SCHEMA_VERSION}.*npm run db:reset`));
   await db.close();
 });
 
@@ -60,7 +60,9 @@ test('the reset drops everything, and the next start rebuilds it', async () => {
   await db.exec(RESET);
   const { rows } = await db.query(`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'`);
   assert.equal(rows[0].n, 0);
-  await checkSchemaVersion(db);
+  const fns = await db.query(`SELECT count(*)::int AS n FROM pg_proc WHERE proname IN ('posts_guard', 'audit_log_append_only')`);
+  assert.equal(fns.rows[0].n, 0, 'trigger functions are dropped too');
+  assert.equal(await checkSchemaVersion(db), true, 'an empty database asks to be built');
   await db.exec(SCHEMA);
   await db.close();
 });
@@ -144,7 +146,7 @@ test('cups: no verdict while brewing, one author tag per cup', async () => {
 
 test('one report and one reaction per user per cup, stored as tags', async () => {
   const db = await freshDb();
-  const { rows: [cup] } = await db.query(`INSERT INTO posts (content, status) VALUES ('tea', 'served') RETURNING id`);
+  const { rows: [cup] } = await db.query(`INSERT INTO posts (content) VALUES ('tea') RETURNING id`);
   await db.query(`INSERT INTO reports (post_id, reporter_tag) VALUES ($1, 'r1')`, [cup.id]);
   await assert.rejects(db.query(`INSERT INTO reports (post_id, reporter_tag) VALUES ($1, 'r1')`, [cup.id]), DUPLICATE);
   await db.query(`INSERT INTO reaction_marks (reaction_tag, post_id, kind) VALUES ('t1', $1, 'hot')`, [cup.id]);
@@ -161,5 +163,94 @@ test('removing a user removes their sessions and recovery codes', async () => {
   await db.query('DELETE FROM users WHERE id = $1', [user.id]);
   const left = await db.query('SELECT (SELECT count(*) FROM sessions)::int AS s, (SELECT count(*) FROM recovery_codes)::int AS r');
   assert.deepEqual(left.rows[0], { s: 0, r: 0 });
+  await db.close();
+});
+
+// ---------- v3: cup times and WP 1.10 database-layer rules ----------
+
+const TRIGGER_REFUSED = (msg) => (err) => err.code === '23514' && msg.test(err.message);
+
+test('cup times are stored rounded down to the hour, however they arrive', async () => {
+  const db = await freshDb();
+  await db.query(`INSERT INTO posts (content, created_at) VALUES ('a', '2026-12-02 14:37:21.123+00')`);
+  await db.query(`INSERT INTO posts (content) VALUES ('b')`); // default now()
+  const { rows } = await db.query(`SELECT created_at = date_trunc('hour', created_at) AS on_the_hour, created_at FROM posts ORDER BY id`);
+  assert.ok(rows.every((r) => r.on_the_hour), 'no minutes or seconds are kept');
+  assert.equal(new Date(rows[0].created_at).toISOString(), '2026-12-02T14:00:00.000Z');
+  await assert.rejects(db.query(`UPDATE posts SET created_at = now() WHERE content = 'a'`), TRIGGER_REFUSED(/never change/));
+  await db.close();
+});
+
+test('a new cup must start brewing with no verdict, even through raw SQL', async () => {
+  const db = await freshDb();
+  await assert.rejects(db.query(`INSERT INTO posts (content, status) VALUES ('skip', 'served')`), TRIGGER_REFUSED(/start brewing/));
+  await assert.rejects(db.query(`INSERT INTO posts (content, status) VALUES ('skip', 'drained')`), TRIGGER_REFUSED(/start brewing/));
+  await db.close();
+});
+
+test('only legal status moves pass: a drained cup stays drained, a served cup never goes back', async () => {
+  const db = await freshDb();
+  const cup = async () => (await db.query(`INSERT INTO posts (content) VALUES ('tea') RETURNING id`)).rows[0].id;
+  const move = (id, status) => db.query('UPDATE posts SET status = $1 WHERE id = $2', [status, id]);
+
+  const a = await cup();
+  await move(a, 'served');
+  await move(a, 'drained');
+  await assert.rejects(move(a, 'served'), TRIGGER_REFUSED(/drained to served/), 'drained -> served');
+  await assert.rejects(move(a, 'brewing'), TRIGGER_REFUSED(/drained to brewing/), 'drained -> brewing');
+
+  const b = await cup();
+  await move(b, 'served');
+  await assert.rejects(move(b, 'brewing'), TRIGGER_REFUSED(/served to brewing/), 'served -> brewing');
+
+  const c = await cup();
+  await move(c, 'drained'); // a Moderator can hide a cup straight from the queue
+  await db.close();
+});
+
+test('verdicts change only on served cups, and the author tag never changes', async () => {
+  const db = await freshDb();
+  const { rows: [{ id }] } = await db.query(`INSERT INTO posts (content, author_tag) VALUES ('tea', 'tag-1') RETURNING id`);
+  await assert.rejects(db.query(`UPDATE posts SET verdict = 'weak' WHERE id = $1`, [id]), CHECK_FAILED, 'verdict while brewing');
+  await db.query(`UPDATE posts SET status = 'served' WHERE id = $1`, [id]);
+  await db.query(`UPDATE posts SET verdict = 'steeped' WHERE id = $1`, [id]);
+  await assert.rejects(db.query(`UPDATE posts SET status = 'drained', verdict = 'weak' WHERE id = $1`, [id]),
+    TRIGGER_REFUSED(/only to served/), 'no verdict change while draining');
+  await db.query(`UPDATE posts SET status = 'drained' WHERE id = $1`, [id]); // keeps its verdict
+  await assert.rejects(db.query(`UPDATE posts SET verdict = 'weak' WHERE id = $1`, [id]), TRIGGER_REFUSED(/only to served/), 'verdict on drained');
+  await assert.rejects(db.query(`UPDATE posts SET author_tag = 'someone-else' WHERE id = $1`, [id]), TRIGGER_REFUSED(/never change/));
+  await db.close();
+});
+
+test('the audit log is append-only: no UPDATE, DELETE or TRUNCATE, even as the owner', async () => {
+  const db = await freshDb();
+  await db.query(`INSERT INTO audit_log (actor_id, action, target) VALUES (1, 'role.change', 'user:2')`);
+  const NOPE = (err) => err.code === '42501' && /append-only/.test(err.message);
+  await assert.rejects(db.query(`UPDATE audit_log SET action = 'nothing'`), NOPE);
+  await assert.rejects(db.query('DELETE FROM audit_log'), NOPE);
+  await assert.rejects(db.query('TRUNCATE audit_log'), NOPE);
+  const { rows } = await db.query('SELECT count(*)::int AS n FROM audit_log');
+  assert.equal(rows[0].n, 1);
+  await db.close();
+});
+
+test('the restricted app role can use the app but not change the audit log or the schema', async () => {
+  const db = new PGlite();
+  await db.exec('CREATE ROLE spill_app'); // on Neon this role logs in; see docs/db-roles.md
+  assert.equal(await checkSchemaVersion(db), true);
+  await db.exec(SCHEMA); // run by the owner, which re-applies the grants
+  await seed(db);
+  await db.exec('SET ROLE spill_app');
+
+  assert.equal(await checkSchemaVersion(db), false, 'the app sees a current schema and does not build');
+  await db.query(`INSERT INTO posts (content) VALUES ('from the app')`);
+  await db.query(`INSERT INTO audit_log (action) VALUES ('cup.served')`);
+  const DENIED = (err) => err.code === '42501';
+  await assert.rejects(db.query(`UPDATE audit_log SET action = 'x'`), DENIED, 'no UPDATE on audit_log');
+  await assert.rejects(db.query('DELETE FROM audit_log'), DENIED, 'no DELETE on audit_log');
+  await assert.rejects(db.query('ALTER TABLE posts DISABLE TRIGGER posts_guard'), DENIED, 'cannot switch the rules off');
+  await assert.rejects(db.query('DROP TABLE posts'), DENIED, 'no DROP');
+  await assert.rejects(db.query('CREATE TABLE evil (id int)'), DENIED, 'no CREATE');
+  await assert.rejects(db.query('DELETE FROM schema_version'), DENIED, 'cannot fake the schema version');
   await db.close();
 });

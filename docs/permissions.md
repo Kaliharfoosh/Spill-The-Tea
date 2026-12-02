@@ -62,9 +62,30 @@ read from the database**. A status or verdict sent in a request body is never tr
 |---|---|
 | `cups:moderate` | `brewing → served`, `brewing → drained`, `served → drained` |
 | `cups:verdict` | `served → served` (a verdict never changes the status; only served cups get one) |
+| `cups:edit-own` | `brewing → brewing` (a Spiller can edit only before a Moderator has served the cup) |
 
-Everything else is refused with 403, so a drained cup can never be served again. WP 1.10 adds the
-same rule as a database trigger, so it holds even for SQL run by hand.
+Everything else is refused with 403, so a drained cup can never be served again, and new text can't go
+live without a Moderator seeing it (threat T-2). WP 1.10 adds the same rule as a database trigger, so
+it holds even for SQL run by hand.
+
+## Role changes
+
+`requirePerm(perm, { roleOf, newRoleOf })` checks a role change against the target's **current role,
+read from the database**, and the requested role from the validated body.
+
+| Permission | Allowed `current → new` |
+|---|---|
+| `users:promote-witness` (Moderator, Admin) | `sipper → witness` only |
+| `users:manage` (Admin) | any student role → any other student role |
+
+- Without the "current role" check, "promote to Witness" aimed at a Verifier or Moderator would demote
+  them (threat E2). `users:promote-witness` refuses to start without `roleOf` and `newRoleOf`.
+- **Nobody becomes or stops being Admin through the app.** The one Admin is seeded with a password;
+  students sign in with Google, and the database's `one_way_to_sign_in` constraint refuses to turn one
+  into the other. `ROLE_CHANGES` never mentions `admin`.
+- `users:manage` also covers disabling an account, which isn't a role change, so routes opt in to the
+  role check by passing `roleOf` and `newRoleOf`.
+- Step-up TOTP before a role change comes with WP 3.5.
 
 ## Deny by default
 

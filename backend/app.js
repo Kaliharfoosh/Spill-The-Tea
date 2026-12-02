@@ -46,7 +46,7 @@ app.get('/api/posts', async (req, res) => {
     LEFT JOIN reactions r ON r.post_id = p.id
     WHERE p.status = 'served'
     GROUP BY p.id
-    ORDER BY p.created_at DESC
+    ORDER BY p.created_at DESC, p.id DESC -- times are rounded to the hour, so id breaks ties
     LIMIT 50`);
 
   res.json(rows.map(({ created_at, ...post }) => ({ ...post, when: fuzzyTime(created_at) })));

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { requestId } from './log.js';
 import {
-  ROLES, PERMISSIONS, ALL_PERMISSIONS, MFA_ROLES, can, canChange, needsMfa, requirePerm,
+  ROLES, PERMISSIONS, ALL_PERMISSIONS, MFA_ROLES, ROLE_CHANGES, can, canChange, canChangeRole, needsMfa, requirePerm,
 } from './permissions.js';
 
 const EXPECTED = {
@@ -102,8 +102,45 @@ test('verdicts only on served cups, only by Verifiers', () => {
   assert.equal(canChange('moderator', 'cups:verdict', 'served', 'served'), false);
 });
 
+test('a Spiller can edit an own cup only while it is brewing', () => {
+  assert.ok(canChange('spiller', 'cups:edit-own', 'brewing', 'brewing'));
+  assert.equal(canChange('spiller', 'cups:edit-own', 'served', 'served'), false, 'no edits after a Moderator served it');
+  assert.equal(canChange('spiller', 'cups:edit-own', 'served', 'brewing'), false);
+  assert.equal(canChange('spiller', 'cups:edit-own', 'drained', 'drained'), false);
+});
+
+test('a Moderator can only promote a Sipper to Witness, never demote or reach other roles', () => {
+  assert.ok(canChangeRole('moderator', 'users:promote-witness', 'sipper', 'witness'));
+  for (const from of ROLES.filter((r) => r !== 'sipper')) {
+    assert.equal(canChangeRole('moderator', 'users:promote-witness', from, 'witness'), false, `${from} -> witness`);
+  }
+  for (const to of ROLES.filter((r) => r !== 'witness')) {
+    assert.equal(canChangeRole('moderator', 'users:promote-witness', 'sipper', to), false, `sipper -> ${to}`);
+  }
+  assert.equal(canChangeRole('moderator', 'users:manage', 'sipper', 'spiller'), false, 'moderator lacks users:manage');
+});
+
+test('an Admin can move students between student roles, but nobody becomes or stops being Admin', () => {
+  assert.ok(canChangeRole('admin', 'users:manage', 'sipper', 'spiller'));
+  assert.ok(canChangeRole('admin', 'users:manage', 'verifier', 'sipper'));
+  for (const role of ROLES) {
+    assert.equal(canChangeRole('admin', 'users:manage', role, 'admin'), false, `${role} -> admin`);
+    assert.equal(canChangeRole('admin', 'users:manage', 'admin', role), false, `admin -> ${role}`);
+    assert.equal(canChangeRole('admin', 'users:manage', role, role), false, `${role} -> ${role} is not a change`);
+  }
+  for (const pairs of Object.values(ROLE_CHANGES)) {
+    assert.ok(pairs.every(([f, t]) => f !== 'admin' && t !== 'admin'), 'admin never appears in ROLE_CHANGES');
+  }
+});
+
 test('requirePerm with a status change but no way to read the status fails at start-up', () => {
   assert.throws(() => requirePerm('cups:moderate', { to: 'served' }), /statusOf/);
+});
+
+test('requirePerm for promote-witness without a way to read roles fails at start-up', () => {
+  assert.throws(() => requirePerm('users:promote-witness'), /roleOf/);
+  assert.throws(() => requirePerm('users:manage', { roleOf: async () => 'sipper' }), /newRoleOf/);
+  assert.doesNotThrow(() => requirePerm('users:manage'), 'disabling an account is not a role change');
 });
 
 // ---- requirePerm over real HTTP --------------------------------------------------------------
@@ -112,6 +149,9 @@ test('requirePerm with a status change but no way to read the status fails at st
 
 const cupStatus = { 1: 'brewing', 2: 'served', 3: 'drained' };
 const statusOf = async (req) => cupStatus[req.params.id];
+const userRole = { 1: 'sipper', 2: 'verifier', 3: 'admin' };
+const roleOf = async (req) => userRole[req.params.id];
+const newRoleOf = (req) => req.get('X-Test-New-Role'); // stands in for req.valid.body.role
 
 let server;
 let base;
@@ -130,6 +170,9 @@ before(async () => {
   app.get('/typo', requirePerm('audit:raed'), ok); // a misspelt permission name
   app.post('/cups/:id/serve', requirePerm('cups:moderate', { to: 'served', statusOf }), ok);
   app.post('/cups/:id/verdict', requirePerm('cups:verdict', { to: 'served', statusOf }), ok);
+  app.post('/cups/:id/edit', requirePerm('cups:edit-own', { to: 'brewing', statusOf }), ok);
+  app.post('/users/:id/witness', requirePerm('users:promote-witness', { roleOf, newRoleOf }), ok);
+  app.post('/users/:id/role', requirePerm('users:manage', { roleOf, newRoleOf }), ok);
 
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -138,8 +181,11 @@ before(async () => {
 
 after(() => new Promise((resolve) => server.close(resolve)));
 
-async function call(method, path, role) {
-  const res = await fetch(base + path, { method, headers: role ? { 'X-Test-Role': role } : {} });
+async function call(method, path, role, newRole) {
+  const headers = {};
+  if (role) headers['X-Test-Role'] = role;
+  if (newRole) headers['X-Test-New-Role'] = newRole;
+  const res = await fetch(base + path, { method, headers });
   return { status: res.status, body: await res.json(), id: res.headers.get('x-request-id') };
 }
 
@@ -175,6 +221,20 @@ test('status changes are checked against the stored status, not the request', as
   assert.equal((await call('POST', '/cups/99/serve', 'moderator')).status, 404, 'no such cup');
   assert.equal((await call('POST', '/cups/2/verdict', 'verifier')).status, 200, 'verdict on served');
   assert.equal((await call('POST', '/cups/1/verdict', 'verifier')).status, 403, 'verdict on brewing');
+  assert.equal((await call('POST', '/cups/1/edit', 'spiller')).status, 200, 'edit while brewing');
+  assert.equal((await call('POST', '/cups/2/edit', 'spiller')).status, 403, 'edit after served');
+});
+
+test('role changes are checked against the stored role, not the request', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  assert.equal((await call('POST', '/users/1/witness', 'moderator', 'witness')).status, 200, 'sipper -> witness');
+  assert.equal((await call('POST', '/users/2/witness', 'moderator', 'witness')).status, 403, 'verifier -> witness is a demotion');
+  assert.equal((await call('POST', '/users/3/witness', 'moderator', 'witness')).status, 403, 'admin -> witness');
+  assert.equal((await call('POST', '/users/1/witness', 'moderator', 'moderator')).status, 403, 'sipper -> moderator');
+  assert.equal((await call('POST', '/users/99/witness', 'moderator', 'witness')).status, 404, 'no such user');
+  assert.equal((await call('POST', '/users/1/role', 'admin', 'spiller')).status, 200, 'admin: sipper -> spiller');
+  assert.equal((await call('POST', '/users/1/role', 'admin', 'admin')).status, 403, 'nobody is made admin');
+  assert.equal((await call('POST', '/users/1/role', 'moderator', 'spiller')).status, 403, 'moderator lacks users:manage');
 });
 
 test('a refusal is logged with role and reason, never with who the user is', async (t) => {

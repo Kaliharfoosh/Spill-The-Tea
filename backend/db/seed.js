@@ -19,11 +19,14 @@ export async function seed(db) {
   if (rows[0].n > 0) return false;
 
   for (const p of POSTS) {
+    // Seed cups go through the same moderation steps as real ones, because the posts_guard trigger
+    // (WP 1.10) refuses a cup that skips them: insert as brewing, serve it, then give the verdict.
     const { rows: [post] } = await db.query(
-      `INSERT INTO posts (content, status, verdict, created_at)
-       VALUES ($1, $2, $3, now() - make_interval(hours => $4)) RETURNING id`,
-      [p.content, p.status, p.verdict, p.hours],
+      `INSERT INTO posts (content, created_at) VALUES ($1, now() - make_interval(hours => $2)) RETURNING id`,
+      [p.content, p.hours],
     );
+    if (p.status !== 'brewing') await db.query('UPDATE posts SET status = $1 WHERE id = $2', [p.status, post.id]);
+    if (p.verdict) await db.query('UPDATE posts SET verdict = $1 WHERE id = $2', [p.verdict, post.id]);
     for (const kind of ['hot', 'cold', 'more']) {
       await db.query('INSERT INTO reactions (post_id, kind, count) VALUES ($1, $2, $3)', [post.id, kind, p[kind]]);
     }
