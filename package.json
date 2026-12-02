@@ -13,6 +13,7 @@
     "dev:web": "vite frontend",
     "build": "vite build frontend",
     "preview": "vite preview frontend",
+    "db:reset": "node --env-file-if-exists=.env scripts/db-reset.js",
     "test": "node --test"
   },
   "dependencies": {

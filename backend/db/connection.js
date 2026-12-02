@@ -4,7 +4,7 @@
 //   stored in ./.pglite, so teammates can run the app with zero setup.
 // Both expose the same query(sql, params) -> { rows } shape.
 
-import { SCHEMA } from './schema.js';
+import { SCHEMA, checkSchemaVersion } from './schema.js';
 import { seed } from './seed.js';
 
 let dbPromise;
@@ -36,6 +36,7 @@ async function connect() {
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(7331)');
+      await checkSchemaVersion(client); // refuse a database built by an older schema.js
       await client.query(SCHEMA);
       await seed(client);
       await client.query('COMMIT');
@@ -51,6 +52,7 @@ async function connect() {
   const { PGlite } = await import('@electric-sql/pglite');
   const lite = new PGlite('./.pglite');
   const db = { kind: 'pglite', query: (sql, params) => lite.query(sql, params), exec: (sql) => lite.exec(sql) };
+  await checkSchemaVersion(db);
   await db.exec(SCHEMA);
   await seed(db);
   return db;
