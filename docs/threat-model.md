@@ -1,9 +1,9 @@
 # Spill The Tea: Threat Model & Risk Register
 
 **WP 1.1 · Owner: Moaaz · Status: DRAFT for review**
-Built from the proposal (section 4) and `docs/PLAN.html` (updated 2 Dec 2026). Every threat below points to the work package (WP) that builds its control. The attack map in `docs/security-architecture.svg` shows the same layers.
+Built from the proposal (section 4), `docs/PLAN.html` and the 2 Dec 2026 plan update in `BUILD_LOG.md` (students sign in with Google; only Admins have passwords; k-anonymity runs on real, consented sign-up data). Every threat below points to the work package (WP) that builds its control. The attack map in `docs/security-architecture.svg` shows the same layers.
 
-> **For Habiba (WP 1.3):** schema v2 is already merged. Please check that section 1 (Assets) matches the columns it added.
+> **For Habiba (WP 1.3):** the build log says the schema's asset list is waiting on this file. Section 1 (Assets) is that list. Please check it matches the columns in schema v2.
 
 ---
 
@@ -13,14 +13,16 @@ Built from the proposal (section 4) and `docs/PLAN.html` (updated 2 Dec 2026). E
 |----|-------|----------------|------------|
 | A1 | **Poster identity** (who wrote a cup) | Nowhere directly: `posts.author_tag` = `HMAC(PEPPER, user_id:post_id)` | No `user_id` on `posts`, no unmask route, times stored hourly |
 | A2 | Post content | `posts.content_enc` | AES-256-GCM, `CONTENT_KEY` |
-| A3 | Student email | `users.email_enc` + `users.email_hash` (blind index) | AES-256-GCM, `IDENTITY_KEY`; HMAC for lookups |
+| A3 | Student email (from Google sign-in) | `users.email_enc` + `users.email_hash` (blind index) | AES-256-GCM, `IDENTITY_KEY`; HMAC for lookups |
 | A4 | Student ID | `users.student_id_enc` | AES-256-GCM, `IDENTITY_KEY` |
-| A5 | Passwords | `users` (bcrypt hash only) | bcrypt cost 12 |
+| A4b | Google account link | Google account hash on `users` | Stored as a hash, never the raw Google id; scopes `openid email` only (no name, photo or birthday) |
+| A4c | Birth year and opt-in "About you" data (faculty, year, gender) | `users`, encrypted | AES-256-GCM; faculty/year/gender can't exist without consent and are erased when consent is withdrawn (Law 151/2020) |
+| A5 | Admin passwords (students have none) | `users` (bcrypt hash only) | bcrypt cost 12; a Google account can never become Admin |
 | A6 | TOTP secrets and recovery codes | `users.totp_secret_enc`, `recovery_codes` | AES-256-GCM / bcrypt-hashed codes |
 | A7 | Reporter and reactor identity | `reports.reporter_tag`, `reaction_marks` | HMAC tags, never an id |
 | A8 | Keys and secrets | Vercel env vars, `.env` locally | Never in the DB or git; gitleaks in CI |
 | A9 | Session tokens | `sessions` (hash only), `__Host-sid` cookie | HttpOnly, Secure, SameSite=Strict |
-| A10 | Campus stats | `campus_stats` (anonymised only) | k-anonymity, k ≥ 5 |
+| A10 | Campus stats | `campus_stats` (anonymised only, built from real consented data) | k-anonymity, k ≥ 5; only the anonymised version leaves the database |
 
 Poster identity (A1) is the main asset. The app exists to keep it secret, from Admins too.
 
@@ -55,10 +57,11 @@ T1 is the attacker the design is built against. T5 is limited to the three of us
 
 | ID | Threat | Actor | Asset | L | I | Score | Control | WP |
 |----|--------|-------|-------|---|---|-------|---------|----|
-| S1 | Log in as a Moderator or Admin with a stolen or guessed password | T6, T2 | A5, all | 2 | 3 | **6** | bcrypt cost 12, 10k common-password list, rate limit + backoff, TOTP mandatory for Verifier/Moderator/Admin | 2.1, 1.9, 3.1 |
+| S1 | Log in as an Admin with a stolen or guessed password, or as a Verifier/Moderator through a hijacked Google account | T6, T2 | A5, all | 2 | 3 | **6** | Admins: bcrypt cost 12, 10k common-password list, rate limit + backoff. Everyone privileged: TOTP mandatory for Verifier/Moderator/Admin, so a stolen Google login alone isn't enough | 2.1, 1.9, 3.1 |
+| S1b | Forge or intercept the Google sign-in (stolen authorization code, login CSRF, forged ID token) | T6 | A3, A9 | 1 | 3 | 3 | OpenID Connect with PKCE, `state` and `nonce` checked, ID token issuer, audience and expiry verified on the server; scopes `openid email` only | 2.1 |
 | S2 | Hijack a session by stealing the cookie | T4, T6 | A9 | 2 | 2 | 4 | `__Host-sid` HttpOnly + Secure + SameSite=Strict, only the token hash stored, new token on login/MFA/role change, 30 min idle / 12 h absolute | 2.1, 3.5 |
 | S3 | Replay a TOTP code, or use a leaked MFA secret | T6 | A6 | 1 | 3 | 3 | Last accepted step stored, secret encrypted, step-up for sensitive actions; runbook B (reset MFA + revoke sessions) | 3.1, 3.5, 5.1, 5.2 |
-| S4 | Find out which handles or emails have accounts (enumeration, timing) | T6 | A3 | 2 | 1 | 2 | Same login error, dummy bcrypt compare for unknown handles, one generic sign-up failure | 2.1 |
+| S4 | Find out which students have accounts (enumeration, timing) | T6 | A3 | 1 | 1 | 1 | No student sign-up form to probe (Google sign-in); Admin login gives the same error and runs a dummy bcrypt compare for unknown handles | 2.1 |
 
 ### T: Tampering
 
@@ -88,7 +91,8 @@ T1 is the attacker the design is built against. T5 is limited to the three of us
 | I4 | Database thief reads emails, IDs, content | T3 | A2–A4, A6 | 2 | 3 | **6** | AES-256-GCM at rest, keys only in env vars, separate identity and content keys | 1.4, 1.11, 3.2 |
 | I5 | Sniffer reads traffic | T4 | All | 1 | 3 | 3 | HTTPS + HSTS (2 years), TLS 1.2+, Neon TLS with certificate check | 3.3 |
 | I6 | Find out who reported or reacted to a cup | T1 | A7 | 2 | 2 | 4 | Reporter and reaction tags are HMACs, never ids | 1.4, 3.2 |
-| I7 | Re-identify a student from campus stats | T1, T6 | A10 | 2 | 2 | 4 | Synthetic data only, k ≥ 5, loader refuses files that fail, homogeneity check, one export per hour | 4.1, 4.2, 4.4 |
+| I7 | Re-identify a real student from campus stats | T1, T6 | A10, A4c | 2 | 3 | **6** | Attributes opt-in and encrypted; only the anonymised table leaves the database; k ≥ 5, loader refuses files that fail, homogeneity check, one export per hour | 4.1, 4.2, 4.4 |
+| I7b | "About you" data kept without consent, or not erased when consent is withdrawn | Us | A4c | 1 | 3 | 3 | The schema refuses faculty, year and gender without consent; withdrawing consent erases them (Law 151/2020) | 1.3, 4.2 |
 | I8 | Third parties learn visitors' IPs (Google Fonts) | Google | Visitor IP | 3 | 1 | 3 | Self-hosted fonts | 1.7 |
 | I9 | Error messages leak stack traces or DB details | T6 | Internals | 2 | 1 | 2 | Clients get only `{ error, requestId }` | 1.5 |
 
@@ -101,6 +105,7 @@ T1 is the attacker the design is built against. T5 is limited to the three of us
 | D3 | Slow queries or huge bodies tie up functions | T6 | Availability | 1 | 2 | 2 | `statement_timeout` 5 s, `maxDuration` 10 s, 20 kb body limit | 1.7 |
 | D4 | One Spiller floods the moderation queue | T2 | Moderation | 2 | 1 | 2 | Cup creation limit per account (e.g. 5 an hour) | 1.9 |
 | D5 | Volumetric DDoS | T6 | Availability | 1 | 3 | 3 | **Not our code:** Vercel platform protection. Recorded as a residual risk | — |
+| D6 | Google sign-in fails on demo day, so students can't log in | Google outage, network | Demo | 1 | 3 | 3 | Backup video recorded in Week 11; listed as a delivery risk in the plan | 6.1 |
 
 ### E: Elevation of privilege
 
@@ -117,7 +122,7 @@ T1 is the attacker the design is built against. T5 is limited to the three of us
 
 ## 5. Highest risks
 
-Score 6 or more: **E1 (9)**, then S1, T-4, I1, I2, I3, I4, E2, E5, E6 (each 6). The live demo shows E1 (Sipper → 403, `attack.sh` green), I1 and I4 (inspect view shows only ciphertext and tags), and S1 (MFA login).
+Score 6 or more: **E1 (9)**, then S1, T-4, I1, I2, I3, I4, I7, E2, E5, E6 (each 6). I7 rose from 4 to 6 because the stats now come from real students. The live demo shows E1 (Sipper → 403, `attack.sh` green), I1 and I4 (inspect view shows only ciphertext and tags), and S1 (MFA login).
 
 ---
 
@@ -129,14 +134,16 @@ Score 6 or more: **E1 (9)**, then S1, T-4, I1, I2, I3, I4, E2, E5, E6 (each 6). 
 | RR2 | **Vercel request logs** keep IP and time per request, so someone with Vercel project access could match a cup's creation to a login | Vercel project access is limited to the three of us |
 | RR3 | **Volumetric DDoS** | Stopped by Vercel's platform, not by our code. The report says so |
 | RR4 | `PEPPER` can't be rotated without orphaning every ownership tag | Trade-off explained in the runbook (WP 5.2, scenario C) |
-| RR5 | k-anonymity doesn't stop every background-knowledge attack | Homogeneity is checked (WP 4.4); l-diversity is mentioned in the report but not built; data is synthetic anyway |
+| RR5 | k-anonymity doesn't stop every background-knowledge attack, and the data is now real | Homogeneity is checked (WP 4.4); l-diversity is mentioned in the report but not built; attributes are opt-in |
 | RR6 | Photo metadata (EXIF) | Controlled by **not having uploads**, unless the stretch goal is built |
+| RR7 | Too few students opt in for k = 5, so most rows get suppressed | Listed as a delivery risk in the plan; the transform suppresses rather than publishes small groups |
+| RR8 | Student authentication depends on Google | Google's account security is out of our control; TOTP still protects every privileged role |
 
 ---
 
 ## 7. Review
 
-- [ ] Habiba: assets match schema v2 (WP 1.3); controls for 1.2, 1.5–1.10, 2.1, 2.5–2.7 are described correctly
+- [ ] Habiba: assets match schema v2 (WP 1.3); controls for 1.2, 1.5–1.10, 2.1 (Google sign-in), 2.5–2.7 are described correctly
 - [ ] Mayan: crypto, MFA and audit rows (1.4, 2.4, 3.1, 5.2) are described correctly
 - [ ] Every threat row points to a WP ✔ (D5 deliberately points to the platform)
 
