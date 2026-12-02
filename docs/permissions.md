@@ -1,0 +1,84 @@
+# Permission matrix (WP 1.2)
+
+Owner: Habiba. Code: `backend/permissions.js`. Test: `backend/permissions.test.js`.
+Status: **draft, waiting for Mayan and Moaaz to sign off** (WP 1.2 "done when").
+
+Controls: ASVS-AC-01 (checks run on the server), ASVS-AC-03 (deny by default, status changes and
+verdicts checked against the database, never the request body), ASVS-LOG-01 (every refusal is logged).
+
+## The matrix
+
+✓ = allowed, – = refused, ✗ = no such permission exists for anyone.
+
+| Capability | Permission name | Sipper | Spiller | Witness | Verifier | Moderator | Admin |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Read served cups | `cups:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| React to a cup | `cups:react` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Report a cup | `cups:report` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Create a cup (goes to `brewing`) | `cups:create` | – | ✓ | – | – | – | – |
+| Edit own cup | `cups:edit-own` | – | ✓ | – | – | – | – |
+| Delete own cup | `cups:delete-own` | – | ✓ | – | – | – | – |
+| Witnessed (trusted) reaction | `reactions:witness` | – | – | ✓ | – | – | – |
+| Verdict `steeped` / `weak` | `cups:verdict` | – | – | – | ✓ | – | – |
+| See the brewing queue | `queue:read` | – | – | – | – | ✓ | – |
+| Serve / drain a cup | `cups:moderate` | – | – | – | – | ✓ | – |
+| Resolve reports | `reports:resolve` | – | – | – | – | ✓ | – |
+| Promote Sipper → Witness | `users:promote-witness` | – | – | – | – | ✓ | ✓ |
+| Manage users and roles | `users:manage` | – | – | – | – | – | ✓ |
+| Read the audit log | `audit:read` | – | – | – | – | – | ✓ |
+| Change settings | `settings:manage` | – | – | – | – | – | ✓ |
+| Inspect raw (encrypted) data | `data:inspect` | – | – | – | – | – | ✓ |
+| MFA required | `MFA_ROLES` | – | – | – | ✓ | ✓ | ✓ |
+| **Unmask a poster** | none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+
+Someone who is not logged in gets **401** on every route that uses `requirePerm()`.
+
+## Why each role differs from Sipper
+
+Every role starts from the Sipper base (read, react, report) and adds **one** capability group.
+No role is a superset of another, so taking over one account gives only that one extra power
+(least privilege).
+
+- **Sipper**: the base. Reads served cups, reacts, reports. Everyone signs up as a Sipper.
+- **Spiller** adds *writing*: create, edit and delete their own cups. "Own" is proven by the HMAC
+  ownership tag, not a `user_id`, so the server can check "is this yours?" without being able to
+  answer "whose is this?".
+- **Witness** adds *trusted reactions*: a witnessed reaction counts as "I saw this happen". It is a
+  separate permission so a Witness can't also post or moderate.
+- **Verifier** adds *verdicts*: `steeped` or `weak` on served cups only. Verifiers can't approve cups,
+  so the person who lets a cup in is never the same role as the one who judges it. MFA required.
+- **Moderator** adds *the brewing queue*: sees brewing cups, serves or drains them, resolves reports,
+  and can promote a Sipper to Witness. Can't make anyone Moderator or Admin. MFA required.
+- **Admin** adds *running the site*: manages users and roles, reads the audit log, changes settings
+  and inspects raw rows to prove they are encrypted. Admin does **not** get the brewing queue or
+  verdicts: running the site and judging content are kept apart. MFA required.
+
+## Status changes
+
+`requirePerm(perm, { to, statusOf })` also checks the change against the cup's **current status,
+read from the database**. A status or verdict sent in a request body is never trusted.
+
+| Permission | Allowed `from → to` |
+|---|---|
+| `cups:moderate` | `brewing → served`, `brewing → drained`, `served → drained` |
+| `cups:verdict` | `served → served` (a verdict never changes the status; only served cups get one) |
+
+Everything else is refused with 403, so a drained cup can never be served again. WP 1.10 adds the
+same rule as a database trigger, so it holds even for SQL run by hand.
+
+## Deny by default
+
+- An unknown role or an unknown permission name always means "no" (403), never an error that skips
+  the check.
+- Role names like `__proto__` or `constructor` can't sneak in through inherited JavaScript properties.
+- The matrix is frozen at start-up, so no code can add permissions while the app runs.
+- A refusal is logged as `authz.denied` with the route, permission, role and reason, never with who the
+  user is. The client sees only `{ error, requestId }`.
+
+## Still open
+
+- **`flagged` state**: not modelled until the team decides (separate flag or fourth status).
+- **How someone becomes a Spiller**: the plan recommends an Admin grants it (`users:manage`).
+- **MFA**: `MFA_ROLES` / `needsMfa()` say who needs it; the MFA step itself is WP 3.1.
+- **Wiring**: no route uses `requirePerm()` yet because there is no login yet (WP 2.1). The public
+  feed stays open until then; WP 2.2 puts `requirePerm()` on every route.

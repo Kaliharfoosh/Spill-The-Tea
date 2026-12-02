@@ -235,7 +235,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
   <header class="masthead">
     <div class="eyebrow">BUE · Data Privacy 26CSCN26H · Option 1: Secure &amp; Privacy-Hardened Mini-Application</div>
     <h1><span class="pot" aria-hidden="true">🫖</span>Spill The Tea Delivery Plan</h1>
-    <p class="lede">From where the repo is today to the Week 12 demo. Built only from what we promised in the proposal and what the module brief requires: RBAC, TOTP MFA, encryption at rest and in transit, a k-anonymity transform, and a contingency runbook. Work is split by complexity points, and each of us owns one hard technical piece and one live-demo moment. Since 1 Dec 2026, Habiba also carries all the work added by our security standards (see <a href="#standards">Standards gaps</a>).</p>
+    <p class="lede">From where the repo is today to the Week 12 demo. Built only from what we promised in the proposal and what the module brief requires: RBAC, TOTP MFA, encryption at rest and in transit, a k-anonymity transform, and a contingency runbook. Work is split by complexity points, and each of us owns one hard technical piece and one live-demo moment. Since 1 Dec 2026, Habiba also carries all the work added by our security standards (see <a href="#standards">Standards gaps</a>). Since 2 Dec 2026, students sign in with Google, only Admins keep a username and password, and the k-anonymity transform runs on real, consented sign-up data instead of synthetic rows (WP 2.1, 4.1, 4.2, 4.4).</p>
     <div class="meta">
       <span><b>Team</b> Habiba Harfoosh · Mayan Nassar · Moaaz Saeed</span>
       <span><b>Plan date</b> 14 Nov 2026 · updated 1 Dec 2026 (security standards)</span>
@@ -349,7 +349,8 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
           <div class="panel"><h3>Admin audit log</h3><p class="small">The proposal says Admin can view audit logs. There is no audit table. WP 2.4.</p></div>
           <div class="panel"><h3>Encrypted email can't be looked up</h3><p class="small">AES-GCM with a random IV gives different ciphertext each time, so uniqueness checks fail. Add an HMAC “blind index” column. WP 1.3, 1.4.</p></div>
           <div class="panel"><h3>Reactions can be spammed</h3><p class="small">Reactions are bare counters. Add an HMAC reaction tag so each user reacts once per cup without storing who. WP 1.3, 3.2.</p></div>
-          <div class="panel"><h3>Demo accounts have no passwords</h3><p class="small">Seed users need passwords for the demo. They come from a <code>DEMO_PASSWORD</code> env var, never the repo. WP 2.1.</p></div>
+          <div class="panel"><h3>Demo accounts have no passwords</h3><p class="small">Only the seeded Admin has a password now, from a <code>DEMO_PASSWORD</code> env var, never the repo. Student roles sign in with Google, so in the demo they are team members' own Google accounts given roles by the Admin. WP 2.1.</p></div>
+          <div class="panel"><h3>k-anonymity had nothing real to protect <span class="tag warn">Changed 2 Dec</span></h3><p class="small">Running it on generated rows shows the mechanics but protects no one. Students now give their birth year at sign-up (for the 18+ rule) and, only if they opt in, faculty, year and gender. The transform runs on that real export. WP 2.1, 4.1, 4.4.</p></div>
         </div>
       </section>
 
@@ -406,12 +407,12 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <li>No one can unmask a poster, admins included. <code>posts</code> never gets a <code>user_id</code>. Ownership is <code>HMAC-SHA256(PEPPER, user_id:post_id)</code>.</li>
               <li>Access control lives in the API: <code>requirePerm()</code> on every route. Hiding a button is never the check.</li>
               <li>Six roles. No role has an <code>unmask</code> permission, and no route for it exists.</li>
-              <li>Email, student ID, post content and TOTP secrets are AES-256-GCM encrypted at rest. Keys come from env vars only.</li>
-              <li>Passwords use bcrypt. MFA uses TOTP (speakeasy + qrcode).</li>
+              <li>Email, student ID, post content, TOTP secrets and the sign-up attributes (birth year, faculty, year, gender) are AES-256-GCM encrypted at rest. Keys come from env vars only.</li>
+              <li>Students sign in with Google and have no password. Admin passwords use bcrypt. MFA uses TOTP (speakeasy + qrcode).</li>
               <li>Never log authors, reporter identities, passwords, codes or decrypted data.</li>
               <li>Clients only ever see fuzzy time labels, never exact timestamps.</li>
               <li>Reports store a hashed reporter tag, never a reporter id.</li>
-              <li>Secrets only in <code>.env</code> or Vercel env vars. Only synthetic data, never real student data.</li>
+              <li>Secrets only in <code>.env</code> or Vercel env vars. Real student data only from what students type in themselves at sign-up, and only anonymised stats ever leave the database.</li>
             </ol>
           </div>
           <div class="panel">
@@ -456,12 +457,12 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
             <span class="tag ok">In scope</span>
             <ul>
               <li>Six roles with the abilities in the proposal, enforced in the API</li>
-              <li>Sign up, log in, sessions, bcrypt</li>
+              <li>Students sign in with Google; Admins log in with username and password (bcrypt); sessions</li>
               <li>TOTP MFA (mandatory for Verifier, Moderator, Admin)</li>
-              <li>Encrypted email, student ID, post content, TOTP secret; TLS in transit</li>
+              <li>Encrypted email, student ID, post content, TOTP secret, sign-up attributes; TLS in transit</li>
               <li>Cup life-cycle: brewing → served / drained; verdicts; reactions; reports</li>
               <li>Admin user management and audit log</li>
-              <li>k-anonymity transform on a synthetic stats dataset, loaded into the app</li>
+              <li>k-anonymity transform on real, consented sign-up data, loaded into the app</li>
               <li>Runbook for a misconfigured role and a leaked MFA secret, with real tools</li>
               <li>Report, contribution statement, build log, 8–10 minute presentation</li>
             </ul>
@@ -471,10 +472,10 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
             <ul>
               <li>Comments, replies, DMs, notifications, sending email</li>
               <li>Search, hashtags, user profiles</li>
-              <li>BUE single sign-on or real student email verification</li>
+              <li>BUE single sign-on and sending verification emails (Google confirms the email instead)</li>
               <li>Mobile app, ML auto-moderation, differential privacy</li>
               <li>Docker (the brief accepts running locally; we have that plus Vercel)</li>
-              <li>Real student data in any form</li>
+              <li>Student data beyond what students type in themselves: no imports from BUE systems, no Google name, photo or birthday</li>
               <li>“New cups served” banner (moved to the parking lot)</li>
             </ul>
             <p class="small"><b>Stretch, only if the Phase 3 gate passes by end of Week 8:</b> photo uploads with EXIF stripping (<code>sharp</code>), 3 points, given to whoever is furthest ahead. If we skip uploads, the threat model records “no uploads” as the control for photo metadata.</p>
@@ -536,8 +537,8 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
             <div class="wp" data-owner="moaaz">
               <div class="wp-top"><span class="wp-id">WP 1.1</span><h4>Threat model &amp; risk register</h4><span class="who who-moaaz">Moaaz</span><span class="size">L·3</span></div>
               <ul>
-                <li>Assets: poster identity, post content, student email and ID, passwords, TOTP secrets, reporter identity, encryption keys.</li>
-                <li>Attackers: curious admin, student trying to escalate their role, database thief, network sniffer, insider with access to server env vars.</li>
+                <li>Assets: poster identity, post content, student email and ID, Google account id, sign-up attributes (birth year, faculty, year, gender), Admin passwords, TOTP secrets, reporter identity, encryption keys.</li>
+                <li>Attackers: curious admin, student trying to escalate their role, database thief, network sniffer, insider with access to server env vars, anyone re-identifying students from the published campus stats.</li>
                 <li>STRIDE table where every threat maps to its control and to the WP in this plan that builds it. Rate each risk likelihood × impact (1–3).</li>
                 <li>Residual risks section, e.g. someone holding both the database and <code>PEPPER</code> could brute-force author tags. App admins do not have env access, so the app-level promise still holds.</li>
               </ul>
@@ -560,6 +561,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <div class="wp-top"><span class="wp-id">WP 1.3</span><h4>Schema v2 &amp; data model</h4><span class="who who-habiba">Habiba</span><span class="size">M·2</span></div>
               <ul>
                 <li><code>users</code>: add <code>email_enc</code>, <code>email_hash</code> (blind index, unique), <code>student_id_enc</code>, <code>totp_secret_enc</code>, <code>mfa_enabled</code>, <code>session_version</code>, <code>disabled</code>.</li>
+                <li>Added 2 Dec (Google sign-in): <code>google_sub_hash</code> (blind index of Google's account id, unique, empty for Admins); <code>password_hash</code> only for Admins; <code>birth_year_enc</code>; <code>stats_consent</code> and <code>stats_consent_at</code>; <code>faculty_enc</code>, <code>study_year_enc</code>, <code>gender_enc</code>, which stay empty unless the student opted in. A check constraint makes every account either Google-only or an Admin with a password.</li>
                 <li><code>posts</code>: <code>content</code> becomes <code>content_enc</code>; add <code>author_tag</code>. Still no <code>user_id</code>.</li>
                 <li>New tables: <code>sessions</code>, <code>reports</code> (unique <code>reporter_tag</code> per cup), <code>reaction_marks</code> (unique reaction tag), <code>audit_log</code>, <code>campus_stats</code>.</li>
                 <li>Neon only holds demo data, so we reset tables with a documented command instead of writing migrations.</li>
@@ -666,18 +668,22 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
           <div class="phase-body">
 
             <div class="wp" data-owner="habiba">
-              <div class="wp-top"><span class="wp-id">WP 2.1</span><h4>Accounts &amp; sessions</h4><span class="who who-habiba">Habiba</span><span class="size">XL·5</span></div>
+              <div class="wp-top"><span class="wp-id">WP 2.1</span><h4>Accounts &amp; sessions</h4><span class="tag warn">Changed 2 Dec</span><span class="who who-habiba">Habiba</span><span class="size">XL·5</span></div>
               <ul>
-                <li><code>POST /api/auth/signup</code>, <code>/login</code>, <code>/logout</code>, <code>GET /api/me</code>. bcrypt with cost 12.</li>
-                <li>Random session token in a <code>__Host-sid</code> cookie: HttpOnly, Secure, SameSite=Strict, <code>Path=/</code>. Only the token's hash is stored in <code>sessions</code>, because Vercel functions have no shared memory.</li>
-                <li>Same error message for an unknown handle and a wrong password. Rate limits come from WP 1.9.</li>
-                <li>Seeded demo accounts take their password from <code>DEMO_PASSWORD</code>. Login and sign-up screens.</li>
-                <li>Added (standards): passwords 12–64 characters, spaces allowed, rejected above 72 bytes instead of silently truncated by bcrypt; checked against an offline list of the 10,000 most common passwords (no network call). <span class="small">ASVS-AUTH-01, AUTH-02, AUTH-03</span></li>
-                <li>Added (standards): sign-up gives one generic failure for a taken handle <em>or</em> email, so it can't confirm that a student has an account. <span class="small">ASVS-AUTH-04</span></li>
-                <li>Added (standards): <code>POST /api/auth/password</code> to change password. Needs the current password (and a fresh TOTP once WP 3.5 lands), then revokes every other session.</li>
+                <li><b>Students</b> (Sipper, Spiller, Witness, Verifier, Moderator) sign in with Google. <code>GET /api/auth/google</code> starts the OpenID Connect authorization-code flow with PKCE, <code>state</code> and <code>nonce</code>; <code>GET /api/auth/google/callback</code> verifies the ID token's signature, <code>aud</code>, <code>iss</code>, <code>exp</code> and nonce with <code>google-auth-library</code>, and requires <code>email_verified</code>.</li>
+                <li>Scopes are <code>openid email</code> only. We never ask for or store the Google name, photo or birthday. We store a blind index of Google's account id (<code>sub</code>) to find the account again, plus the email encrypted.</li>
+                <li>First sign-in shows an “About you” form. <b>Birth year is required</b>, because the app is 18+ and under-18s are refused; that is the purpose age is collected for. A separate, unticked box asks “Include me in anonymised campus stats”. Faculty, year and gender (with “Prefer not to say”) are asked <em>only</em> if it is ticked. Students can withdraw from their settings, which erases those three fields. Every new account starts as Sipper. <span class="small">Law 151/2020: specific, optional consent</span></li>
+                <li>Verifier and Moderator still need TOTP after Google sign-in (WP 3.1). Their Google account's own 2-step setting isn't something we can check or demo.</li>
+                <li><b>Admins</b> log in with username and password on a separate <code>POST /api/auth/admin/login</code>, plus TOTP. bcrypt cost 12. There is no Admin sign-up: the first Admin is seeded with <code>DEMO_PASSWORD</code>, and later Admins are created by an Admin.</li>
+                <li><code>/logout</code> and <code>GET /api/me</code> are shared by both. Random session token in a <code>__Host-sid</code> cookie: HttpOnly, Secure, SameSite=Strict, <code>Path=/</code>. Only the token's hash is stored in <code>sessions</code>, because Vercel functions have no shared memory.</li>
+                <li>Google only accepts return addresses registered in advance, so sign-in works on <code>localhost</code> and the fixed production domain, not on per-commit preview URLs.</li>
+                <li>Admin login gives the same error for an unknown username and a wrong password. Rate limits come from WP 1.9 and cover both the Admin login and the Google callback.</li>
+                <li>Added (standards), Admin passwords only: 12–64 characters, spaces allowed, rejected above 72 bytes instead of silently truncated by bcrypt; checked against an offline list of the 10,000 most common passwords (no network call). <span class="small">ASVS-AUTH-01, AUTH-02, AUTH-03</span></li>
+                <li>Added (standards): there is no student sign-up form that could say “already taken”. Google sign-in either creates the account or resumes it, so nobody can probe whether a student has an account. <span class="small">ASVS-AUTH-04</span></li>
+                <li>Added (standards): <code>POST /api/auth/password</code> lets an Admin change their password. Needs the current password (and a fresh TOTP once WP 3.5 lands), then revokes every other session.</li>
                 <li>Added (standards): new session token on login, role change and password change; 30-minute idle and 12-hour absolute timeout; sessions revoked on logout, password change, account disable and role downgrade. <span class="small">ASVS-SESS-01, SESS-02, SESS-04, spec 2.3</span></li>
               </ul>
-              <dl><dt>Files</dt><dd><code>backend/auth.js</code>, <code>backend/app.js</code>, <code>backend/common-passwords.txt</code>, <code>frontend/src/</code> login views</dd><dt>Needs</dt><dd>WP 1.3, 1.8, 1.9</dd><dt>Done when</dt><dd>All six demo users log in locally and on the preview; the database only holds bcrypt hashes; the cookie is <code>__Host-sid</code>; an idle session gets 401 after 30 minutes.</dd></dl>
+              <dl><dt>Files</dt><dd><code>backend/auth.js</code>, <code>backend/google.js</code>, <code>backend/app.js</code>, <code>backend/common-passwords.txt</code>, <code>frontend/src/</code> login, “About you” and settings views, <code>package.json</code> (<code>google-auth-library</code>)</dd><dt>Needs</dt><dd>WP 1.3, 1.8, 1.9; a Google Cloud OAuth client (ID and secret in env vars)</dd><dt>Done when</dt><dd>A student signs in with Google, fills in “About you” and lands as Sipper; a birth year under 18 is refused; the seeded Admin logs in with password and TOTP; the database holds no student passwords and no Google names or photos; the cookie is <code>__Host-sid</code>; an idle session gets 401 after 30 minutes.</dd></dl>
             </div>
 
             <div class="wp" data-owner="habiba">
@@ -698,9 +704,18 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
                 <li>Logs in as each role and calls every endpoint that role must not reach; expects 401 or 403.</li>
                 <li>Also checks that brewing cups never reach a Sipper's feed, and that no API response contains a user id or author field.</li>
                 <li>Prints a pass/fail table that we show in the live demo. Runs against localhost or any URL.</li>
+                <li>Added 2 Dec, heads-up from Habiba: a script can't click through Google sign-in, so sessions come from three places:
+                  <ul>
+                    <li><b>Admin, anywhere:</b> the suite logs in through <code>POST /api/auth/admin/login</code> and generates the TOTP code from the test Admin's secret with <code>speakeasy</code>.</li>
+                    <li><b>Student roles, locally:</b> <code>scripts/test-sessions.js</code> creates one test user per role, writes their session rows straight into the local database (token hash only, as the app does) and prints the raw tokens. It refuses to run when <code>NODE_ENV=production</code> and is never an HTTP route.</li>
+                    <li><b>Student roles, live site:</b> each of us signs in with Google once in a browser, as the role the Admin gave us, and copies the <code>__Host-sid</code> cookie into a local env var (<code>SID_SIPPER</code>, <code>SID_SPILLER</code>…) for that run. Never committed; it expires within 12 hours anyway.</li>
+                  </ul>
+                </li>
+                <li>Added 2 Dec, login checks in the same table. <b>Admin login:</b> wrong password and unknown username give the same error; the 6th failure in a row gets 429 with <code>Retry-After</code>; a correct password without the TOTP step reaches no Admin route; a Google-only account can't log in there. <b>Google callback:</b> a missing or wrong <code>state</code>, a made-up <code>code</code> and a replayed callback are all refused, and no session cookie is set. <b>No student password login:</b> a password attempt with a student's email gets the generic error. <b>MFA:</b> a Verifier or Moderator signed in with Google but without TOTP gets 403 on their privileged routes.</li>
+                <li>Optional, only if time allows: run <code>mock-oauth2-server</code> (NAV's open-source fake OpenID Connect server, in Docker) and point the app at it in test mode, so the real callback code is exercised end to end.</li>
                 <li>Write it from the matrix in WP 1.2 before the routes exist, so it fails first and goes green as WP 2.2 lands.</li>
               </ul>
-              <dl><dt>Files</dt><dd><code>scripts/attack.sh</code>, <code>backend/rbac.test.js</code></dd><dt>Needs</dt><dd>WP 1.2 to write it, WP 2.2 to pass</dd><dt>Done when</dt><dd>All checks pass against the live site.</dd></dl>
+              <dl><dt>Files</dt><dd><code>scripts/attack.sh</code>, <code>backend/rbac.test.js</code></dd><dt>Needs</dt><dd>WP 1.2 to write it, WP 2.2 to pass</dd><dt>Done when</dt><dd>All checks, including the login checks, pass locally with <code>test-sessions.js</code> and against the live site with real Google sign-in cookies.</dd></dl>
             </div>
 
             <div class="wp" data-owner="mayan">
@@ -760,7 +775,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <div class="wp-top"><span class="wp-id">WP 3.1</span><h4>TOTP MFA</h4><span class="who who-mayan">Mayan</span><span class="size">L·3</span></div>
               <ul>
                 <li>Enrol: speakeasy secret, QR code, user confirms the first code, secret saved through <code>encrypt()</code>.</li>
-                <li>Login becomes two steps: password, then a 6-digit code. Window ±1 step, each code usable once, rate limited.</li>
+                <li>Login becomes two steps: Google sign-in (Verifier, Moderator) or password (Admin), then a 6-digit code from any authenticator app. Window ±1 step, each code usable once, rate limited.</li>
                 <li>Verifier, Moderator and Admin cannot use their privileged routes until MFA is on.</li>
                 <li>Prototype in Week 7, as the proposal's risk table says.</li>
               </ul>
@@ -824,24 +839,27 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
           <div class="phase-body">
 
             <div class="wp" data-owner="moaaz">
-              <div class="wp-top"><span class="wp-id">WP 4.1</span><h4>k-anonymity transform (Task B)</h4><span class="who who-moaaz">Moaaz</span><span class="size">L·3</span></div>
+              <div class="wp-top"><span class="wp-id">WP 4.1</span><h4>k-anonymity transform (Task B)</h4><span class="tag warn">Changed 2 Dec</span><span class="who who-moaaz">Moaaz</span><span class="size">L·3</span></div>
               <ul>
-                <li>As briefed: ~300 synthetic rows, quasi-identifiers faculty, year, gender, age; generalise, suppress, print k before and after; <code>--k</code> argument.</li>
-                <li>Added: <code>--seed</code> on <code>make_sample.py</code> so we can generate fresh data live in the demo.</li>
-                <li>README notes the limit: k-anonymity does not stop a homogeneity attack. Mention l-diversity in the report; don't build it.</li>
-                <li>Can start any time, since it has no dependencies.</li>
+                <li>Input is the real Admin export from WP 4.4, not generated rows. It holds one row per student who opted in to stats. Admins are never in it, and neither is anyone who didn't opt in. <code>make_sample.py</code> and <code>--seed</code> are dropped.</li>
+                <li>Quasi-identifiers: age (from birth year), faculty, year, gender. Sensitive value: <b>role</b>. A group where everyone is a Spiller tells you each of them posts gossip.</li>
+                <li>Why not post count: counting posts per student means linking posts to people, which rule 1 forbids even inside an export.</li>
+                <li>As briefed: generalise (age → <code>18-20</code> / <code>21-23</code> / <code>24+</code>, year → <code>Y1-2</code> / <code>Y3-4</code>, small faculties → <code>Other</code>), suppress groups still under k, print k before and after and how many rows were dropped; <code>--k</code> argument.</li>
+                <li>Real numbers will be small (tens of students), so expect heavy suppression. The script also prints how many groups survive, so we can show the trade-off honestly.</li>
+                <li>Before real sign-ups exist, test the script against a hand-written 10-row fixture in <code>analytics/tests/</code>. It is test input only: never exported, loaded or shown in the app.</li>
+                <li>README notes the limit: k-anonymity alone does not stop a homogeneity attack (WP 4.4 adds the check). Mention l-diversity in the report; don't build more than that check.</li>
               </ul>
-              <dl><dt>Files</dt><dd><code>analytics/*</code></dd><dt>Needs</dt><dd>Nothing</dd><dt>Done when</dt><dd><code>python analytics/k_anonymity.py --k 5</code> prints k = 1 before and k ≥ 5 after.</dd></dl>
+              <dl><dt>Files</dt><dd><code>analytics/*</code></dd><dt>Needs</dt><dd>Nothing to write and test it; WP 2.1 and 4.4 for real data</dd><dt>Done when</dt><dd><code>python analytics/k_anonymity.py --k 5 export.csv</code> on a real export prints k before and k ≥ 5 after, plus rows and groups dropped.</dd></dl>
             </div>
 
             <div class="wp" data-owner="moaaz">
-              <div class="wp-top"><span class="wp-id">WP 4.2</span><h4>Load anonymised data into the app</h4><span class="who who-moaaz">Moaaz</span><span class="size">M·2</span></div>
+              <div class="wp-top"><span class="wp-id">WP 4.2</span><h4>Load anonymised data into the app</h4><span class="tag warn">Changed 2 Dec</span><span class="who who-moaaz">Moaaz</span><span class="size">M·2</span></div>
               <ul>
                 <li><code>scripts/load-stats.js</code> reads <code>stats_anonymised.csv</code>, re-checks k, and refuses to load a file that fails.</li>
-                <li><code>GET /api/stats</code> and a “Campus stats” page showing the generalised groups.</li>
-                <li>The raw CSV is git-ignored and never loaded.</li>
+                <li><code>GET /api/stats</code> and a “Campus stats” page showing the generalised groups and their role mix.</li>
+                <li>The raw export holds real student data. It is git-ignored, never loaded into <code>campus_stats</code>, and deleted once the anonymised file is loaded.</li>
               </ul>
-              <dl><dt>Files</dt><dd><code>scripts/load-stats.js</code>, <code>backend/routes/stats.js</code>, <code>frontend/src/</code> stats view, <code>.gitignore</code></dd><dt>Needs</dt><dd>WP 4.1, 1.3</dd><dt>Done when</dt><dd>Live: fresh sample → transform → load → the page updates.</dd></dl>
+              <dl><dt>Files</dt><dd><code>scripts/load-stats.js</code>, <code>backend/routes/stats.js</code>, <code>frontend/src/</code> stats view, <code>.gitignore</code></dd><dt>Needs</dt><dd>WP 4.1, 4.4, 1.3</dd><dt>Done when</dt><dd>Live: a new student signs up and opts in → Admin exports → transform → load → the page updates, or the student's group is shown as suppressed.</dd></dl>
             </div>
 
             <div class="wp" data-owner="all">
@@ -853,17 +871,17 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
             </div>
 
             <div class="wp std" data-owner="habiba">
-              <div class="wp-top"><span class="wp-id">WP 4.4</span><h4>Export governance &amp; homogeneity check</h4><span class="tag warn">Standards</span><span class="who who-habiba">Habiba</span><span class="size">M·2</span></div>
+              <div class="wp-top"><span class="wp-id">WP 4.4</span><h4>Export governance &amp; homogeneity check</h4><span class="tag warn">Standards</span><span class="tag warn">Changed 2 Dec</span><span class="who who-habiba">Habiba</span><span class="size">M·2</span></div>
               <ul>
-                <li>In <code>k_anonymity.py</code>, with a heads-up to Moaaz: flag groups where every row shares the same sensitive value (e.g. the same post-count bin), print them, and generalise or suppress them.</li>
-                <li>The real stats export from the app drops account ids, emails, student ids, IPs and exact timestamps before writing.</li>
+                <li>In <code>k_anonymity.py</code>, with a heads-up to Moaaz: flag groups where every row shares the same sensitive value (e.g. every member is a Spiller), print them, and generalise or suppress them.</li>
+                <li>This export is now the only source of stats data. It includes only students with <code>stats_consent</code> on, and never Admins. It writes age (computed from birth year), faculty, year, gender and role, and nothing else: no account ids, Google ids, emails, student ids, IPs or timestamps.</li>
                 <li>Export route: Admin only (<code>requirePerm</code>), one export per hour (WP 1.9) so repeated snapshots can't be compared to single someone out, logged without its filters.</li>
               </ul>
               <dl><dt>Files</dt><dd><code>analytics/k_anonymity.py</code>, <code>backend/routes/stats.js</code></dd><dt>Needs</dt><dd>WP 4.1, 4.2</dd><dt>Done when</dt><dd>The script prints a homogeneity report, and a second export within the hour gets 429.</dd><dt>Controls</dt><dd>Spec 4 (NIST Privacy Framework CT.DP-P1/P2)</dd></dl>
             </div>
 
             <div class="gate"><b>Gate 4</b><ul><li>k before and after printed live.</li><li>The app shows anonymised data only.</li><li>Check-in feedback logged and assigned.</li><li>Homogeneity report printed; exports limited and logged.</li></ul></div>
-            <div class="viva"><b>Viva prep</b><ul><li>What does k = 5 guarantee, and which attack does it not stop?</li><li>Why generalise and suppress instead of just removing names?</li><li>Why are age and faculty quasi-identifiers even though neither names anyone?</li></ul></div>
+            <div class="viva"><b>Viva prep</b><ul><li>What does k = 5 guarantee, and which attack does it not stop?</li><li>Why generalise and suppress instead of just removing names?</li><li>Why are age and faculty quasi-identifiers even though neither names anyone?</li><li>Why do we ask only for the <code>openid email</code> scopes, and ask for faculty, year and gender only after the stats box is ticked?</li><li>Why is role the sensitive value and not post count?</li></ul></div>
           </div>
         </article>
 
@@ -1102,7 +1120,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <tr data-owner="mayan"><td class="mono">1:30–3:00</td><td><span class="who who-mayan">Mayan</span></td><td>Log in as Moderator with a phone authenticator code.</td><td>Log in with MFA live</td></tr>
               <tr data-owner="habiba"><td class="mono">3:00–5:00</td><td><span class="who who-habiba">Habiba</span></td><td>As Sipper, call the approve endpoint directly: 403. Run <code>attack.sh</code>: all green. Show there is no unmask route.</td><td>Blocked as a lower-privileged role</td></tr>
               <tr data-owner="mayan"><td class="mono">5:00–6:30</td><td><span class="who who-mayan">Mayan</span></td><td>Spill Inspection: raw rows show <code>v1:…</code> ciphertext and author tags. Explain GCM and the pepper.</td><td>Raw database proves no plaintext</td></tr>
-              <tr data-owner="moaaz"><td class="mono">6:30–8:30</td><td><span class="who who-moaaz">Moaaz</span></td><td>Generate a fresh sample with a new seed, run the transform, k before and after, load it, refresh Campus stats.</td><td>Re-run anonymisation live</td></tr>
+              <tr data-owner="moaaz"><td class="mono">6:30–8:30</td><td><span class="who who-moaaz">Moaaz</span></td><td>Sign in a new student with Google and opt in to stats, export as Admin, run the transform, k before and after, load it, refresh Campus stats.</td><td>Re-run anonymisation live</td></tr>
               <tr data-owner="moaaz"><td class="mono">8:30–9:30</td><td><span class="who who-moaaz">Moaaz</span></td><td>Runbook, Scenario B: revoke sessions and reset MFA for a “leaked” user, then show it in the audit log.</td><td>Contingency</td></tr>
               <tr data-owner="all"><td class="mono">9:30–10:00</td><td><span class="who who-all">Everyone</span></td><td>Wrap-up and questions.</td><td></td></tr>
             </tbody>
@@ -1145,6 +1163,8 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <tr><td>RBAC only enforced in the UI</td><td><code>requirePerm()</code> on every route; attack suite written before the routes.</td><td><span class="who who-moaaz">Moaaz</span></td></tr>
               <tr><td>MFA or TLS takes longer than planned</td><td>Prototype TOTP in Week 7; TLS is mostly evidence because Vercel already serves HTTPS.</td><td><span class="who who-mayan">Mayan</span></td></tr>
               <tr><td>k-anonymity still allows re-identification</td><td>Test on small groups, raise k until no record is unique; loader refuses files that fail.</td><td><span class="who who-moaaz">Moaaz</span></td></tr>
+              <tr><td>Too few real sign-ups by Week 9, so k = 5 suppresses almost everything</td><td>Open sign-ups to classmates the day WP 2.1, 2.2 and 3.2 are live (target: start of Week 8), never before encryption is wired in; the script prints how many groups survive; never lower k just to fill the page (a lower k is recorded with its reason, runbook Scenario D).</td><td><span class="who who-moaaz">Moaaz</span></td></tr>
+              <tr><td>Google sign-in fails on the demo day</td><td>Rehearse on the production domain, not a preview URL; the Admin password login still works without Google; backup video.</td><td><span class="who who-habiba">Habiba</span></td></tr>
               <tr><td>Someone misses the individual discussion</td><td>Book slots as soon as they open; this is the top priority because it zeroes the coursework.</td><td><span class="who who-all">Everyone</span></td></tr>
               <tr><td>Habiba becomes a bottleneck (now 44 of 79 points)</td><td>24-hour review rule; tests and admin UI built in parallel; standards WPs that block nothing (1.5–1.8) done first; core flows (2.1, 2.2, 3.2) always take priority over standards add-ons.</td><td><span class="who who-habiba">Habiba</span></td></tr>
               <tr><td>Standards work pushes a brief requirement late</td><td>Brief requirements are never cut. If time runs out, unfinished standards items are listed as known limitations in the coverage table and the report, in this cut order: 6.6 polish, 4.4, 2.7, 1.10 Neon role (keep the triggers), 1.6 Semgrep (keep audit and Gitleaks).</td><td><span class="who who-habiba">Habiba</span></td></tr>
@@ -1162,9 +1182,9 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
         <p class="intro">Agree these at the next meeting, before WP 1.2 and 1.3 are finalised. The recommendation is listed first.</p>
         <div class="grid-2">
           <div class="panel"><h3>How does someone become a Spiller?</h3><p class="small"><b>Recommended:</b> everyone signs up as Sipper and an Admin grants Spiller, which matches the proposal's role table. Alternative: every new account is a Spiller, which is simpler but makes the Sipper role nearly unused.</p></div>
-          <div class="panel"><h3>Where does the stats dataset come from?</h3><p class="small"><b>Recommended:</b> synthetic data only. Collecting faculty, year, gender and age at sign-up just to anonymise them later contradicts data minimisation, and that makes a good viva point.</p></div>
+          <div class="panel"><h3>Where does the stats dataset come from? <span class="tag ok">Decided 2 Dec</span></h3><p class="small"><b>Decided:</b> real sign-up data, no synthetic rows. Birth year has its own purpose (the 18+ rule), so collecting it is not “just to anonymise it later”. Faculty, year and gender are asked only after a student opts in to stats, which keeps data minimisation intact. See WP 2.1 and 4.4.</p></div>
           <div class="panel"><h3>Photo uploads?</h3><p class="small"><b>Recommended:</b> no uploads unless the stretch slot opens. Not collecting photos removes the metadata risk entirely, and the threat model says so.</p></div>
-          <div class="panel"><h3>Student email verification?</h3><p class="small"><b>Recommended:</b> store the student ID and email encrypted, but don't send verification emails. Sending email is out of scope.</p></div>
+          <div class="panel"><h3>Student email verification? <span class="tag ok">Decided 2 Dec</span></h3><p class="small"><b>Decided:</b> Google sign-in confirms the email (<code>email_verified</code>), so we never send verification emails. Still open: if BUE student mail runs on Google Workspace, we could accept only that domain (the <code>hd</code> claim) so only BUE students get in.</p></div>
           <div class="panel"><h3>The spec's <code>flagged</code> state? <span class="tag warn">Standards</span></h3><p class="small"><b>Recommended:</b> a separate <code>flagged</code> true/false on served cups, visible only to Moderators, so the brewing → served / drained lifecycle stays as it is. Alternative: a fourth status value. Needed before WP 1.2 and 1.10.</p></div>
           <div class="panel"><h3>One encryption key or two? <span class="tag warn">Standards</span></h3><p class="small"><b>Recommended:</b> two, <code>IDENTITY_KEY</code> and <code>CONTENT_KEY</code>, because the spec requires identity keys to be kept apart from content keys. It costs one more env var. Needed before WP 1.11.</p></div>
           <div class="panel"><h3><code>helmet</code> or hand-written headers? <span class="tag warn">Standards</span></h3><p class="small"><b>Recommended:</b> keep the hand-written headers. They already exist, each one can be explained in the viva, and there's one less dependency. The spec names <code>helmet</code> as a tool, not a requirement.</p></div>
