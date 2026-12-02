@@ -9,22 +9,14 @@ const POSTS = [
   { content: 'This post is still brewing and should NOT appear in the public feed.', status: 'brewing', verdict: null, hours: 1, hot: 0, cold: 0, more: 0 },
 ];
 
-const USERS = [
-  ['tea_sipper', 'sipper'],
-  ['tea_spiller', 'spiller'],
-  ['tea_witness', 'witness'],
-  ['tea_verifier', 'verifier'],
-  ['tea_moderator', 'moderator'],
-  ['tea_admin', 'admin'],
-];
+// No demo users (WP 1.3). Students sign in with Google, so in the demo the student roles are our own
+// Google accounts given roles by the Admin. The one seeded Admin needs a bcrypt hash of DEMO_PASSWORD,
+// which arrives with login in WP 2.1. Test users for the attack suite will come from scripts/test-sessions.js (WP 2.3).
+// Seed cups have no author_tag: nobody wrote them, so nobody can edit or delete them.
 
 export async function seed(db) {
   const { rows } = await db.query('SELECT count(*)::int AS n FROM posts');
   if (rows[0].n > 0) return false;
-
-  for (const [handle, role] of USERS) {
-    await db.query('INSERT INTO users (handle, role) VALUES ($1, $2) ON CONFLICT (handle) DO NOTHING', [handle, role]);
-  }
 
   for (const p of POSTS) {
     const { rows: [post] } = await db.query(
