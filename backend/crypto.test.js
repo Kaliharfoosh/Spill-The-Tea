@@ -3,7 +3,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { encrypt, decrypt, authorTag, reporterTag, reactionTag, blindIndex, safeEqual } from './crypto.js';
+import { encrypt, decrypt, authorTag, reporterTag, reactionTag, blindIndex, ipTag, safeEqual } from './crypto.js';
 
 const newKey = () => randomBytes(32).toString('base64');
 const KEY = newKey();
@@ -138,6 +138,16 @@ test('author, report and reaction tags never collide for the same user and cup',
   assert.equal(tags.size, 4);
   assert.equal(reporterTag(7, 42), reporterTag(7, 42));
   assert.equal(reactionTag(7, 42), reactionTag(7, 42));
+});
+
+test('ipTag hides the address, is stable per IP, and is separate from the other tags', () => {
+  const tag = ipTag('203.0.113.7');
+  assert.match(tag, /^[0-9a-f]{64}$/);
+  assert.doesNotMatch(tag, /203|113/);
+  assert.equal(ipTag(' 203.0.113.7 '), tag, 'same IP, same tag');
+  assert.notEqual(ipTag('203.0.113.8'), tag);
+  assert.notEqual(ipTag('7'), blindIndex('7'), 'its own prefix');
+  for (const bad of ['', '   ', null, undefined, 7]) assert.throws(() => ipTag(bad), TypeError);
 });
 
 test('a tag is not a plain SHA-256 of the ids, so it cannot be guessed without PEPPER', () => {

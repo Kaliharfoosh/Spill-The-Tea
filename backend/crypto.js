@@ -133,6 +133,14 @@ export function blindIndex(email) {
   return tag('email', email.trim().toLowerCase());
 }
 
+// Stored in rate_limits instead of the raw IP address (WP 1.9, added by Habiba), so that table can't
+// be used to see who visited from where. The same IP always gives the same tag, so repeated failed
+// logins from one address still add up.
+export function ipTag(ip) {
+  if (typeof ip !== 'string' || ip.trim() === '') throw new TypeError('ipTag() takes an IP address string');
+  return tag('ip', ip.trim().toLowerCase());
+}
+
 // Compare two tags in constant time, so the response time doesn't reveal how many leading
 // characters matched (which would let someone guess a tag one character at a time).
 export function safeEqual(a, b) {
