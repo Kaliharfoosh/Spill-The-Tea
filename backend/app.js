@@ -5,6 +5,7 @@ import express from 'express';
 import { query, getDb } from './db/connection.js';
 import { requestId, errorHandler, publicMessage } from './log.js';
 import { securityHeaders } from './securityHeaders.js';
+import { requireJson } from './validate.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -16,6 +17,9 @@ app.use(requestId);
 // Security headers (list in backend/securityHeaders.js; the React page gets the same ones from vercel.json).
 app.use(securityHeaders);
 
+// Write requests with a body must send JSON, or get 415 (WP 1.8). Before the parser, so other body
+// types are refused instead of silently ignored. Each route then checks its input with validate().
+app.use(requireJson);
 app.use(express.json({ limit: '20kb' }));
 
 app.get('/api/health', async (req, res) => {

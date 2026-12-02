@@ -12,6 +12,9 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
 - Schema lives in `backend/db/schema.js`, demo data in `backend/db/seed.js`. Use only `query(sql, params)`
   from `backend/db/connection.js` with `$1` placeholders: never build SQL with string concatenation.
 - Run locally: `npm run dev` (web on :5173, API on :3001).
+- Input: every route checks its params, query and body with `validate()` (`backend/validate.js`) and a
+  schema from `backend/schemas.js`, and reads only `req.valid`, never `req.body`. Unknown fields get 400;
+  write requests with a non-JSON body get 415.
 - Security headers live in `backend/securityHeaders.js` (API) and the `headers` block of `vercel.json`
   (React page). Change both together; `backend/headers.test.js` fails if they differ.
 - Timeouts: Postgres `statement_timeout` 5 s (`poolOptions` in `backend/db/connection.js`) must stay
