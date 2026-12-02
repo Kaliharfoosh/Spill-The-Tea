@@ -60,6 +60,65 @@ the user id. (Hint: there are only a few thousand student ids. How long would it
 
 **Done when:** `npm test` passes and the PR is open.
 
+**Status:** done, merged in PR #10 on 2 Dec 2026.
+
+---
+
+## Task A2: Mayan, next (branch: `mayan`)
+
+Added 2 Dec 2026. None of this waits for the threat model (WP 1.1). Do them in this order. Full
+details for each WP are in `docs/PLAN.html`.
+
+**First:** `git switch mayan && git merge main`. Steps 2 and 3 use the `audit_log` table and the
+`users.totp_secret_enc` / `users.last_totp_step` columns from schema v2 (WP 1.3, Habiba). Start them
+once that is merged to `main`; Habiba will say when.
+
+**1. Sign off the permission matrix (WP 1.2), about 1 hour, no code**
+- Read `docs/permissions.md` and `backend/permissions.js`. Check each role differs from Sipper by
+  one capability group, as in the proposal's role table, and that no role can unmask a poster.
+- Agree or comment on the PR / in the team chat. Your sign-off is a Gate 1 item.
+
+**2. TOTP MFA module (WP 3.1), standalone part first**
+
+Files: `backend/mfa.js`, `backend/mfa.test.js`, `package.json` (`speakeasy`, `qrcode`)
+
+| Function | Does |
+|---|---|
+| `newSecret(label)` → `{ secret, otpauthUrl }` | A fresh speakeasy secret and the `otpauth://` link for an authenticator app. |
+| `qrDataUrl(otpauthUrl)` → `Promise<string>` | The QR code as a `data:image/png` URL for the enrol page. |
+| `checkCode(secret, code)` → time step or `null` | Accepts a 6-digit code within ±1 step (30 s each). **Returns the time step it matched**, or `null`. |
+
+- Store the secret only through `encrypt()` from `backend/crypto.js` (column `totp_secret_enc`);
+  never log it or the codes (use `logSafe()`).
+- Returning the time step matters: Habiba's WP 3.5 saves it in `last_totp_step` and refuses the same
+  or an older step (replay protection). Don't add that yourself; just return the step.
+- Tests: a code made from the secret passes; a wrong code, a 5- or 7-digit code, letters and a code
+  two steps old fail; the step returned is the one that matched; a stored secret is `v1:…` ciphertext.
+- **Wait for WP 2.1 (Habiba)** before the login step in `backend/auth.js` and the React MFA views.
+  Those are the rest of WP 3.1: Verifier, Moderator and Admin can't use privileged routes until MFA is on.
+
+**Done when (this part):** `npm test` is green with the new tests and the PR is open.
+
+**3. Audit log helper (WP 2.4), backend part first**
+
+Files: `backend/audit.js`, `backend/audit.test.js`
+
+- `logAudit({ actorId, action, target, requestId })` inserts one row into `audit_log` with `query()`
+  and `$1` placeholders. `target` is like `'user:12'` or `'cup:7'`.
+- Use it for role changes, approve, hide, verdicts, account disables and MFA resets.
+- **Privacy:** never record who wrote a cup, who reported it, codes, passwords or decrypted fields
+  (CLAUDE.md rules 1, 6 and 8). For a cup event, `target` is the cup and `actorId` is the Moderator,
+  never the author. Add a test that refuses an action or target that isn't on an allowed list.
+- **Wait for WP 2.1 (Habiba)** before `backend/routes/admin.js` and the admin and audit log pages.
+  Habiba's WP 2.6 adds more events on top of `logAudit`, with a heads-up to you.
+
+**Done when (this part):** `npm test` is green with the new tests and the PR is open.
+
+**Also (small):**
+- Review Habiba's WP 1.11 PR (GCM additional data and two keys); it changes your `crypto.js`.
+- Draft report section 3b (about 220 words: AES-GCM, HMAC tags, TOTP); `docs/crypto.md` covers most of it.
+- **Not** EXIF stripping yet: photo uploads are a stretch goal, and the plan recommends no uploads.
+
 ---
 
 ## Task B: Moaaz, k-anonymity + threat model (branch: `moaaz`)
@@ -145,7 +204,8 @@ rules, change-password route, session timeouts and revocation (2.1); CSRF header
 ---
 
 ## Coming next (after these merge)
-- **Mayan:** EXIF stripping for photo uploads (`sharp`)
+- **Mayan:** the rest of WP 3.1 and 2.4 once WP 2.1 lands (see Task A2). EXIF stripping for photo
+  uploads (`sharp`) only if the stretch slot opens.
 - **Moaaz:** real stats export endpoint for the k-anonymity script, plus the contingency runbook
   (misconfigured role / leaked MFA secret)
 - **Everyone:** `attack.sh` role tests, demo rehearsal, report sections
