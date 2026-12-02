@@ -11,6 +11,8 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
   `DATABASE_URL` is empty, PGlite (Postgres in WASM, `./.pglite`) is used automatically.
 - Schema lives in `backend/db/schema.js`, demo data in `backend/db/seed.js`. Use only `query(sql, params)`
   from `backend/db/connection.js` with `$1` placeholders: never build SQL with string concatenation.
+  Changing the schema: bump `SCHEMA_VERSION` and reset with `npm run db:reset -- --yes` (demo data only;
+  never reset Neon once real students have signed up). See `docs/data-model.md`.
 - Run locally: `npm run dev` (web on :5173, API on :3001).
 - Input: every route checks its params, query and body with `validate()` (`backend/validate.js`) and a
   schema from `backend/schemas.js`, and reads only `req.valid`, never `req.body`. Unknown fields get 400;
@@ -37,7 +39,9 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
 
 ## Privacy & security rules (non-negotiable)
 1. **No one can unmask a poster, admins included.** `posts` must never get a `user_id` column or
-   any reversible link to a user. Ownership = `HMAC-SHA256(PEPPER, user_id + ':' + post_id)`.
+   any reversible link to a user. Ownership = `HMAC-SHA256(PEPPER, "author:" + user_id + ":" + post_id)`
+   via `authorTag()` in `backend/crypto.js`; report and reaction tags use their own prefixes
+   (`report:`, `reaction:`) so they never match the author tag.
 2. **Access control is enforced in the API**, via the permission matrix in `backend/permissions.js`
    and a `requirePerm()` middleware on every route. Hiding a button in React is never the check.
 3. Roles: sipper, spiller, witness, verifier, moderator, admin. No role has an `unmask` permission.

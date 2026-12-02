@@ -404,7 +404,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
           <div class="panel">
             <h3>A · Privacy &amp; security</h3>
             <ol class="rules">
-              <li>No one can unmask a poster, admins included. <code>posts</code> never gets a <code>user_id</code>. Ownership is <code>HMAC-SHA256(PEPPER, user_id:post_id)</code>.</li>
+              <li>No one can unmask a poster, admins included. <code>posts</code> never gets a <code>user_id</code>. Ownership is <code>HMAC-SHA256(PEPPER, "author:" + user_id + ":" + post_id)</code> via <code>authorTag()</code> in <code>backend/crypto.js</code>; report and reaction tags use their own prefixes (<code>report:</code>, <code>reaction:</code>) so they never match the author tag.</li>
               <li>Access control lives in the API: <code>requirePerm()</code> on every route. Hiding a button is never the check.</li>
               <li>Six roles. No role has an <code>unmask</code> permission, and no route for it exists.</li>
               <li>Email, student ID, post content, TOTP secrets and the sign-up attributes (birth year, faculty, year, gender) are AES-256-GCM encrypted at rest. Keys come from env vars only.</li>
