@@ -10,6 +10,8 @@ on:
   push:
     branches: [main]
 
+# Actions run on Node 24 (checkout v7, setup-node v7, gitleaks v3); the v4/v2 versions ran on the
+# deprecated Node 20 runtime. Update the major versions here when GitHub warns again.
 permissions:
   contents: read # the workflow's token can only read the repo
 
@@ -35,9 +37,9 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://postgres:ci-only-password@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -66,10 +68,10 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history, so old commits are scanned too
 
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
