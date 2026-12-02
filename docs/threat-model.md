@@ -1,0 +1,143 @@
+# Spill The Tea: Threat Model & Risk Register
+
+**WP 1.1 · Owner: Moaaz · Status: DRAFT for review**
+Built from the proposal (section 4) and `docs/PLAN.html` (updated 2 Dec 2026). Every threat below points to the work package (WP) that builds its control. The attack map in `docs/security-architecture.svg` shows the same layers.
+
+> **For Habiba (WP 1.3):** schema v2 is already merged. Please check that section 1 (Assets) matches the columns it added.
+
+---
+
+## 1. Assets: what we protect
+
+| ID | Asset | Where it lives | Protection |
+|----|-------|----------------|------------|
+| A1 | **Poster identity** (who wrote a cup) | Nowhere directly: `posts.author_tag` = `HMAC(PEPPER, user_id:post_id)` | No `user_id` on `posts`, no unmask route, times stored hourly |
+| A2 | Post content | `posts.content_enc` | AES-256-GCM, `CONTENT_KEY` |
+| A3 | Student email | `users.email_enc` + `users.email_hash` (blind index) | AES-256-GCM, `IDENTITY_KEY`; HMAC for lookups |
+| A4 | Student ID | `users.student_id_enc` | AES-256-GCM, `IDENTITY_KEY` |
+| A5 | Passwords | `users` (bcrypt hash only) | bcrypt cost 12 |
+| A6 | TOTP secrets and recovery codes | `users.totp_secret_enc`, `recovery_codes` | AES-256-GCM / bcrypt-hashed codes |
+| A7 | Reporter and reactor identity | `reports.reporter_tag`, `reaction_marks` | HMAC tags, never an id |
+| A8 | Keys and secrets | Vercel env vars, `.env` locally | Never in the DB or git; gitleaks in CI |
+| A9 | Session tokens | `sessions` (hash only), `__Host-sid` cookie | HttpOnly, Secure, SameSite=Strict |
+| A10 | Campus stats | `campus_stats` (anonymised only) | k-anonymity, k ≥ 5 |
+
+Poster identity (A1) is the main asset. The app exists to keep it secret, from Admins too.
+
+---
+
+## 2. Threat actors: who might attack
+
+| ID | Actor | What they can reach | What they want |
+|----|-------|---------------------|----------------|
+| T1 | **Curious admin** | Admin console, audit log, inspect view | Find out who posted a cup |
+| T2 | Escalating student | Their own account and the public API | A role they weren't given (approve, verdicts, admin) |
+| T3 | Database thief | A full copy of the Neon database | Emails, content, authorship |
+| T4 | Network sniffer | Traffic between the browser, Vercel and Neon | Cookies, passwords, content |
+| T5 | Insider with env access | Vercel project, env vars, request logs | Keys, which allow decryption or tag brute force |
+| T6 | Outside attacker | The public site | Defacement, account takeover, downtime |
+
+T1 is the attacker the design is built against. T5 is limited to the three of us; see residual risks.
+
+---
+
+## 3. Rating scale
+
+**Likelihood** 1 = unlikely · 2 = possible · 3 = likely (in a student app with a public URL)
+**Impact** 1 = minor · 2 = harms one user or one feature · 3 = breaks the core promise (unmasking) or exposes many users
+**Score** = likelihood × impact. **6–9 high**, 3–4 medium, 1–2 low.
+
+---
+
+## 4. STRIDE threat register
+
+### S: Spoofing
+
+| ID | Threat | Actor | Asset | L | I | Score | Control | WP |
+|----|--------|-------|-------|---|---|-------|---------|----|
+| S1 | Log in as a Moderator or Admin with a stolen or guessed password | T6, T2 | A5, all | 2 | 3 | **6** | bcrypt cost 12, 10k common-password list, rate limit + backoff, TOTP mandatory for Verifier/Moderator/Admin | 2.1, 1.9, 3.1 |
+| S2 | Hijack a session by stealing the cookie | T4, T6 | A9 | 2 | 2 | 4 | `__Host-sid` HttpOnly + Secure + SameSite=Strict, only the token hash stored, new token on login/MFA/role change, 30 min idle / 12 h absolute | 2.1, 3.5 |
+| S3 | Replay a TOTP code, or use a leaked MFA secret | T6 | A6 | 1 | 3 | 3 | Last accepted step stored, secret encrypted, step-up for sensitive actions; runbook B (reset MFA + revoke sessions) | 3.1, 3.5, 5.1, 5.2 |
+| S4 | Find out which handles or emails have accounts (enumeration, timing) | T6 | A3 | 2 | 1 | 2 | Same login error, dummy bcrypt compare for unknown handles, one generic sign-up failure | 2.1 |
+
+### T: Tampering
+
+| ID | Threat | Actor | Asset | L | I | Score | Control | WP |
+|----|--------|-------|-------|---|---|-------|---------|----|
+| T-1 | Edit or swap ciphertext in the database | T3, T5 | A2–A4 | 1 | 2 | 2 | GCM auth tag; field name bound as AAD, so a transplanted value fails | 1.4, 1.11 |
+| T-2 | Push a cup to `served`, or add a verdict, by skipping moderation (request body or buggy route) | T2 | Moderation | 2 | 2 | 4 | Status transitions checked in `requirePerm()`; zod `.strict()`; DB trigger allows only legal moves | 1.2, 1.8, 1.10 |
+| T-3 | CSRF: another site makes the browser send a write | T6 | All writes | 2 | 2 | 4 | SameSite=Strict + required `X-Requested-With` header; no CORS headers | 2.5 |
+| T-4 | Stored XSS through cup content | T2, T6 | A9, all | 2 | 3 | **6** | React escaping, CI fails on dangerous sinks (incl. `javascript:` URLs), CSP `script-src 'self'` | 1.6, 3.3 |
+| T-5 | SQL injection | T6 | All | 1 | 3 | 3 | Only parameterised `query(sql, params)`; input validation | 1.8 |
+| T-6 | Clickjacking: our page framed invisibly | T6 | All writes | 1 | 2 | 2 | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'` | 1.7, 3.3 |
+
+### R: Repudiation
+
+| ID | Threat | Actor | Asset | L | I | Score | Control | WP |
+|----|--------|-------|-------|---|---|-------|---------|----|
+| R1 | An Admin or Moderator denies a role change, approval or hide | T1 | Trust | 2 | 2 | 4 | `logAudit` on every privileged action; append-only by trigger; app DB role can't UPDATE/DELETE `audit_log` | 2.4, 2.6, 1.10 |
+| R2 | Failed logins and 403s leave no trace | T6, T2 | Detection | 2 | 2 | 4 | Audit coverage: login success/failure, MFA failures, every 403, validation anomalies | 2.6 |
+
+### I: Information disclosure
+
+| ID | Threat | Actor | Asset | L | I | Score | Control | WP |
+|----|--------|-------|-------|---|---|-------|---------|----|
+| I1 | **Admin looks up who posted a cup** | T1 | A1 | 2 | 3 | **6** | No `user_id` on `posts`; author tag is an HMAC with a secret pepper; no `unmask` permission or route; inspect view shows only tags | 1.2, 1.3, 3.2, 3.4 |
+| I2 | **Timing correlation:** match a cup's exact time with who was logged in | T1 | A1 | 2 | 3 | **6** | `created_at` stored rounded to the hour; fuzzy labels to clients; inspect view hides session times | 1.3, 3.4 |
+| I3 | Audit or server logs reveal the author, reporter or secrets | T1, T5 | A1, A7 | 2 | 3 | **6** | Cup events carry no actor; report events no reporter; `logSafe` drops secrets; safe errors | 1.5, 2.6 |
+| I4 | Database thief reads emails, IDs, content | T3 | A2–A4, A6 | 2 | 3 | **6** | AES-256-GCM at rest, keys only in env vars, separate identity and content keys | 1.4, 1.11, 3.2 |
+| I5 | Sniffer reads traffic | T4 | All | 1 | 3 | 3 | HTTPS + HSTS (2 years), TLS 1.2+, Neon TLS with certificate check | 3.3 |
+| I6 | Find out who reported or reacted to a cup | T1 | A7 | 2 | 2 | 4 | Reporter and reaction tags are HMACs, never ids | 1.4, 3.2 |
+| I7 | Re-identify a student from campus stats | T1, T6 | A10 | 2 | 2 | 4 | Synthetic data only, k ≥ 5, loader refuses files that fail, homogeneity check, one export per hour | 4.1, 4.2, 4.4 |
+| I8 | Third parties learn visitors' IPs (Google Fonts) | Google | Visitor IP | 3 | 1 | 3 | Self-hosted fonts | 1.7 |
+| I9 | Error messages leak stack traces or DB details | T6 | Internals | 2 | 1 | 2 | Clients get only `{ error, requestId }` | 1.5 |
+
+### D: Denial of service
+
+| ID | Threat | Actor | Asset | L | I | Score | Control | WP |
+|----|--------|-------|-------|---|---|-------|---------|----|
+| D1 | Flood login, sign-up or MFA | T6 | Availability | 2 | 2 | 4 | Rate limit per IP (`x-real-ip`, HMAC-stored) and per account, backoff 1/5/15 min | 1.9 |
+| D2 | Flood the public feed and use up Neon compute (denial of wallet) | T6 | Availability | 2 | 2 | 4 | Edge cache `s-maxage=15`, Vercel Firewall rule if the plan allows; runbook E | 1.9, 5.5 |
+| D3 | Slow queries or huge bodies tie up functions | T6 | Availability | 1 | 2 | 2 | `statement_timeout` 5 s, `maxDuration` 10 s, 20 kb body limit | 1.7 |
+| D4 | One Spiller floods the moderation queue | T2 | Moderation | 2 | 1 | 2 | Cup creation limit per account (e.g. 5 an hour) | 1.9 |
+| D5 | Volumetric DDoS | T6 | Availability | 1 | 3 | 3 | **Not our code:** Vercel platform protection. Recorded as a residual risk | — |
+
+### E: Elevation of privilege
+
+| ID | Threat | Actor | Asset | L | I | Score | Control | WP |
+|----|--------|-------|-------|---|---|-------|---------|----|
+| E1 | A Sipper calls a Moderator or Admin endpoint directly | T2 | All | 3 | 3 | **9** | `requirePerm()` on every route, default deny (unknown perm → 403), attack suite for all six roles | 1.2, 2.3, 2.7 |
+| E2 | A Moderator makes someone Admin, or an Admin changes roles without MFA | T1, T2 | All | 2 | 3 | **6** | Moderator can only promote Sipper → Witness; step-up TOTP for role changes; audited | 1.2, 2.4, 3.5 |
+| E3 | Mass assignment: send `role` or `status` in a body | T2 | All | 2 | 2 | 4 | zod `.strict()` rejects unknown fields with 400 | 1.8 |
+| E4 | IDOR: edit or delete another user's cup by changing the id | T2 | A2 | 2 | 2 | 4 | Ownership checked by recomputing the author tag | 2.2 |
+| E5 | A misconfigured role reaches production | Us | All | 2 | 3 | **6** | Matrix unit test, attack suite on every PR; runbook A (rollback, revoke role sessions, review audit log) | 1.2, 2.3, 5.1 |
+| E6 | A privileged route is used before MFA is set up | T2 | All | 2 | 3 | **6** | Verifier/Moderator/Admin routes refused until MFA is on | 3.1 |
+
+---
+
+## 5. Highest risks
+
+Score 6 or more: **E1 (9)**, then S1, T-4, I1, I2, I3, I4, E2, E5, E6 (each 6). The live demo shows E1 (Sipper → 403, `attack.sh` green), I1 and I4 (inspect view shows only ciphertext and tags), and S1 (MFA login).
+
+---
+
+## 6. Residual risks: what is left after controls
+
+| ID | Residual risk | Why we accept it |
+|----|---------------|------------------|
+| RR1 | Someone holding **both the database and `PEPPER`** could try every `user_id` to brute-force author tags | App admins have no env access, so the app-level promise holds. Only T5 could do this |
+| RR2 | **Vercel request logs** keep IP and time per request, so someone with Vercel project access could match a cup's creation to a login | Vercel project access is limited to the three of us |
+| RR3 | **Volumetric DDoS** | Stopped by Vercel's platform, not by our code. The report says so |
+| RR4 | `PEPPER` can't be rotated without orphaning every ownership tag | Trade-off explained in the runbook (WP 5.2, scenario C) |
+| RR5 | k-anonymity doesn't stop every background-knowledge attack | Homogeneity is checked (WP 4.4); l-diversity is mentioned in the report but not built; data is synthetic anyway |
+| RR6 | Photo metadata (EXIF) | Controlled by **not having uploads**, unless the stretch goal is built |
+
+---
+
+## 7. Review
+
+- [ ] Habiba: assets match schema v2 (WP 1.3); controls for 1.2, 1.5–1.10, 2.1, 2.5–2.7 are described correctly
+- [ ] Mayan: crypto, MFA and audit rows (1.4, 2.4, 3.1, 5.2) are described correctly
+- [ ] Every threat row points to a WP ✔ (D5 deliberately points to the platform)
+
+**Done when:** both boxes above are ticked. This file is the source for report section 2 (Threat & risk context).
