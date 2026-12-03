@@ -93,8 +93,16 @@ export function useTestDb(db) {
   });
 }
 
+// The first request on a server instance connects and checks the schema; later requests reuse it.
+// A FAILED start is not kept: the next request tries again. Otherwise one bad moment (the database
+// still on the old schema while a deploy goes live, or Neon briefly unreachable) would break that
+// Vercel instance until Vercel happened to replace it. That is what kept the site down for ~90 s
+// after the v8 migration on 3 Dec 2026 had already finished.
 export function getDb() {
-  dbPromise ??= connect();
+  dbPromise ??= connect().catch((error) => {
+    dbPromise = undefined; // forget the failure, so the next call runs connect() again
+    throw error;
+  });
   return dbPromise;
 }
 
