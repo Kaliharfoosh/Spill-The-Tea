@@ -14,3 +14,5 @@ build/
 /stats_anonymised.csv
 analytics/*.csv
 __pycache__/
+# Patch files passed around while working; never part of the project
+*.patch

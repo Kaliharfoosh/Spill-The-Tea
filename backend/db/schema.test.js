@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { migrateToV5 } from './migrate-v5.js';
 import { MIGRATE_V6 } from './migrate-v6.js';
 import { MIGRATE_V7 } from './migrate-v7.js';
+import { MIGRATE_V8 } from './migrate-v8.js';
 
 process.env.DATA_KEY = randomBytes(32).toString('base64');
 process.env.PEPPER = randomBytes(32).toString('base64');
@@ -78,7 +79,7 @@ test('the reset drops everything, and the next start rebuilds it', async () => {
 test('the v4 upgrade preserves existing cups and reactions, and can be retried', async () => {
   const db = new PGlite();
   try {
-    await db.exec(SCHEMA.replace('content_enc TEXT', 'content TEXT').replace('VALUES (7) ON CONFLICT', 'VALUES (4) ON CONFLICT'));
+    await db.exec(SCHEMA.replace('content_enc TEXT', 'content TEXT').replace(`VALUES (${SCHEMA_VERSION}) ON CONFLICT`, 'VALUES (4) ON CONFLICT'));
     const { rows: [cup] } = await db.query(
       "INSERT INTO posts (content, author_tag) VALUES ('existing cup', 'original-tag') RETURNING id",
     );
@@ -100,6 +101,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     await db.query('ALTER TABLE posts DROP COLUMN author_handle');
     await db.query(MIGRATE_V7);
     await db.query(MIGRATE_V7);
+    await db.query(MIGRATE_V8); // v8: witness marks
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [stored] } = await db.query(
       'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
@@ -119,7 +121,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
 test('v6 grants legacy students posting access while preserving restrictions and staff roles', async () => {
   const db = new PGlite();
   try {
-    await db.exec(SCHEMA.replace("DEFAULT 'spiller'", "DEFAULT 'sipper'").replace('VALUES (7) ON CONFLICT', 'VALUES (5) ON CONFLICT'));
+    await db.exec(SCHEMA.replace("DEFAULT 'spiller'", "DEFAULT 'sipper'").replace(`VALUES (${SCHEMA_VERSION}) ON CONFLICT`, 'VALUES (5) ON CONFLICT'));
     await db.query(`
       INSERT INTO users (handle, google_sub_hash, role, disabled) VALUES
         ('legacy', 'g1', 'sipper', false), ('restricted', 'g2', 'sipper', false),
@@ -133,6 +135,7 @@ test('v6 grants legacy students posting access while preserving restrictions and
     await db.query(MIGRATE_V6);
     await db.query('ALTER TABLE posts DROP COLUMN author_handle');
     await db.query(MIGRATE_V7);
+    await db.query(MIGRATE_V8); // v8: witness marks
     assert.equal(await checkSchemaVersion(db), false);
     const { rows } = await db.query('SELECT handle, role, session_version FROM users ORDER BY handle');
     assert.deepEqual(rows, [

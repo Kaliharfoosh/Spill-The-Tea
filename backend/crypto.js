@@ -7,6 +7,7 @@
 //   reporterTag          one report per person per cup, reporter stays anonymous (rule 8).
 //   reactionTag          one reaction per person per cup, reactor stays anonymous.
 //   blindIndex           "is this email taken?" even though emails are encrypted.
+//   witnessTag           one "I saw this" per person per cup, witness stays anonymous.
 //   googleSubTag         finds a student's account from their Google sign-in, without storing Google's id.
 //   safeEqual            constant-time compare of two tags.
 //
@@ -169,6 +170,12 @@ export function reporterTag(userId, postId) {
 // Stored per reaction (unique per cup), so a user can react once without being named.
 export function reactionTag(userId, postId) {
   return tag('reaction', idText(userId, 'userId'), idText(postId, 'postId'));
+}
+
+// Stored per "I saw this" mark (unique per cup), so a user can say they witnessed a cup once without
+// being named. Its own prefix: never equal to the same user's reaction or author tag for that cup.
+export function witnessTag(userId, postId) {
+  return tag('witness', idText(userId, 'userId'), idText(postId, 'postId'));
 }
 
 // Encrypted emails use a random IV, so the same email encrypts differently every time and the
