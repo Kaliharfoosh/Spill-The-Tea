@@ -2,6 +2,7 @@ node_modules/
 dist/
 build/
 .pglite/
+.pglite-backup-*/
 .vercel/
 .env
 .env.*
