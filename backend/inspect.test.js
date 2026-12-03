@@ -97,6 +97,9 @@ test('helpers: looksEncrypted and shorten', () => {
   assert.equal(looksEncrypted(encrypt('x')), true);
   assert.equal(looksEncrypted('1999'), false);
   assert.equal(looksEncrypted('v1:not base64!:x:y'), false);
+  // After a key rotation (WP 5.2) values carry the new version; they are still our ciphertext.
+  assert.equal(looksEncrypted(encrypt('x').replace(/^v1:/, 'v2:')), true);
+  assert.equal(looksEncrypted(encrypt('x').replace(/^v1:/, 'v0:')), false);
   assert.equal(looksEncrypted(null), false);
   assert.equal(shorten(null), null);
   assert.equal(shorten('abc', 5), 'abc');

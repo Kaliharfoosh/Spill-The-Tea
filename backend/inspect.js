@@ -20,7 +20,8 @@
 import { query } from './db/connection.js';
 
 export const INSPECT_LIMIT = 20; // newest rows per table; enough for the demo
-const CIPHERTEXT = /^v1:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]*$/;
+// Any key version (v1, v2, ...): after a key rotation (WP 5.2, docs/key-rotation.md) values start with v2.
+const CIPHERTEXT = /^v[1-9][0-9]{0,3}:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]*$/;
 
 // Columns stored with encrypt() (backend/crypto.js). The four the plan names are email, student ID,
 // TOTP secret and cup content; birth year and the three stats answers are encrypted the same way.
