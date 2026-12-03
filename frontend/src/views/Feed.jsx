@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import SuspendPosting from './SuspendPosting.jsx';
 
 export const REACTIONS = [
   { kind: 'hot', emoji: '☕', label: 'Hot tea' },
@@ -18,10 +19,11 @@ function Cup({ post, can, onChange }) {
   const [note, setNote] = useState(null);
   const verdict = post.verdict && VERDICTS[post.verdict];
 
-  async function act(path, body) {
+  async function act(path, body, successMessage) {
     setNote(null);
     try {
       await api(path, { method: 'POST', body });
+      setNote(successMessage ?? null);
       onChange();
     } catch (e) {
       setNote(e.message);
@@ -29,14 +31,13 @@ function Cup({ post, can, onChange }) {
   }
 
   async function report() {
-    await act(`/cups/${post.id}/report`);
-    setNote('Reported. A Moderator will take a look.');
+    await act(`/cups/${post.id}/report`, undefined, 'Reported. A Moderator will take a look.');
   }
 
   return (
     <article className="cup">
       <header className="cup-head">
-        <span className="anon">Anonymous spiller</span>
+        <span className="anon">{post.authorHandle ?? 'Anonymous spiller'}</span>
         <span className="dot">·</span>
         <span className="when">{post.when}</span>
         {verdict && (
@@ -78,6 +79,7 @@ function Cup({ post, can, onChange }) {
       {can('cups:moderate') && (
         <div className="cup-tools">
           <button className="btn small ghost" onClick={() => act(`/cups/${post.id}/drain`)}>Drain (hide from the feed)</button>
+          {can('users:revoke-posting') && post.authorHandle && <SuspendPosting handle={post.authorHandle} />}
         </div>
       )}
       {note && <p className="hint">{note}</p>}

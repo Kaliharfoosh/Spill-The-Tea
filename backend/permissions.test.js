@@ -88,8 +88,8 @@ test('MFA is required for Verifier, Moderator and Admin only', () => {
 });
 
 test('only the allowed cup status changes pass', () => {
-  assert.ok(canChange('moderator', 'cups:moderate', 'brewing', 'served'));
-  assert.ok(canChange('moderator', 'cups:moderate', 'brewing', 'drained'));
+  assert.equal(canChange('moderator', 'cups:moderate', 'brewing', 'served'), false);
+  assert.equal(canChange('moderator', 'cups:moderate', 'brewing', 'drained'), false);
   assert.ok(canChange('moderator', 'cups:moderate', 'served', 'drained'));
   assert.equal(canChange('moderator', 'cups:moderate', 'drained', 'served'), false, 'a drained cup stays drained');
   assert.equal(canChange('moderator', 'cups:moderate', 'served', 'brewing'), false);
@@ -170,7 +170,7 @@ before(async () => {
   app.get('/feed', requirePerm('cups:read'), ok);
   app.get('/audit', requirePerm('audit:read'), ok);
   app.get('/typo', requirePerm('audit:raed'), ok); // a misspelt permission name
-  app.post('/cups/:id/serve', requirePerm('cups:moderate', { to: 'served', statusOf }), ok);
+  app.post('/cups/:id/drain', requirePerm('cups:moderate', { to: 'drained', statusOf }), ok);
   app.post('/cups/:id/verdict', requirePerm('cups:verdict', { to: 'served', statusOf }), ok);
   app.post('/cups/:id/edit', requirePerm('cups:edit-own', { to: 'brewing', statusOf }), ok);
   app.post('/users/:id/witness', requirePerm('users:promote-witness', { roleOf, newRoleOf }), ok);
@@ -217,10 +217,10 @@ test('an unknown permission name is refused with 403, even for Admin', async (t)
 
 test('status changes are checked against the stored status, not the request', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  assert.equal((await call('POST', '/cups/1/serve', 'moderator')).status, 200, 'brewing -> served');
-  assert.equal((await call('POST', '/cups/3/serve', 'moderator')).status, 403, 'drained -> served');
-  assert.equal((await call('POST', '/cups/1/serve', 'admin')).status, 403, 'admin cannot moderate');
-  assert.equal((await call('POST', '/cups/99/serve', 'moderator')).status, 404, 'no such cup');
+  assert.equal((await call('POST', '/cups/2/drain', 'moderator')).status, 200, 'served -> drained');
+  assert.equal((await call('POST', '/cups/1/drain', 'moderator')).status, 403, 'legacy drafts stay private');
+  assert.equal((await call('POST', '/cups/2/drain', 'admin')).status, 403, 'admin cannot moderate');
+  assert.equal((await call('POST', '/cups/99/drain', 'moderator')).status, 404, 'no such cup');
   assert.equal((await call('POST', '/cups/2/verdict', 'verifier')).status, 200, 'verdict on served');
   assert.equal((await call('POST', '/cups/1/verdict', 'verifier')).status, 403, 'verdict on brewing');
   assert.equal((await call('POST', '/cups/1/edit', 'spiller')).status, 200, 'edit while brewing');

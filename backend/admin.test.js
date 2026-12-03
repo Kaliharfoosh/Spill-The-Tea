@@ -129,14 +129,12 @@ test('an Admin can\'t be disabled, and an unknown id is 404', async () => {
 
 test('Moderator and Verifier actions are recorded with them as the actor; writing or reporting a cup never is', async () => {
   const { body: { id } } = await post('/api/cups', spiller.cookie, { content: 'Audit me, but never my writer.' });
-  assert.equal((await post(`/api/cups/${id}/serve`, moderator.cookie)).status, 204);
   assert.equal((await post(`/api/cups/${id}/verdict`, verifier.cookie, { verdict: 'weak' })).status, 204);
   assert.equal((await post(`/api/cups/${id}/report`, sipper.cookie)).status, 204);
   assert.equal((await post(`/api/cups/${id}/reports/resolve`, moderator.cookie)).status, 204);
   assert.equal((await post(`/api/cups/${id}/drain`, moderator.cookie)).status, 204);
 
   assert.deepEqual((await auditFor(`cup:${id}`)).map((r) => [r.actor_id, r.action]), [
-    [moderator.id, 'cup.serve'],
     [verifier.id, 'cup.verdict.weak'],
     [moderator.id, 'reports.resolved'],
     [moderator.id, 'cup.drain'],
@@ -161,7 +159,7 @@ test('the audit page lists newest first with handles, and filters by action or f
   const ids = res.body.map((r) => r.id);
   assert.deepEqual(ids, [...ids].sort((a, b) => b - a), 'newest first');
   assert.deepEqual(Object.keys(res.body[0]).sort(), ['action', 'actor', 'at', 'id', 'requestId', 'target', 'targetHandle']);
-  assert.ok(res.body.some((r) => r.action === 'cup.serve' && r.actor === 'test_moderator_1' && r.targetHandle === null));
+  assert.ok(res.body.some((r) => r.action === 'cup.drain' && r.actor === 'test_moderator_1' && r.targetHandle === null));
 
   const roles = (await t.call('/api/admin/audit?action=role.changed', { cookie: admin.cookie })).body;
   assert.ok(roles.length >= 2 && roles.every((r) => r.action.startsWith('role.changed.') && r.targetHandle));

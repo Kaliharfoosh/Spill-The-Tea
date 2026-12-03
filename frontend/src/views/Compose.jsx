@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 
 const MAX = 1000; // CUP_MAX_LENGTH in backend/schemas.js
-const STATUS = { brewing: 'Brewing: waiting for a Moderator', served: 'Served', drained: 'Drained (hidden)' };
+const STATUS = { brewing: 'Unpublished draft', served: 'Published', drained: 'Drained (hidden)' };
 
-// One of the Spiller's own cups. Editable only while brewing: once served, new text would go live
-// without a Moderator seeing it, so the API refuses (and we don't offer it).
+// Old unpublished drafts can still be edited. Published text stays fixed for report review.
 function MyCup({ cup, onChange }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(cup.content);
@@ -58,28 +57,42 @@ function MyCup({ cup, onChange }) {
   );
 }
 
-// Spiller: write a cup (it starts brewing) and manage their own cups. "My cups" works without the
-// server storing who wrote what: it recomputes the user's HMAC tag for each cup and compares.
-export default function Compose() {
-  const [content, setContent] = useState('');
+export function MyCups() {
   const [mine, setMine] = useState(null);
-  const [message, setMessage] = useState(null);
 
   const load = useCallback(() => {
     api('/cups/mine').then(setMine).catch(() => setMine([]));
   }, []);
   useEffect(load, [load]);
 
+  return (
+    <>
+      <h2 className="section-title">My cups</h2>
+      {mine?.length === 0 && <p className="notice">You haven't spilled anything yet.</p>}
+      {mine?.map((cup) => <MyCup key={cup.id} cup={cup} onChange={load} />)}
+    </>
+  );
+}
+
+export default function Compose({ handle, onPosted }) {
+  const [content, setContent] = useState('');
+  const [message, setMessage] = useState(null);
+  const [posting, setPosting] = useState(false);
+
   async function submit(event) {
     event.preventDefault();
+    if (posting) return;
+    setPosting(true);
     setMessage(null);
     try {
       await api('/cups', { method: 'POST', body: { content } });
       setContent('');
-      setMessage({ ok: true, text: 'Your cup is brewing. A Moderator will serve it soon.' });
-      load();
+      setMessage({ ok: true, text: 'Your cup is live on the feed.' });
+      onPosted();
     } catch (e) {
       setMessage({ ok: false, text: e.message });
+    } finally {
+      setPosting(false);
     }
   }
 
@@ -90,14 +103,11 @@ export default function Compose() {
         <form className="form" onSubmit={submit}>
           <textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={MAX} required
             placeholder="What's brewing on campus?" />
-          <p className="hint">{content.length}/{MAX} · Posted anonymously. Nobody, not even the Admin, can see it was you.</p>
+          <p className="hint">{content.length}/{MAX} · Published as {handle}.</p>
           {message && <p className={message.ok ? 'ok' : 'error'}>{message.text}</p>}
-          <button className="btn primary">Spill it</button>
+          <button className="btn primary" disabled={posting}>{posting ? 'Posting…' : 'Spill it'}</button>
         </form>
       </section>
-      <h2 className="section-title">My cups</h2>
-      {mine?.length === 0 && <p className="notice">You haven't spilled anything yet.</p>}
-      {mine?.map((cup) => <MyCup key={cup.id} cup={cup} onChange={load} />)}
     </>
   );
 }

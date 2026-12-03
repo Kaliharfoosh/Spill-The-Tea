@@ -4,7 +4,7 @@ import SignIn from './views/SignIn.jsx';
 import AboutYou from './views/AboutYou.jsx';
 import Settings from './views/Settings.jsx';
 import Feed from './views/Feed.jsx';
-import Compose from './views/Compose.jsx';
+import Compose, { MyCups } from './views/Compose.jsx';
 import Queue from './views/Queue.jsx';
 import Admin from './views/Admin.jsx';
 
@@ -46,8 +46,8 @@ export default function App() {
   const can = (perm) => Boolean(me?.permissions?.includes(perm));
   const tabs = [
     ['feed', 'Feed', true],
-    ['write', 'Spill', can('cups:create')],
-    ['queue', 'Queue', can('queue:read')],
+    ['write', 'My cups', can('cups:create')],
+    ['queue', 'Reports', can('queue:read')],
     ['admin', 'Admin', can('users:manage') || can('audit:read')],
     ['account', 'Account', true],
   ].filter(([, , show]) => show);
@@ -64,7 +64,7 @@ export default function App() {
           <span className="pot" aria-hidden="true">🫖</span>
           <div>
             <h1>Spill The Tea</h1>
-            <p className="tagline">Campus tea, served anonymously. Even our admins can't tell who spilled it.</p>
+            <p className="tagline">Campus tea under a name the app gives you.</p>
           </div>
         </div>
         {me && !me.needsProfile && (
@@ -81,7 +81,7 @@ export default function App() {
       ) : view === 'account' && me ? (
         <Settings me={me} onChanged={onAccountChange} />
       ) : view === 'write' && can('cups:create') ? (
-        <main className="feed"><Compose /></main>
+        <main className="feed"><MyCups /></main>
       ) : view === 'queue' && can('queue:read') ? (
         <main className="feed"><Queue /></main>
       ) : view === 'admin' && (can('users:manage') || can('audit:read')) ? (
@@ -89,6 +89,7 @@ export default function App() {
       ) : (
         <main className="feed">
           {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
+          {can('cups:create') && <Compose handle={me.handle} onPosted={loadPosts} />}
           <Feed posts={posts} error={error} can={can} onChange={loadPosts} />
         </main>
       )}

@@ -23,60 +23,41 @@ const feed = async (cookie) => (await t.call('/api/posts', { cookie })).body;
 const seedCups = async () => (await t.db.query(`SELECT id FROM posts WHERE author_tag IS NULL AND status = 'served' ORDER BY id`)).rows.map((r) => r.id);
 const newCup = async (content = 'fresh tea from the cafeteria') => (await post('/api/cups', spiller.cookie, { content })).body.id;
 
-test('the whole life of a cup: brewing -> served -> verdict -> drained, each step by its own role', async () => {
+test('cups publish immediately under the assigned handle and only reported cups enter the queue', async () => {
   const id = await newCup('The canteen is switching to oat milk only.');
-  assert.ok(!(await feed()).some((c) => c.id === id), 'a brewing cup is not in the public feed');
+  const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [spiller.id]);
+  const published = (await feed()).find((cup) => cup.id === id);
+  assert.equal(published.content, 'The canteen is switching to oat milk only.');
+  assert.equal(published.authorHandle, handle);
+  assert.equal(published.author_tag, undefined);
+  assert.equal(published.user_id, undefined);
+  assert.equal((await post(`/api/cups/${id}/serve`, moderator.cookie)).status, 404);
+  assert.ok(!(await t.call('/api/queue', { cookie: moderator.cookie })).body.some((cup) => cup.id === id));
 
-  const queue = await t.call('/api/queue', { cookie: moderator.cookie });
-  assert.ok(queue.body.some((c) => c.id === id && c.status === 'brewing'));
-
-  assert.equal((await post(`/api/cups/${id}/serve`, moderator.cookie)).status, 204);
-  assert.ok((await feed()).some((c) => c.id === id), 'served cups are public');
+  assert.equal((await post(`/api/cups/${id}/report`, sipper.cookie)).status, 204);
+  const queued = (await t.call('/api/queue', { cookie: moderator.cookie })).body.find((cup) => cup.id === id);
+  assert.equal(queued.authorHandle, handle);
+  assert.equal(queued.openReports, 1);
+  assert.equal(queued.reporter_tag, undefined);
 
   assert.equal((await post(`/api/cups/${id}/verdict`, verifier.cookie, { verdict: 'steeped' })).status, 204);
-  assert.equal((await feed()).find((c) => c.id === id).verdict, 'steeped');
-
+  assert.equal((await feed()).find((cup) => cup.id === id).verdict, 'steeped');
   assert.equal((await post(`/api/cups/${id}/drain`, moderator.cookie)).status, 204);
-  assert.ok(!(await feed()).some((c) => c.id === id), 'drained cups are gone');
-  assert.equal((await post(`/api/cups/${id}/serve`, moderator.cookie)).status, 403, 'a drained cup never comes back');
+  assert.ok(!(await feed()).some((cup) => cup.id === id));
+  assert.ok(!(await t.call('/api/queue', { cookie: moderator.cookie })).body.some((cup) => cup.id === id));
 });
 
-test('no response and no column ever links a cup to its writer', async () => {
-  const id = await newCup('Nobody will know I wrote this.');
-  await post(`/api/cups/${id}/serve`, moderator.cookie);
-  const responses = [await feed(), (await t.call('/api/queue', { cookie: moderator.cookie })).body, (await t.call('/api/cups/mine', { cookie: spiller.cookie })).body];
-  const text = JSON.stringify(responses);
-  assert.doesNotMatch(text, /author|user_?id|handle|test_spiller/i);
-  const { rows } = await t.db.query('SELECT author_tag FROM posts WHERE id = $1', [id]);
-  assert.match(rows[0].author_tag, /^[0-9a-f]{64}$/, 'only an HMAC tag is stored');
-});
-
-test('cup creates and edits store ciphertext and a tampered served cup is omitted', async () => {
-  const original = 'First draft of the encryption demo';
-  const edited = 'Edited cup for the encryption demo';
-  const id = await newCup(original);
-  const readStored = async () => (await t.db.query('SELECT content_enc FROM posts WHERE id = $1', [id])).rows[0].content_enc;
-  const originalCiphertext = await readStored();
-  assert.match(originalCiphertext, /^v1:/);
-  assert.ok(!originalCiphertext.includes(original));
-  assert.equal((await t.call(`/api/cups/${id}`, {
-    method: 'PUT', cookie: spiller.cookie, body: { content: edited },
-  })).status, 204);
-  const editedCiphertext = await readStored();
-  assert.match(editedCiphertext, /^v1:/);
-  assert.ok(!editedCiphertext.includes(edited));
-  assert.notEqual(editedCiphertext, originalCiphertext);
-
-  const mine = await t.call('/api/cups/mine', { cookie: spiller.cookie });
-  const queue = await t.call('/api/queue', { cookie: moderator.cookie });
-  assert.equal(mine.body.find((cup) => cup.id === id).content, edited);
-  assert.equal(queue.body.find((cup) => cup.id === id).content, edited);
-  assert.equal((await post(`/api/cups/${id}/serve`, moderator.cookie)).status, 204);
+test('published cups are encrypted and the feed omits tampered ciphertext', async () => {
+  const content = 'Published encryption test cup';
+  const id = await newCup(content);
+  const { rows: [{ content_enc }] } = await t.db.query('SELECT content_enc FROM posts WHERE id = $1', [id]);
+  assert.match(content_enc, /^v1:/);
+  assert.ok(!content_enc.includes(content));
   const served = (await feed()).find((cup) => cup.id === id);
-  assert.equal(served.content, edited);
+  assert.equal(served.content, content);
   assert.equal(served.content_enc, undefined);
 
-  const parts = editedCiphertext.split(':');
+  const parts = content_enc.split(':');
   parts[3] = (parts[3][0] === 'A' ? 'B' : 'A') + parts[3].slice(1);
   await t.db.query('UPDATE posts SET content_enc = $2 WHERE id = $1', [id, parts.join(':')]);
   const response = await t.call('/api/posts');
@@ -85,19 +66,17 @@ test('cup creates and edits store ciphertext and a tampered served cup is omitte
   assert.ok(!response.body.some((cup) => cup.id === id));
 });
 
-test('a Spiller sees and edits only their own cups, and only while brewing (IDOR / moderation bypass)', async () => {
+test('a Spiller sees and deletes only their own cups and cannot rewrite published text', async () => {
   const id = await newCup('first draft');
   const mine = (await t.call('/api/cups/mine', { cookie: spiller.cookie })).body;
   assert.ok(mine.some((c) => c.id === id));
   assert.ok(!(await t.call('/api/cups/mine', { cookie: otherSpiller.cookie })).body.some((c) => c.id === id));
 
-  assert.equal((await t.call(`/api/cups/${id}`, { method: 'PUT', cookie: spiller.cookie, body: { content: 'second draft' } })).status, 204);
   assert.equal((await t.call(`/api/cups/${id}`, { method: 'PUT', cookie: otherSpiller.cookie, body: { content: 'hijacked' } })).status, 403);
   assert.equal((await t.call(`/api/cups/${id}`, { method: 'DELETE', cookie: otherSpiller.cookie })).status, 403);
 
-  await post(`/api/cups/${id}/serve`, moderator.cookie);
   const late = await t.call(`/api/cups/${id}`, { method: 'PUT', cookie: spiller.cookie, body: { content: 'sneaky edit after approval' } });
-  assert.equal(late.status, 403, 'editing a served cup would skip moderation');
+  assert.equal(late.status, 403, 'published cup text cannot be rewritten');
 
   assert.equal((await t.call(`/api/cups/${id}`, { method: 'DELETE', cookie: spiller.cookie })).status, 204);
   assert.equal((await t.call(`/api/cups/${id}`, { method: 'DELETE', cookie: spiller.cookie })).status, 404);
@@ -109,7 +88,7 @@ test('seed cups have no owner, so nobody can edit or delete them', async () => {
 });
 
 test('a smuggled status, author or verdict in the body is refused (mass assignment)', async () => {
-  for (const extra of [{ status: 'served' }, { author_tag: 'x' }, { verdict: 'steeped' }]) {
+  for (const extra of [{ status: 'served' }, { author_tag: 'x' }, { authorHandle: 'fake_handle' }, { verdict: 'steeped' }]) {
     assert.equal((await post('/api/cups', spiller.cookie, { content: 'tea', ...extra })).status, 400);
   }
 });
@@ -143,8 +122,6 @@ test('a Witness reaction counts as witnessed; nobody can see who reacted', async
 
 test('reports: anyone logged in, once per cup, stored as a tag; a Moderator resolves them', async () => {
   const id = await newCup('reportable tea');
-  assert.equal((await post(`/api/cups/${id}/report`, sipper.cookie)).status, 404, 'only served cups can be reported');
-  await post(`/api/cups/${id}/serve`, moderator.cookie);
 
   assert.equal((await post(`/api/cups/${id}/report`, sipper.cookie)).status, 204);
   assert.equal((await post(`/api/cups/${id}/report`, sipper.cookie)).status, 204, 'same reply the second time');
@@ -159,7 +136,8 @@ test('reports: anyone logged in, once per cup, stored as a tag; a Moderator reso
 });
 
 test('verdicts only on served cups', async () => {
-  const id = await newCup('not served yet');
+  const id = await newCup('about to be hidden');
+  assert.equal((await post(`/api/cups/${id}/drain`, moderator.cookie)).status, 204);
   assert.equal((await post(`/api/cups/${id}/verdict`, verifier.cookie, { verdict: 'weak' })).status, 403);
 });
 
@@ -173,8 +151,8 @@ test('each role is refused what it does not have (401 logged out, 403 otherwise)
     [sipper, 'GET', '/api/queue', undefined, 403],
     [spiller, 'GET', '/api/queue', undefined, 403],
     [verifier, 'GET', '/api/queue', undefined, 403],
-    [spiller, 'POST', `/api/cups/${id}/serve`, undefined, 403],
-    [verifier, 'POST', `/api/cups/${id}/serve`, undefined, 403],
+    [spiller, 'POST', `/api/cups/${id}/drain`, undefined, 403],
+    [verifier, 'POST', `/api/cups/${id}/drain`, undefined, 403],
     [witness, 'POST', `/api/cups/${id}/drain`, undefined, 403],
     [moderator, 'POST', `/api/cups/${id}/verdict`, { verdict: 'steeped' }, 403],
     [sipper, 'POST', `/api/cups/${id}/reports/resolve`, undefined, 403],
@@ -224,23 +202,28 @@ test('a Moderator can suspend a Spiller by handle and still receive their anonym
   const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
   const { rows: [{ handle: verifierHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
   const route = '/api/users/revoke-posting';
-  const reportedCup = await newCup('Cup submitted for anonymous report testing');
-  assert.equal((await post(`/api/cups/${reportedCup}/serve`, moderator.cookie)).status, 204);
+  const { body: { id: reportedCup } } = await post('/api/cups', target.cookie, {
+    content: 'Cup submitted under the handle a moderator will suspend',
+  });
+  await post(`/api/cups/${reportedCup}/report`, otherSpiller.cookie);
+  const reportedHandle = (await t.call('/api/queue', { cookie: moderator.cookie })).body
+    .find((cup) => cup.id === reportedCup).authorHandle;
+  assert.equal(reportedHandle, handle);
 
   assert.equal((await post(route, target.cookie, { handle })).status, 403);
   assert.equal((await post(route, moderator.cookie, { handle: verifierHandle })).status, 403);
-  assert.equal((await post(route, moderator.cookie, { handle })).status, 204);
+  assert.equal((await post(route, moderator.cookie, { handle: reportedHandle })).status, 204);
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
   const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;
   assert.equal((await t.call('/api/me', { cookie })).body.role, 'sipper');
   assert.equal((await post('/api/cups', cookie, { content: 'Blocked draft' })).status, 403);
 
-  assert.equal((await post(`/api/cups/${reportedCup}/report`, cookie)).status, 204);
-  assert.equal((await post(`/api/cups/${reportedCup}/report`, otherSpiller.cookie)).status, 204);
+  const anotherCup = await newCup('A different cup the Sipper can report');
+  assert.equal((await post(`/api/cups/${anotherCup}/report`, cookie)).status, 204);
   const queue = await t.call('/api/queue', { cookie: moderator.cookie });
-  const reported = queue.body.find((cup) => cup.id === reportedCup);
-  assert.equal(reported.openReports, 2);
-  assert.doesNotMatch(JSON.stringify(reported), /handle|reporter|author/i);
+  const reported = queue.body.find((cup) => cup.id === anotherCup);
+  assert.equal(reported.openReports, 1);
+  assert.doesNotMatch(JSON.stringify(reported), /reporter|user_?id|author_tag/i);
 
   const { rows } = await t.db.query('SELECT action, actor_id FROM audit_log WHERE target = $1', [`user:${target.id}`]);
   assert.deepEqual(rows, [{ action: 'role.changed.sipper', actor_id: moderator.id }]);

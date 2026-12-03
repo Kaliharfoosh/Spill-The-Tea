@@ -9,6 +9,7 @@ import { decrypt } from '../crypto.js';
 import { randomBytes } from 'node:crypto';
 import { migrateToV5 } from './migrate-v5.js';
 import { MIGRATE_V6 } from './migrate-v6.js';
+import { MIGRATE_V7 } from './migrate-v7.js';
 
 process.env.DATA_KEY = randomBytes(32).toString('base64');
 process.env.PEPPER = randomBytes(32).toString('base64');
@@ -36,13 +37,13 @@ test('a fresh database builds, records its version, and building again changes n
   await db.close();
 });
 
-test('RULE 1: no column anywhere can link a cup to a user', async () => {
+test('cups store a public pseudonym without storing an account ID or user foreign key', async () => {
   const db = await freshDb();
   const { rows } = await db.query(
     `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'posts'`,
   );
   const columns = rows.map((r) => r.column_name).sort();
-  assert.deepEqual(columns, ['author_tag', 'content_enc', 'created_at', 'id', 'status', 'verdict']);
+  assert.deepEqual(columns, ['author_handle', 'author_tag', 'content_enc', 'created_at', 'id', 'status', 'verdict']);
 
   // And no foreign key from posts, reports or reaction marks points at users.
   const { rows: fks } = await db.query(`
@@ -77,7 +78,7 @@ test('the reset drops everything, and the next start rebuilds it', async () => {
 test('the v4 upgrade preserves existing cups and reactions, and can be retried', async () => {
   const db = new PGlite();
   try {
-    await db.exec(SCHEMA.replace('content_enc TEXT', 'content TEXT').replace('VALUES (6) ON CONFLICT', 'VALUES (4) ON CONFLICT'));
+    await db.exec(SCHEMA.replace('content_enc TEXT', 'content TEXT').replace('VALUES (7) ON CONFLICT', 'VALUES (4) ON CONFLICT'));
     const { rows: [cup] } = await db.query(
       "INSERT INTO posts (content, author_tag) VALUES ('existing cup', 'original-tag') RETURNING id",
     );
@@ -96,6 +97,9 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     assert.equal(await migrateToV5(db), true);
     assert.equal(await migrateToV5(db), false);
     await db.query(MIGRATE_V6);
+    await db.query('ALTER TABLE posts DROP COLUMN author_handle');
+    await db.query(MIGRATE_V7);
+    await db.query(MIGRATE_V7);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [stored] } = await db.query(
       'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
@@ -105,6 +109,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     assert.equal(stored.status, 'served');
     assert.equal(stored.count, 2);
     assert.equal(stored.content, undefined);
+    assert.equal(stored.author_handle, null, 'old cups keep their pre-existing anonymity');
     assert.equal(decrypt(stored.content_enc), 'existing cup');
   } finally {
     await db.close();
@@ -114,7 +119,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
 test('v6 grants legacy students posting access while preserving restrictions and staff roles', async () => {
   const db = new PGlite();
   try {
-    await db.exec(SCHEMA.replace("DEFAULT 'spiller'", "DEFAULT 'sipper'").replace('VALUES (6) ON CONFLICT', 'VALUES (5) ON CONFLICT'));
+    await db.exec(SCHEMA.replace("DEFAULT 'spiller'", "DEFAULT 'sipper'").replace('VALUES (7) ON CONFLICT', 'VALUES (5) ON CONFLICT'));
     await db.query(`
       INSERT INTO users (handle, google_sub_hash, role, disabled) VALUES
         ('legacy', 'g1', 'sipper', false), ('restricted', 'g2', 'sipper', false),
@@ -126,6 +131,8 @@ test('v6 grants legacy students posting access while preserving restrictions and
     `);
     await db.query(MIGRATE_V6);
     await db.query(MIGRATE_V6);
+    await db.query('ALTER TABLE posts DROP COLUMN author_handle');
+    await db.query(MIGRATE_V7);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows } = await db.query('SELECT handle, role, session_version FROM users ORDER BY handle');
     assert.deepEqual(rows, [

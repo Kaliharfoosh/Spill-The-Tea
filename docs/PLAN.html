@@ -404,7 +404,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
           <div class="panel">
             <h3>A · Privacy &amp; security</h3>
             <ol class="rules">
-              <li>No one can unmask a poster, admins included. <code>posts</code> never gets a <code>user_id</code>. Ownership is <code>HMAC-SHA256(PEPPER, "author:" + user_id + ":" + post_id)</code> via <code>authorTag()</code> in <code>backend/crypto.js</code>; report and reaction tags use their own prefixes (<code>report:</code>, <code>reaction:</code>) so they never match the author tag.</li>
+              <li>New cups publish immediately with the app-generated pseudonym. The feed and reports queue keep private identity fields out of responses. <code>posts</code> never gets a <code>user_id</code>. Ownership is <code>HMAC-SHA256(PEPPER, "author:" + user_id + ":" + post_id)</code> via <code>authorTag()</code> in <code>backend/crypto.js</code>; report and reaction tags use their own prefixes (<code>report:</code>, <code>reaction:</code>) so they never match the author tag.</li>
               <li>Access control lives in the API: <code>requirePerm()</code> on every route. Hiding a button is never the check.</li>
               <li>Six roles. No role has an <code>unmask</code> permission, and no route for it exists.</li>
               <li>Email, student ID, post content, TOTP secrets and the sign-up attributes (birth year, faculty, year, gender) are AES-256-GCM encrypted at rest. Keys come from env vars only.</li>
@@ -689,10 +689,10 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
             <div class="wp" data-owner="habiba">
               <div class="wp-top"><span class="wp-id">WP 2.2</span><h4>Role-gated cup flows</h4><span class="who who-habiba">Habiba</span><span class="size">XL·5</span></div>
               <ul>
-                <li>Spiller: create a cup (starts <code>brewing</code>), edit and delete own cups. Ownership is checked by recomputing the author tag.</li>
+                <li>Spiller: publish a cup directly to the feed under the assigned pseudonym and delete own cups. Ownership is checked by recomputing the author tag.</li>
                 <li>Everyone logged in: react ☕ 🧊 🫖 and report. Witness reactions are marked as witnessed.</li>
                 <li>Verifier: verdict <code>steeped</code> or <code>weak</code>.</li>
-                <li>Moderator: queue of brewing and reported cups, approve → <code>served</code>, hide → <code>drained</code>, resolve reports, promote Sipper → Witness only.</li>
+                <li>Moderator: queue of reported cups, hide a published cup, resolve reports, and suspend posting by the public pseudonym from the feed or the report.</li>
                 <li>UI: compose box, my cups, moderation queue, verifier buttons. Buttons are hidden by role for convenience only.</li>
               </ul>
               <dl><dt>Files</dt><dd><code>backend/routes/*.js</code>, <code>frontend/src/</code> views</dd><dt>Needs</dt><dd>WP 1.2, 2.1</dd><dt>Done when</dt><dd>A cup goes brewing → served → drained by clicking through with the demo accounts.</dd></dl>
@@ -702,7 +702,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <div class="wp-top"><span class="wp-id">WP 2.3</span><h4>Role-attack suite</h4><span class="who who-moaaz">Moaaz</span><span class="size">M·2</span></div>
               <ul>
                 <li>Logs in as each role and calls every endpoint that role must not reach; expects 401 or 403.</li>
-                <li>Also checks that brewing cups never reach a Sipper's feed, and that no API response contains a user id or author field.</li>
+                <li>Also checks that brewing cups never reach a Sipper's feed, and that cup responses contain the public pseudonym and omit account IDs, private identity fields and reporter details.</li>
                 <li>Prints a pass/fail table that we show in the live demo. Runs against localhost or any URL.</li>
                 <li>Added 2 Dec, heads-up from Habiba: a script can't click through Google sign-in, so sessions come from three places:
                   <ul>
@@ -807,7 +807,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <div class="wp-top"><span class="wp-id">WP 3.4</span><h4>Spill Inspection console</h4><span class="who who-moaaz">Moaaz</span><span class="size">M·2</span></div>
               <ul>
                 <li><code>npm run inspect</code>: connects straight to the database and prints raw rows of users, posts, reports and sessions.</li>
-                <li>Admin-only page with the same raw view, proving even an Admin sees ciphertext and no author link.</li>
+                <li>Admin-only page with the same raw view, proving an Admin sees ciphertext and only the public pseudonym on new cup rows.</li>
               </ul>
               <dl><dt>Files</dt><dd><code>scripts/inspect.js</code>, <code>backend/routes/admin.js</code> (one route), <code>frontend/src/</code> inspect view</dd><dt>Needs</dt><dd>WP 3.2</dd><dt>Done when</dt><dd>Shows ciphertext for all four sensitive fields, ready for the demo.</dd></dl>
             </div>
@@ -1018,7 +1018,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <tr><td>Create, edit, delete own cups</td><td class="n">–</td><td class="y">✓</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
               <tr><td>Witnessed (trusted) reactions</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
               <tr><td>Verdict: steeped / weak</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="n">–</td><td class="n">–</td></tr>
-              <tr><td>See brewing queue, approve / hide, resolve reports</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="n">–</td></tr>
+              <tr><td>See reports, hide cups, suspend posting, resolve reports</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="n">–</td></tr>
               <tr><td>Promote Sipper → Witness</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td></tr>
               <tr><td>Manage users and roles, audit log, settings, inspect raw data</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td></tr>
               <tr><td>MFA required</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
@@ -1118,7 +1118,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
             <tbody>
               <tr data-owner="habiba"><td class="mono">0:00–1:30</td><td><span class="who who-habiba">Habiba</span></td><td>The problem: public cups, secret authors, and why even Admin can't unmask.</td><td>Context</td></tr>
               <tr data-owner="mayan"><td class="mono">1:30–3:00</td><td><span class="who who-mayan">Mayan</span></td><td>Log in as Moderator with a phone authenticator code.</td><td>Log in with MFA live</td></tr>
-              <tr data-owner="habiba"><td class="mono">3:00–5:00</td><td><span class="who who-habiba">Habiba</span></td><td>As Sipper, call the approve endpoint directly: 403. Run <code>attack.sh</code>: all green. Show there is no unmask route.</td><td>Blocked as a lower-privileged role</td></tr>
+              <tr data-owner="habiba"><td class="mono">3:00–5:00</td><td><span class="who who-habiba">Habiba</span></td><td>As a suspended Sipper, call the create-cup endpoint directly: 403. Run <code>attack.sh</code>: all green. Show there is no unmask route.</td><td>Blocked as a lower-privileged role</td></tr>
               <tr data-owner="mayan"><td class="mono">5:00–6:30</td><td><span class="who who-mayan">Mayan</span></td><td>Spill Inspection: raw rows show <code>v1:…</code> ciphertext and author tags. Explain GCM and the pepper.</td><td>Raw database proves no plaintext</td></tr>
               <tr data-owner="moaaz"><td class="mono">6:30–8:30</td><td><span class="who who-moaaz">Moaaz</span></td><td>Sign in a new student with Google and opt in to stats, export as Admin, run the transform, k before and after, load it, refresh Campus stats.</td><td>Re-run anonymisation live</td></tr>
               <tr data-owner="moaaz"><td class="mono">8:30–9:30</td><td><span class="who who-moaaz">Moaaz</span></td><td>Runbook, Scenario B: revoke sessions and reset MFA for a “leaked” user, then show it in the audit log.</td><td>Contingency</td></tr>
@@ -1181,7 +1181,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
         <h2>Open decisions for the team</h2>
         <p class="intro">Agree these at the next meeting, before WP 1.2 and 1.3 are finalised. The recommendation is listed first.</p>
         <div class="grid-2">
-          <div class="panel"><h3>How does someone become a Spiller?</h3><p class="small">New student accounts are Spillers with a random handle. Moderators can suspend posting by changing a known Spiller account to Sipper, or restore posting by changing it back. Sippers still read, react and report. Cup authors and reporters remain anonymous in the queue.</p></div>
+          <div class="panel"><h3>How does someone become a Spiller?</h3><p class="small">New student accounts are Spillers with a random handle. Cups publish immediately under that handle. Moderators can suspend a Spiller from the feed or the reports queue, or restore posting later. Sippers can still read, react and report. Reporter identities stay private.</p></div>
           <div class="panel"><h3>Where does the stats dataset come from? <span class="tag ok">Decided 2 Dec</span></h3><p class="small"><b>Decided:</b> real sign-up data, no synthetic rows. Birth year has its own purpose (the 18+ rule), so collecting it is not “just to anonymise it later”. Faculty, year and gender are asked only after a student opts in to stats, which keeps data minimisation intact. See WP 2.1 and 4.4.</p></div>
           <div class="panel"><h3>Photo uploads?</h3><p class="small"><b>Recommended:</b> no uploads unless the stretch slot opens. Not collecting photos removes the metadata risk entirely, and the threat model says so.</p></div>
           <div class="panel"><h3>Student email verification? <span class="tag ok">Decided 2 Dec</span></h3><p class="small"><b>Decided:</b> Google sign-in confirms the email (<code>email_verified</code>), so we never send verification emails. Still open: if BUE student mail runs on Google Workspace, we could accept only that domain (the <code>hd</code> claim) so only BUE students get in.</p></div>

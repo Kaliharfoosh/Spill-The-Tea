@@ -11,8 +11,8 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
   `DATABASE_URL` is empty, PGlite (Postgres in WASM, `./.pglite`) is used automatically.
 - Schema lives in `backend/db/schema.js`, demo data in `backend/db/seed.js`. Use only `query(sql, params)`
   from `backend/db/connection.js` with `$1` placeholders: never build SQL with string concatenation.
-  Changing the schema: bump `SCHEMA_VERSION` and reset with `npm run db:reset -- --yes` (demo data only;
-  never reset Neon once real students have signed up). See `docs/data-model.md`.
+  Changing the schema: bump `SCHEMA_VERSION` and write an upgrade for existing databases. The reset
+  command is for disposable demo data. See `docs/data-model.md`.
 - Run locally: `npm run dev` (web on :5173, API on :3001).
 - Input: every route checks its params, query and body with `validate()` (`backend/validate.js`) and a
   schema from `backend/schemas.js`, and reads only `req.valid`, never `req.body`. Unknown fields get 400;
@@ -38,8 +38,9 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
 7. Workflow, PR template and policy: `CONTRIBUTING.md`, `.github/pull_request_template.md`, `SECURITY.md`.
 
 ## Privacy & security rules (non-negotiable)
-1. **No one can unmask a poster, admins included.** `posts` must never get a `user_id` column or
-   any reversible link to a user. Ownership = `HMAC-SHA256(PEPPER, "author:" + user_id + ":" + post_id)`
+1. **Cups use app-generated public pseudonyms.** `posts.author_handle` holds the assigned handle
+   so moderators can suspend posting from a cup. Cups and their APIs must keep real identity fields
+   and account IDs private. Ownership = `HMAC-SHA256(PEPPER, "author:" + user_id + ":" + post_id)`
    via `authorTag()` in `backend/crypto.js`; report and reaction tags use their own prefixes
    (`report:`, `reaction:`) so they never match the author tag.
 2. **Access control is enforced in the API**, via the permission matrix in `backend/permissions.js`
@@ -57,7 +58,8 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
 9. Secrets only in `.env` / Vercel env vars. `.env` is git-ignored.
 
 ## Theme vocabulary
-Posts are "cups". Status: `brewing` (pending) → `served` (approved) / `drained` (hidden).
+Posts are "cups". New cups start `served` (published). Moderators can move them to `drained` (hidden).
+`brewing` is retained for legacy unpublished drafts.
 Verifier verdicts: `steeped` (confirmed) / `weak` (unverified). Reactions: hot ☕, cold 🧊, more 🫖.
 The standards below use the plain words (`pending`, `approved`, `hidden`, `Confirmed`, `Unverified`);
 in code always use the theme words. The spec's `flagged` state is not modelled yet: decide as a team
