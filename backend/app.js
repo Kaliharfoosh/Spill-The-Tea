@@ -14,6 +14,7 @@ import googleRoutes from './routes/google.js';
 import feedRoutes from './routes/feed.js';
 import cupRoutes from './routes/cups.js';
 import cronRoutes from './routes/cron.js';
+import adminRoutes from './routes/admin.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -55,6 +56,9 @@ app.use('/api', requireProfile);
 
 // Cups, moderation and verdicts: every route checks requirePerm() first (WP 2.2).
 app.use('/api', cupRoutes);
+
+// Admin console and audit log: Admin only, every route checks requirePerm() first (WP 2.4).
+app.use('/api', adminRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: publicMessage(404), requestId: req.id }));
 

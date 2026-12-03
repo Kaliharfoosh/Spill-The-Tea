@@ -10,3 +10,7 @@ build/
 .idea/
 .vscode/
 .DS_Store
+/export*.csv
+/stats_anonymised.csv
+analytics/*.csv
+__pycache__/

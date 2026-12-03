@@ -192,3 +192,14 @@ h1 {
   background: none; border: none; cursor: pointer; text-decoration: underline;
 }
 .cup-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+
+/* ---------- Admin console (WP 2.4) ---------- */
+
+.table-scroll { overflow-x: auto; margin-top: 10px; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th, .admin-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.admin-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-table tr.muted td { color: var(--muted); }
+.admin-table select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.admin-table code { font-size: 12.5px; }
