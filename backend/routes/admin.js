@@ -6,6 +6,12 @@
 //   POST /api/users/:id/role            change a student's role          (users:manage)
 //   POST /api/admin/users/:id/disable   disable an account               (users:manage)
 //   GET  /api/admin/audit               the audit log, filterable        (audit:read)
+//   GET  /api/admin/inspect             raw rows, ciphertext only         (data:inspect, WP 3.4)
+//
+// Runbook tools (WP 5.2), for the first hour of an incident (docs/runbook.md):
+//   POST /api/admin/users/:id/mfa-reset         clear a student's MFA secret; signs them out (users:manage)
+//   POST /api/admin/users/:id/revoke-sessions   sign one user out everywhere                  (users:manage)
+//   POST /api/admin/roles/:role/revoke-sessions sign out everyone with a role                 (users:manage)
 //
 // What an Admin can NOT do here, by design:
 // - Make anyone Admin, or change or disable an Admin: ROLE_CHANGES in permissions.js has no Admin
@@ -19,11 +25,12 @@ import { Router } from 'express';
 import { requireFreshMfa } from './mfa.js';
 import { query, transaction } from '../db/connection.js';
 import { validate } from '../validate.js';
-import { auditQuery, idParams, noBody, noQuery, roleChange } from '../schemas.js';
+import { auditQuery, idParams, noBody, noQuery, roleChange, roleParams } from '../schemas.js';
 import { requirePerm } from '../permissions.js';
 import { endAllSessions } from '../session.js';
 import { audit, isAuditFilter, listAudit } from '../audit.js';
 import { logSafe, publicMessage } from '../log.js';
+import { inspectRows } from '../inspect.js';
 
 const router = Router();
 
@@ -110,28 +117,79 @@ router.post(
   },
 );
 
+// ---------- runbook tools (WP 5.2) ----------
+
+// Scenario B, a leaked MFA secret: the secret is cleared, so codes made from the leaked copy stop
+// working, and every session ends, including one an attacker may already hold. At the next sign-in
+// the user has to scan a new QR code; a Verifier, Moderator or Admin gets none of their extra powers
+// until they do (WP 3.1). Never an Admin: one Admin must not be able to switch off another's MFA
+// (an Admin's MFA is reset by the database owner, docs/runbook.md).
 router.post(
-  '/admin/users/:id/reset-mfa',
+  '/admin/users/:id/mfa-reset',
   requirePerm('users:manage'),
   validate({ params: idParams, query: noQuery, body: noBody }),
   requireFreshMfa,
   async (req, res) => {
     const { id } = req.valid.params;
+    const { rows: [user] } = await query('SELECT role FROM users WHERE id = $1', [id]);
+    if (!user) return reply(req, res, 404);
+    if (user.role === 'admin') return reply(req, res, 403);
     const reset = await transaction(async (db) => {
       const { rows } = await db.query(
         `UPDATE users SET mfa_enabled = false, totp_secret_enc = NULL, last_totp_step = NULL,
            session_version = session_version + 1
-         WHERE id = $1 AND role <> 'admin' AND NOT disabled AND mfa_enabled
+         WHERE id = $1 AND role <> 'admin'
          RETURNING id`,
         [id],
       );
       if (!rows.length) return false;
       await db.query('DELETE FROM recovery_codes WHERE user_id = $1', [id]);
+      await db.query('DELETE FROM sessions WHERE user_id = $1', [id]);
       return true;
     });
     if (!reset) return reply(req, res, 404);
+    logSafe('mfa.reset', { requestId: req.id, actorId: req.user.id, target: `user:${id}` });
     await audit(req, 'mfa.reset', `user:${id}`);
     res.status(204).end();
+  },
+);
+
+// Scenarios A, B and C: sign one user out on every device. Works for any account, an Admin included
+// (for example a stolen Admin session). Revoking your own account signs you out too.
+router.post(
+  '/admin/users/:id/revoke-sessions',
+  requirePerm('users:manage'),
+  validate({ params: idParams, query: noQuery, body: noBody }),
+  async (req, res) => {
+    const { id } = req.valid.params;
+    const { rows } = await query('SELECT 1 FROM users WHERE id = $1', [id]);
+    if (rows.length === 0) return reply(req, res, 404);
+    await endAllSessions(id);
+    logSafe('sessions.revoked', { requestId: req.id, actorId: req.user.id, target: `user:${id}` });
+    await audit(req, 'sessions.revoked', `user:${id}`);
+    res.status(204).end();
+  },
+);
+
+// Scenario A, a misconfigured role: everyone with that role is signed out at once, so nobody keeps
+// using powers they should never have had. They sign in again under the fixed permissions.
+// Bumping session_version makes every old session invalid even if a row were missed; deleting the
+// rows tidies up. Revoking "admin" signs out the Admin who asked as well.
+router.post(
+  '/admin/roles/:role/revoke-sessions',
+  requirePerm('users:manage'),
+  validate({ params: roleParams, query: noQuery, body: noBody }),
+  async (req, res) => {
+    const { role } = req.valid.params;
+    const { rows } = await query(
+      'UPDATE users SET session_version = session_version + 1 WHERE role = $1 RETURNING id',
+      [role],
+    );
+    await query('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role = $1)', [role]);
+    // How many accounts, never which ones: the log doesn't need a list of who holds a role.
+    logSafe('sessions.revoked', { requestId: req.id, actorId: req.user.id, target: `role:${role}`, accounts: rows.length });
+    await audit(req, 'sessions.revoked.role', `role:${role}`);
+    res.json({ signedOut: rows.length });
   },
 );
 
@@ -152,6 +210,18 @@ router.get('/admin/audit', requirePerm('audit:read'), validate({ query: auditQue
       requestId: r.request_id,
     })),
   );
+});
+
+// ---------- inspection console (WP 3.4) ----------
+
+// The same view as `npm run inspect`: rows as stored, encrypted fields never decrypted, no session
+// times, no password hashes (backend/inspect.js). Logged, but not in the audit table: that table only
+// takes actions on one user or cup, and this one reads many.
+router.get('/admin/inspect', requirePerm('data:inspect'), validate({ query: noQuery }), async (req, res) => {
+  const view = await inspectRows();
+  logSafe('data.inspected', { requestId: req.id, actorId: req.user.id });
+  res.set('Cache-Control', 'no-store');
+  res.json(view);
 });
 
 export default router;

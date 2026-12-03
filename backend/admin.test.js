@@ -195,7 +195,7 @@ test('audit rows can\'t be changed or deleted, even straight in SQL (WP 1.10 tri
 test('resetting student MFA requires step-up, revokes sessions and codes, and records an audit event', async () => {
   const actor = await makeAdmin('reset_admin');
   const target = await t.makeUser('moderator');
-  const path = `/api/admin/users/${target.id}/reset-mfa`;
+  const path = `/api/admin/users/${target.id}/mfa-reset`;
   await t.db.query('INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1, $2)', [target.id, hashToken('test fixture')]);
   assert.equal((await post(path, actor.cookie)).status, 403);
   assert.equal((await post(path, moderator.cookie, undefined, testTotp())).status, 403);

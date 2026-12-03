@@ -100,6 +100,9 @@ All in `backend/routes/admin.js`, with the paths listed in `scripts/attack-route
 | `POST /api/users/:id/role` `{ role }` | `users:manage` + role check | Student roles only (table above). Ends the user's sessions. |
 | `POST /api/admin/users/:id/disable` | `users:manage` | Never an Admin. Ends the user's sessions; a disabled account can't start a new one. |
 | `GET /api/admin/audit?action=&before=&limit=` | `audit:read` | Newest first. `action` is an exact action or a family (`role.changed`, `cup.verdict`). |
+| `POST /api/admin/users/:id/mfa-reset` | `users:manage` | Runbook (WP 5.2). Clears a student's MFA secret and signs them out; never an Admin. |
+| `POST /api/admin/users/:id/revoke-sessions` | `users:manage` | Runbook (WP 5.2). Signs one account out everywhere, an Admin included. |
+| `POST /api/admin/roles/:role/revoke-sessions` | `users:manage` | Runbook (WP 5.2). Signs out everyone with a role; replies with a count only. |
 
 Every role change, disable, serve, drain, verdict and resolved report is also written to `audit_log`
 by `audit()` in `backend/audit.js`, with the Admin, Moderator or Verifier as the actor. Creating,

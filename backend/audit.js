@@ -39,7 +39,10 @@ export const AUDIT_ACTIONS = Object.freeze({
   ...Object.fromEntries(STUDENT_ROLES.map((role) => [`role.changed.${role}`, 'user'])),
   // Admin
   'user.disabled': 'user',
-  'mfa.reset': 'user', // runbook tool, WP 5.2
+  // Runbook tools (WP 5.2)
+  'mfa.reset': 'user', // secret cleared, must enrol again; also signs the user out
+  'sessions.revoked': 'user', // one user signed out everywhere
+  'sessions.revoked.role': 'role', // everyone with a role signed out
 });
 
 // Filters for the audit page: one exact action, or a family such as "role.changed" or "cup.verdict"
@@ -56,6 +59,8 @@ export function isAuditFilter(text) {
 }
 
 const isId = (value) => Number.isSafeInteger(value) && value > 0;
+// A target is a user or a cup by id, or (for role-wide actions) a role by name.
+const TARGET = new RegExp(`^(?:(user|cup):([1-9][0-9]*)|(role):(${ROLES.join('|')}))$`);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // randomUUID() from log.js
 
 // Throws on anything that isn't on the list. A wrong call is a bug in our code, and failing loudly in
@@ -65,9 +70,11 @@ export async function logAudit({ actorId, action, target, requestId = null } = {
   if (!isId(actorId)) throw new TypeError('logAudit: actorId must be the id of the user who acted');
   const kind = Object.hasOwn(AUDIT_ACTIONS, action) ? AUDIT_ACTIONS[action] : null;
   if (!kind) throw new TypeError(`logAudit: "${String(action).slice(0, 40)}" is not an audit action`);
-  const match = typeof target === 'string' ? /^(user|cup):([1-9][0-9]*)$/.exec(target) : null;
-  if (!match || !Number.isSafeInteger(Number(match[2]))) throw new TypeError('logAudit: target must look like "user:12" or "cup:7"');
-  if (match[1] !== kind) throw new TypeError(`logAudit: ${action} needs a ${kind} target`);
+  const match = typeof target === 'string' ? TARGET.exec(target) : null;
+  if (!match || (match[2] && !Number.isSafeInteger(Number(match[2])))) {
+    throw new TypeError('logAudit: target must look like "user:12", "cup:7" or "role:moderator"');
+  }
+  if ((match[1] ?? match[3]) !== kind) throw new TypeError(`logAudit: ${action} needs a ${kind} target`);
   if (requestId !== null && (typeof requestId !== 'string' || !UUID.test(requestId))) {
     throw new TypeError('logAudit: requestId must be the request ID from log.js');
   }

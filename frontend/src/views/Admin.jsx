@@ -12,8 +12,9 @@ const ROLE_NAMES = {
 // An Admin can move a student between these. Nobody can be made Admin in the app.
 const STUDENT_ROLES = ['sipper', 'spiller', 'witness', 'verifier', 'moderator'];
 
-function UserRow({ user, onChange, setMessage }) {
+function UserRow({ user, me, onChange, setMessage }) {
   const editable = user.role !== 'admin' && !user.disabled;
+  const isMe = user.handle === me?.handle;
 
   async function act(path, body, done, stepUp = false) {
     try {
@@ -29,6 +30,16 @@ function UserRow({ user, onChange, setMessage }) {
       setMessage({ ok: false, text: e.message });
     }
   }
+
+  // Runbook tools (WP 5.2). Both sign the user out everywhere, so each asks first.
+  const resetMfa = () =>
+    window.confirm(`Reset MFA for ${user.handle}? Their authenticator stops working, they are signed out, and they must scan a new QR code.`)
+    && act(`/admin/users/${user.id}/mfa-reset`, undefined, `MFA reset for ${user.handle}. They are signed out.`, true);
+  const revoke = () =>
+    window.confirm(isMe ? 'Sign yourself out on every device, including this one?' : `Sign ${user.handle} out on every device?`)
+    && (isMe
+      ? api(`/admin/users/${user.id}/revoke-sessions`, { method: 'POST' }).finally(() => window.location.reload())
+      : act(`/admin/users/${user.id}/revoke-sessions`, undefined, `${user.handle} is signed out everywhere.`));
 
   return (
     <tr className={user.disabled ? 'muted' : undefined}>
@@ -51,15 +62,7 @@ function UserRow({ user, onChange, setMessage }) {
           ROLE_NAMES[user.role]
         )}
       </td>
-      <td>
-        {user.mfaEnabled ? 'On' : 'Off'}
-        {editable && user.mfaEnabled && (
-          <button className="btn small ghost" onClick={() => window.confirm(`Reset MFA for ${user.handle}? This signs them out and revokes their recovery codes.`)
-            && act(`/admin/users/${user.id}/reset-mfa`, undefined, `MFA reset for ${user.handle}.`, true)}>
-            Reset MFA
-          </button>
-        )}
-      </td>
+      <td>{user.mfaEnabled ? 'On' : 'Off'}</td>
       <td>
         {user.disabled ? 'Disabled' : editable ? (
           <button
@@ -71,16 +74,25 @@ function UserRow({ user, onChange, setMessage }) {
           </button>
         ) : 'Active'}
       </td>
+      <td className="row-tools">
+        {user.mfaEnabled && user.role !== 'admin' && <button className="btn small ghost" onClick={resetMfa}>Reset MFA</button>}
+        {!user.disabled && <button className="btn small ghost" onClick={revoke}>Sign out</button>}
+      </td>
     </tr>
   );
 }
 
-function Users() {
+function Users({ me, onChanged }) {
   const [users, setUsers] = useState(null);
   const [message, setMessage] = useState(null);
   const load = useCallback(() => {
     api('/admin/users').then(setUsers).catch((e) => setMessage({ ok: false, text: e.message }));
   }, []);
+  // After an action: reload the list, and tell the audit log there is something new to show.
+  const changed = useCallback(() => {
+    load();
+    onChanged?.();
+  }, [load, onChanged]);
   useEffect(load, [load]);
 
   return (
@@ -90,12 +102,49 @@ function Users() {
       {message && <p className={message.ok ? 'ok' : 'error'}>{message.text}</p>}
       <div className="table-scroll">
         <table className="admin-table">
-          <thead><tr><th>Handle</th><th>Role</th><th>MFA</th><th>Status</th></tr></thead>
+          <thead><tr><th>Handle</th><th>Role</th><th>MFA</th><th>Status</th><th>Incident tools</th></tr></thead>
           <tbody>
-            {users?.map((user) => <UserRow key={user.id} user={user} onChange={load} setMessage={setMessage} />)}
+            {users?.map((user) => <UserRow key={user.id} user={user} me={me} onChange={changed} setMessage={setMessage} />)}
           </tbody>
         </table>
       </div>
+    </section>
+  );
+}
+
+// Runbook Scenario A (WP 5.2): sign out everyone with a role at once, e.g. after fixing a role whose
+// permissions were wrong, so nobody keeps using powers they should never have had.
+function RevokeRole({ me, onChanged }) {
+  const [role, setRole] = useState('moderator');
+  const [message, setMessage] = useState(null);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!window.confirm(`Sign out every ${ROLE_NAMES[role]} on every device?${role === me?.role ? ' This includes you.' : ''}`)) return;
+    try {
+      const { signedOut } = await api(`/admin/roles/${role}/revoke-sessions`, { method: 'POST' });
+      if (role === me?.role) return window.location.reload();
+      setMessage({ ok: true, text: `${signedOut} ${ROLE_NAMES[role]} account(s) signed out.` });
+      onChanged?.();
+    } catch (e) {
+      setMessage({ ok: false, text: e.message });
+    }
+  }
+
+  return (
+    <section className="panel">
+      <h2 className="section-title">Sign out a whole role</h2>
+      <p className="hint">For an incident: everyone with this role must sign in again. Written to the audit log.</p>
+      <form className="form" onSubmit={submit}>
+        <label>
+          Role
+          <select value={role} onChange={(e) => setRole(e.target.value)}>
+            {Object.entries(ROLE_NAMES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {message && <p className={message.ok ? 'ok' : 'error'}>{message.text}</p>}
+        <button className="btn">Sign everyone out</button>
+      </form>
     </section>
   );
 }
@@ -110,13 +159,14 @@ const FILTERS = [
   ['cup.verdict', 'Verdicts'],
   ['reports.resolved', 'Reports resolved'],
   ['mfa.reset', 'MFA resets'],
+  ['sessions.revoked', 'Sessions revoked'],
 ];
 
 // The audit log is the one place where exact times are shown: it records what Admins, Moderators and
 // Verifiers did, never who wrote or reported a cup.
 const when = (at) => new Date(at).toLocaleString();
 
-function AuditLog() {
+function AuditLog({ changes = 0 }) {
   const [filter, setFilter] = useState('');
   const [rows, setRows] = useState([]);
   const [more, setMore] = useState(false);
@@ -135,7 +185,8 @@ function AuditLog() {
       })
       .catch((e) => setError(e.message));
   }, []);
-  useEffect(() => load(filter), [load, filter]);
+  // Reloads when the filter changes, and after every action on this page (`changes`).
+  useEffect(() => load(filter), [load, filter, changes]);
 
   return (
     <section className="panel">
@@ -147,6 +198,7 @@ function AuditLog() {
             {FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <button type="button" className="btn small ghost" onClick={() => load(filter)}>Refresh</button>
       </div>
       {error && <p className="error">{error}</p>}
       {rows.length === 0 && !error && <p className="notice">Nothing recorded yet.</p>}
@@ -172,12 +224,84 @@ function AuditLog() {
   );
 }
 
-export default function Admin({ can }) {
+// Inspection console (WP 3.4): rows as the database stores them. The server decides what is shown
+// (backend/inspect.js): ciphertext is never decrypted, tags and hashes are shortened, and there are no
+// password hashes or session times. This page only draws the tables.
+const INSPECT_TABLES = [
+  ['users', 'Users'],
+  ['posts', 'Cups (posts)'],
+  ['reports', 'Reports'],
+  ['sessions', 'Sessions'],
+];
+
+function Cell({ value }) {
+  if (value === null || value === undefined) return <span className="hint">null</span>;
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  const text = String(value);
+  return /^v1:|…/.test(text) ? <code>{text}</code> : text;
+}
+
+function RawTable({ rows }) {
+  if (rows.length === 0) return <p className="notice">No rows.</p>;
+  const cols = Object.keys(rows[0]);
+  return (
+    <div className="table-scroll">
+      <table className="admin-table">
+        <thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>{cols.map((c) => <td key={c}><Cell value={row[c]} /></td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Inspect() {
+  const [view, setView] = useState(null);
+  const [error, setError] = useState(null);
+  const load = useCallback(() => {
+    api('/admin/inspect').then((v) => { setView(v); setError(null); }).catch((e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  return (
+    <section className="panel">
+      <h2 className="section-title">Inspect stored data</h2>
+      <p className="hint">
+        The newest rows exactly as the database stores them. Emails, student IDs, birth years, MFA secrets and
+        cup text are AES-256-GCM ciphertext; nothing here is decrypted, not even for the Admin.
+      </p>
+      {error && <p className="error">{error}</p>}
+      {view && (
+        <>
+          <p className={view.check.notEncrypted === 0 ? 'ok' : 'error'}>
+            {view.check.encryptedFields} encrypted fields checked, {view.check.notEncrypted} not in ciphertext form.
+          </p>
+          {INSPECT_TABLES.map(([key, label]) => (
+            <div key={key}>
+              <h3 className="hint">{label}</h3>
+              <RawTable rows={view[key]} />
+            </div>
+          ))}
+          <button className="btn small ghost" onClick={load}>Refresh</button>
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function Admin({ can, me }) {
+  const [changes, setChanges] = useState(0);
+  const onChanged = useCallback(() => setChanges((n) => n + 1), []);
   return (
     <>
       <h2 className="section-title">Admin</h2>
-      {can('users:manage') && <Users />}
-      {can('audit:read') && <AuditLog />}
+      {can('users:manage') && <Users me={me} onChanged={onChanged} />}
+      {can('users:manage') && <RevokeRole me={me} onChanged={onChanged} />}
+      {can('audit:read') && <AuditLog changes={changes} />}
+      {can('data:inspect') && <Inspect />}
     </>
   );
 }
