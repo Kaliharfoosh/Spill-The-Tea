@@ -120,6 +120,8 @@ the reporter.
 
 - **`flagged` state**: not modelled until the team decides (separate flag or fourth status).
 - **How someone becomes a Spiller**: the plan recommends an Admin grants it (`users:manage`).
-- **MFA**: `MFA_ROLES` / `needsMfa()` say who needs it; the MFA step itself is WP 3.1.
+- **MFA** (WP 3.1, done): `requirePerm()` refuses the extra powers of `MFA_ROLES` unless the session
+  passed the TOTP step (`req.user.mfaPassed === true`); their Sipper base stays open so they can set MFA
+  up. Details in `docs/mfa.md`.
 - **Wiring**: no route uses `requirePerm()` yet because there is no login yet (WP 2.1). The public
   feed stays open until then; WP 2.2 puts `requirePerm()` on every route.

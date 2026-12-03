@@ -7,7 +7,11 @@ import { SCHEMA } from './db/schema.js';
 import { seed } from './db/seed.js';
 import { useTestDb } from './db/connection.js';
 import { encrypt } from './crypto.js';
-import { startSession, SESSION_COOKIE } from './session.js';
+import { hashToken, startSession, SESSION_COOKIE } from './session.js';
+import { needsMfa } from './permissions.js';
+
+// The TOTP secret of test users made with MFA (base32). Tests only; never a real account.
+export const TEST_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
 export async function startTestApp() {
   process.env.DATA_KEY ??= randomBytes(32).toString('base64');
@@ -26,14 +30,21 @@ export async function startTestApp() {
   // A student with this role who has finished "About you", plus a logged-in session for them.
   // Students sign in with Google, so a test can't log them in through HTTP; it writes the rows the
   // Google callback would write. Returns the user id and a ready Cookie header.
+  // Verifier, Moderator and Admin need MFA (WP 3.1): by default they get a TOTP secret and a session
+  // that has passed the TOTP step. { mfa: false } gives one that hasn't set MFA up.
   let next = 0;
-  async function makeUser(role = 'sipper', { profile = true } = {}) {
+  async function makeUser(role = 'sipper', { profile = true, mfa = true } = {}) {
     next += 1;
     const { rows: [user] } = await db.query(
       `INSERT INTO users (handle, role, google_sub_hash, birth_year_enc) VALUES ($1, $2, $3, $4) RETURNING id`,
       [`test_${role}_${next}`, role, `test-sub-${next}`, profile ? encrypt('2000') : null],
     );
+    const withMfa = mfa && needsMfa(role);
+    if (withMfa) {
+      await db.query(`UPDATE users SET totp_secret_enc = $2, mfa_enabled = true WHERE id = $1`, [user.id, encrypt(TEST_TOTP_SECRET)]);
+    }
     const token = await startSession(user.id);
+    if (withMfa) await db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
     return { id: user.id, cookie: `${SESSION_COOKIE}=${token}` };
   }
 

@@ -15,6 +15,7 @@ import feedRoutes from './routes/feed.js';
 import cupRoutes from './routes/cups.js';
 import cronRoutes from './routes/cron.js';
 import adminRoutes from './routes/admin.js';
+import mfaRoutes, { requireMfaStep } from './routes/mfa.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -53,6 +54,11 @@ app.use('/api', cronRoutes);
 
 // Everything below needs a finished "About you" (WP 2.1).
 app.use('/api', requireProfile);
+
+// MFA (WP 3.1): set up TOTP and the second login step. Then the gate: once MFA is on for an account,
+// everything below needs a session that passed the TOTP step.
+app.use('/api', mfaRoutes);
+app.use('/api', requireMfaStep);
 
 // Cups, moderation and verdicts: every route checks requirePerm() first (WP 2.2).
 app.use('/api', cupRoutes);

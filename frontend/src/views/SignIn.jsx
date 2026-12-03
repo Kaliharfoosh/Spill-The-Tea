@@ -4,7 +4,7 @@ import { api } from '../api.js';
 // Two ways in (WP 2.1):
 // - Students: "Sign in with Google". A plain link: the server starts the OpenID Connect flow and
 //   Google sends the browser back to /api/auth/google/callback. We never see a Google password.
-// - The Admin: username + password (TOTP joins with WP 3.1). Every failure shows the same message,
+// - The Admin: username + password, then the TOTP code (WP 3.1, the MfaCode screen in App.jsx). Every failure shows the same message,
 //   because the server gives the same answer for a wrong username and a wrong password.
 export default function SignIn({ onSignedIn, failed }) {
   const [username, setUsername] = useState('');

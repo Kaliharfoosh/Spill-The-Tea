@@ -96,6 +96,7 @@ export async function loadSession(req, res, next) {
     `SELECT u.id, u.handle, u.role, u.mfa_enabled, u.stats_consent,
             u.password_hash IS NOT NULL AS has_password,
             u.birth_year_enc IS NULL AS no_birth_year,
+            s.mfa_at IS NOT NULL AS mfa_passed,
             (s.session_version = u.session_version AND NOT u.disabled) AS current,
             (s.created_at > now() - make_interval(hours => $2)
              AND s.last_seen_at > now() - make_interval(mins => $3)) AS fresh
@@ -127,12 +128,21 @@ export async function loadSession(req, res, next) {
     handle: row.handle,
     role: row.role,
     mfaEnabled: row.mfa_enabled,
+    // Has THIS session passed the TOTP step (WP 3.1)? Always true or false, never missing: requirePerm
+    // treats anything but true as "no", so a privileged role without MFA is refused (fail closed).
+    mfaPassed: row.mfa_passed === true,
     statsConsent: row.stats_consent,
     signIn: row.has_password ? 'password' : 'google',
     // Students must fill in "About you" (birth year, 18+) before they can do anything else (WP 2.1).
     needsProfile: !row.has_password && row.no_birth_year,
   };
   next();
+}
+
+// The TOTP step (WP 3.1): this session has proven a code. Only this session: a phone code typed on one
+// device never unlocks another. WP 3.5 adds a fresh session token right here.
+export async function markMfaPassed(req) {
+  await query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [req.sessionHash]);
 }
 
 // Expired sessions are deleted once a day (cron route in backend/routes/cron.js).

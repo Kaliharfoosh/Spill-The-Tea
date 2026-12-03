@@ -128,6 +128,12 @@ export function requirePerm(perm, { to, statusOf, roleOf, newRoleOf } = {}) {
     if (!role) return deny(req, res, 401, perm, 'not-logged-in');
     if (!ALL_PERMISSIONS.includes(perm)) return deny(req, res, 403, perm, 'unknown-permission', role);
     if (!can(role, perm)) return deny(req, res, 403, perm, 'role-lacks-permission', role);
+    // WP 3.1: Verifier, Moderator and Admin may use their extra powers only in a session that passed
+    // the TOTP step. Reading, reacting and reporting (the Sipper base) stay open. Anything but an
+    // explicit true is "no", so a session without the flag is refused (fail closed).
+    if (needsMfa(role) && !PERMISSIONS.sipper.includes(perm) && req.user.mfaPassed !== true) {
+      return deny(req, res, 403, perm, 'mfa-required', role);
+    }
 
     if (to !== undefined) {
       const from = await statusOf(req);

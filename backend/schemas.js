@@ -141,3 +141,8 @@ export const auditQuery = z.strictObject({
   before: id.optional(),
   limit: z.string().regex(/^[1-9][0-9]{0,2}$/).transform(Number).pipe(z.number().max(200)).optional(),
 });
+
+// ---- MFA (WP 3.1) --------------------------------------------------------------------------------
+
+// A TOTP code: exactly 6 digits. Kept as text, so a leading 0 is never lost.
+export const mfaCode = z.strictObject({ code: z.string().regex(/^[0-9]{6}$/) });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { StatsFields, emptyStats } from './AboutYou.jsx';
+import { MfaStatus } from './Mfa.jsx';
 
 const ROLE_NAMES = {
   sipper: 'Sipper', spiller: 'Spiller', witness: 'Witness', verifier: 'Verifier', moderator: 'Moderator', admin: 'Admin',
@@ -97,6 +98,7 @@ export default function Settings({ me, onChanged }) {
       </p>
       {me.role === 'sipper' && <p className="notice">Posting is unavailable for this account. You can still read, react, and report cups.</p>}
       {me.signIn === 'google' ? <StatsChoice me={me} onChanged={onChanged} /> : <ChangePassword />}
+      <MfaStatus me={me} onChanged={onChanged} />
       <button className="btn ghost" onClick={logout}>Log out</button>
     </section>
   );

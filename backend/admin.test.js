@@ -2,19 +2,25 @@
 // Real app on an in-memory PGlite (backend/testApp.js): never ./.pglite or Neon.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startTestApp } from './testApp.js';
-import { startSession, SESSION_COOKIE } from './session.js';
+import { startTestApp, TEST_TOTP_SECRET } from './testApp.js';
+import { hashToken, startSession, SESSION_COOKIE } from './session.js';
+import { encrypt } from './crypto.js';
 
 let t;
 let admin, moderator, verifier, spiller, sipper;
 
 // The Admin signs in with a password, never Google, so makeUser() can't create one (the database's
-// one_way_to_sign_in rule refuses it). Insert the row the seed would, then start a session.
+// one_way_to_sign_in rule refuses it). Insert the row the seed would, with MFA on, then start a session
+// that has passed the TOTP step (WP 3.1).
 async function makeAdmin() {
   const { rows: [user] } = await t.db.query(
-    `INSERT INTO users (handle, role, password_hash) VALUES ('test_admin', 'admin', 'not-a-real-bcrypt-hash') RETURNING id`,
+    `INSERT INTO users (handle, role, password_hash, totp_secret_enc, mfa_enabled)
+     VALUES ('test_admin', 'admin', 'not-a-real-bcrypt-hash', $1, true) RETURNING id`,
+    [encrypt(TEST_TOTP_SECRET)],
   );
-  return { id: user.id, cookie: `${SESSION_COOKIE}=${await startSession(user.id)}` };
+  const token = await startSession(user.id);
+  await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
+  return { id: user.id, cookie: `${SESSION_COOKIE}=${token}` };
 }
 
 before(async () => {
