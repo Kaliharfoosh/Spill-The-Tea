@@ -11,6 +11,7 @@
 
 import { RESET, SCHEMA } from '../backend/db/schema.js';
 import { seed } from '../backend/db/seed.js';
+import { encrypt } from '../backend/crypto.js';
 import { poolOptions } from '../backend/db/connection.js';
 import { logSafe } from '../backend/log.js';
 
@@ -18,6 +19,9 @@ if (!process.argv.includes('--yes')) {
   logSafe('db.reset.refused', { reason: 'This deletes every table and row. Run again with --yes: npm run db:reset -- --yes' }, 'warn');
   process.exit(1);
 }
+
+// Check the seed's encryption configuration before dropping any tables.
+encrypt('');
 
 if (process.env.DATABASE_URL) {
   const { default: pg } = await import('pg');

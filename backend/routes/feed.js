@@ -9,7 +9,8 @@ import { Router } from 'express';
 import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { noQuery } from '../schemas.js';
-import { reactionTag } from '../crypto.js';
+import { decrypt, DecryptionError, reactionTag } from '../crypto.js';
+import { logSafe } from '../log.js';
 
 const router = Router();
 
@@ -23,9 +24,22 @@ export function fuzzyTime(date) {
   return 'a while ago';
 }
 
+// Called only after the route has selected cups the caller can read (WP 3.2).
+export function readableCups(rows, requestId) {
+  return rows.flatMap(({ content_enc, ...cup }) => {
+    try {
+      return [{ ...cup, content: decrypt(content_enc) }];
+    } catch (err) {
+      if (!(err instanceof DecryptionError)) throw err;
+      logSafe('cup.decrypt-failed', { requestId, target: `cup:${cup.id}` }, 'warn');
+      return [];
+    }
+  });
+}
+
 router.get('/posts', validate({ query: noQuery }), async (req, res) => {
   const { rows } = await query(`
-    SELECT p.id, p.content, p.verdict, p.created_at,
+    SELECT p.id, p.content_enc, p.verdict, p.created_at,
            COALESCE(json_object_agg(r.kind, r.count) FILTER (WHERE r.kind IS NOT NULL), '{}') AS reactions,
            (SELECT count(*) FROM reaction_marks m WHERE m.post_id = p.id AND m.witnessed)::int AS witnessed
     FROM posts p
@@ -44,7 +58,7 @@ router.get('/posts', validate({ query: noQuery }), async (req, res) => {
   }
 
   res.json(
-    rows.map(({ created_at, ...post }) => ({ ...post, when: fuzzyTime(created_at), myReaction: mine.get(post.id) ?? null })),
+    readableCups(rows, req.id).map(({ created_at, ...post }) => ({ ...post, when: fuzzyTime(created_at), myReaction: mine.get(post.id) ?? null })),
   );
 });
 

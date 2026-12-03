@@ -9,8 +9,7 @@
 // - Columns ending in _enc hold AES-256-GCM ciphertext ("v1:iv:tag:ct", Mayan's crypto module,
 //   WP 1.4); columns ending in _hash hold HMAC blind indexes. Nothing in this file encrypts: the
 //   routes do (WP 3.2).
-// - posts.content is still plain text: it becomes content_enc in WP 3.2, when routes start
-//   encrypting. Renaming it earlier would give a column called "encrypted" that holds plain text.
+// - Cup bodies are AES-256-GCM ciphertext in posts.content_enc (WP 3.2).
 // - Cup times are stored rounded down to the hour (threat I2, timing correlation), by trigger.
 // - WP 1.10: triggers allow only legal cup status changes and keep audit_log append-only, even for
 //   SQL typed by hand. On Neon the app connects as a restricted role (docs/db-roles.md).
@@ -24,7 +23,7 @@
 
 // v3: cup times rounded to the hour; status-change and append-only triggers; app role grants.
 // v4: reaction_marks.witnessed, so a Witness's reaction counts as "I saw this happen" (WP 2.2).
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -82,7 +81,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS posts (
   id          SERIAL PRIMARY KEY,
-  content     TEXT NOT NULL,                  -- becomes content_enc in WP 3.2
+  content_enc TEXT NOT NULL,
   author_tag  TEXT UNIQUE,                    -- authorTag(): HMAC(PEPPER, "author:" + user_id + ":" + post_id); empty for seed cups
   status      TEXT NOT NULL DEFAULT 'brewing'
               CHECK (status IN ('brewing','served','drained')),
@@ -260,9 +259,12 @@ export async function checkSchemaVersion(db) {
     version = result.rows[0].version ?? 1;
   }
   if (version !== SCHEMA_VERSION) {
+    const upgrade = version === 4
+      ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-v5.js --yes'
+      : 'For disposable demo data only: npm run db:reset -- --yes';
     throw new Error(
       `Database has schema v${version} but the code needs v${SCHEMA_VERSION}. ` +
-        'It holds demo data only, so reset it: npm run db:reset -- --yes (see docs/data-model.md)',
+        `${upgrade} (see docs/data-model.md)`,
     );
   }
   return false;
