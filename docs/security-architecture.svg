@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1460 1000" width="1460" height="1000" font-family="Segoe UI, Inter, Arial, sans-serif">
+  <!-- Spill The Tea: security architecture (defence in depth). Status as of 2 Dec 2026.
+       Green dot = built and live, dashed amber ring = planned (work package number), red cross = gap
+       found in the 2 Dec plan review. Update the markers as work packages merge. -->
+  <style>
+    .box { fill: #f8f9fb; stroke: #c3c9d2; stroke-width: 1.4; }
+    .h { font-size: 16px; font-weight: 700; fill: #1b1f24; }
+    .sub { font-size: 12px; fill: #5b6470; }
+    .t { font-size: 13px; fill: #24292f; }
+    .s { font-size: 12px; fill: #24292f; }
+    .tag { font-size: 11px; fill: #6e7781; }
+    .b { font-weight: 700; }
+    .gapx { font-size: 14px; font-weight: 800; fill: #c62828; }
+    .gapt { fill: #b3261e; }
+    .built { fill: #1a7f37; }
+    .plan { fill: #ffffff; stroke: #b26a00; stroke-width: 1.6; stroke-dasharray: 2 1.6; }
+    .pb { fill: #eaf6ee; stroke: #1a7f37; stroke-width: 1.3; }
+    .pp { fill: #fff8ec; stroke: #b26a00; stroke-width: 1.3; stroke-dasharray: 5 3; }
+    .chip { fill: #ffffff; stroke: #d0d7de; stroke-width: 1; }
+    .arrow { stroke: #57606a; stroke-width: 2; fill: none; marker-end: url(#ah); }
+    .thin { stroke: #8c959f; stroke-width: 1.3; fill: none; marker-end: url(#ahs); }
+    .lab { font-size: 11px; fill: #57606a; font-weight: 600; }
+    .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; fill: #24292f; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+    <marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+  </defs>
+
+  <rect width="1460" height="1000" fill="#ffffff"/>
+
+  <!-- Title and legend -->
+  <text x="30" y="42" font-size="24" font-weight="800" fill="#1b1f24">Spill The Tea · security architecture (defence in depth)</text>
+  <circle cx="36" cy="68" r="5" class="built"/><text x="48" y="72" class="sub">built and live</text>
+  <circle cx="156" cy="68" r="4.5" class="plan"/><text x="168" y="72" class="sub">planned (work package)</text>
+  <text x="315" y="73" class="gapx">✕</text><text x="332" y="72" class="sub">gap found in the 2 Dec 2026 review</text>
+  <text x="1430" y="72" class="sub" text-anchor="end">BUE · Data Privacy 26CSCN26H · OWASP ASVS L2 baseline</text>
+
+  <!-- ① Browser -->
+  <rect x="30" y="100" width="240" height="420" rx="10" class="box"/>
+  <text x="46" y="128" class="h">① Student's browser</text>
+  <text x="46" y="145" class="sub">React 19 single-page app</text>
+  <circle cx="42" cy="156" r="5" class="built"/>
+  <text x="54" y="160" class="t">React escapes all text,</text><text x="54" y="177" class="t">e.g. {post.content}</text>
+  <circle cx="42" cy="198" r="5" class="built"/>
+  <text x="54" y="202" class="t">CI fails on innerHTML,</text><text x="54" y="219" class="t">dangerouslySetInnerHTML, eval</text>
+  <circle cx="42" cy="240" r="4.5" class="plan"/>
+  <text x="54" y="244" class="t">CSP script-src 'self'</text><text x="54" y="261" class="tag">WP 3.3 (not live yet)</text>
+  <circle cx="42" cy="282" r="4.5" class="plan"/>
+  <text x="54" y="286" class="t">__Host-sid cookie: HttpOnly,</text><text x="54" y="303" class="t">Secure, SameSite=Strict (2.1)</text>
+  <circle cx="42" cy="324" r="4.5" class="plan"/>
+  <text x="54" y="328" class="t">fetch() adds</text><text x="54" y="345" class="t">X-Requested-With (WP 2.5)</text>
+  <text x="36" y="371" class="gapx">✕</text>
+  <text x="54" y="370" class="t gapt">No frame-ancestors /</text><text x="54" y="387" class="t gapt">X-Frame-Options (clickjacking)</text>
+  <text x="36" y="413" class="gapx">✕</text>
+  <text x="54" y="412" class="t gapt">Google Fonts sends every</text><text x="54" y="429" class="t gapt">visitor's IP to Google</text>
+  <text x="36" y="455" class="gapx">✕</text>
+  <text x="54" y="454" class="t gapt">CI grep misses outerHTML,</text><text x="54" y="471" class="t gapt">insertAdjacentHTML, js: URLs</text>
+
+  <!-- ② Vercel edge -->
+  <rect x="300" y="100" width="240" height="420" rx="10" class="box"/>
+  <text x="316" y="128" class="h">② Vercel edge (fra1)</text>
+  <text x="316" y="145" class="sub">HTTPS front door, static page</text>
+  <circle cx="312" cy="156" r="5" class="built"/>
+  <text x="324" y="160" class="t">HTTP → HTTPS (308),</text><text x="324" y="177" class="t">TLS 1.2+, managed certificate</text>
+  <circle cx="312" cy="198" r="5" class="built"/>
+  <text x="324" y="202" class="t">HSTS 2 yrs, nosniff,</text><text x="324" y="219" class="t">no-referrer on page + API</text>
+  <circle cx="312" cy="240" r="5" class="built"/>
+  <text x="324" y="244" class="t">Platform DDoS mitigation</text><text x="324" y="261" class="t">(network layer, by Vercel)</text>
+  <circle cx="312" cy="282" r="5" class="built"/>
+  <text x="324" y="286" class="t">Function maxDuration 10 s</text><text x="324" y="303" class="t">(a slow request can't hang)</text>
+  <circle cx="312" cy="324" r="4.5" class="plan"/>
+  <text x="324" y="328" class="t">CSP + Permissions-Policy</text><text x="324" y="345" class="tag">WP 3.3, Week 7–8</text>
+  <text x="306" y="371" class="gapx">✕</text>
+  <text x="324" y="370" class="t gapt">No firewall rate rule or</text><text x="324" y="387" class="t gapt">Attack Challenge Mode plan</text>
+  <text x="306" y="413" class="gapx">✕</text>
+  <text x="324" y="412" class="t gapt">Public feed not cached:</text><text x="324" y="429" class="t gapt">every hit = 1 DB query</text>
+
+  <!-- ③ Express API pipeline -->
+  <rect x="570" y="100" width="330" height="620" rx="10" class="box"/>
+  <text x="586" y="128" class="h">③ Express API</text>
+  <text x="586" y="145" class="sub">serverless function · checks run top to bottom</text>
+
+  <rect x="590" y="152" width="290" height="34" rx="6" class="pb"/>
+  <text x="602" y="174" class="t">requestId → X-Request-Id</text><text x="870" y="174" class="tag" text-anchor="end">1.5</text>
+  <rect x="590" y="196" width="290" height="34" rx="6" class="pb"/>
+  <text x="602" y="218" class="t">security headers, no-store</text><text x="870" y="218" class="tag" text-anchor="end">1.7</text>
+  <rect x="590" y="240" width="290" height="34" rx="6" class="pb"/>
+  <text x="602" y="262" class="t">JSON body ≤ 20 kb → 413</text>
+  <rect x="590" y="284" width="290" height="34" rx="6" class="pp"/>
+  <text x="602" y="306" class="t">CSRF header check → 403</text><text x="870" y="306" class="tag" text-anchor="end">2.5</text>
+  <rect x="590" y="328" width="290" height="34" rx="6" class="pp"/>
+  <text x="602" y="350" class="t">validate (zod .strict) → 400 / 415</text><text x="870" y="350" class="tag" text-anchor="end">1.8</text>
+  <rect x="590" y="372" width="290" height="34" rx="6" class="pp"/>
+  <text x="602" y="394" class="t">rateLimit (HMAC'd IP) → 429</text><text x="870" y="394" class="tag" text-anchor="end">1.9</text>
+  <rect x="590" y="416" width="290" height="34" rx="6" class="pp"/>
+  <text x="602" y="438" class="t">session: token hash, timeouts → 401</text><text x="870" y="438" class="tag" text-anchor="end">2.1</text>
+  <rect x="590" y="460" width="290" height="34" rx="6" class="pp"/>
+  <text x="602" y="482" class="t">requirePerm(role, perm) → 403</text><text x="870" y="482" class="tag" text-anchor="end">1.2</text>
+  <rect x="590" y="504" width="290" height="34" rx="6" class="pp"/>
+  <text x="602" y="526" class="t">MFA on + step-up → 403</text><text x="870" y="526" class="tag" text-anchor="end">3.1 / 3.5</text>
+  <rect x="590" y="548" width="290" height="34" rx="6" class="pb"/>
+  <text x="602" y="570" class="t">route: query(sql, [$1, …]) only</text>
+  <rect x="590" y="592" width="290" height="34" rx="6" class="pb"/>
+  <text x="602" y="614" class="t">errorHandler {error, requestId}, logSafe</text>
+  <g stroke="#8c959f" stroke-width="1.2">
+    <line x1="735" y1="186" x2="735" y2="196"/><line x1="735" y1="230" x2="735" y2="240"/>
+    <line x1="735" y1="274" x2="735" y2="284"/><line x1="735" y1="318" x2="735" y2="328"/>
+    <line x1="735" y1="362" x2="735" y2="372"/><line x1="735" y1="406" x2="735" y2="416"/>
+    <line x1="735" y1="450" x2="735" y2="460"/><line x1="735" y1="494" x2="735" y2="504"/>
+    <line x1="735" y1="538" x2="735" y2="548"/><line x1="735" y1="582" x2="735" y2="592"/>
+  </g>
+  <text x="590" y="653" class="gapx">✕</text>
+  <text x="608" y="652" class="s gapt">Plan doesn't say how the client IP is read on</text>
+  <text x="608" y="668" class="s gapt">Vercel: req.ip alone = one shared bucket</text>
+  <text x="590" y="695" class="gapx">✕</text>
+  <text x="608" y="694" class="s gapt">Cup creation not rate limited; unknown handle</text>
+  <text x="608" y="710" class="s gapt">skips bcrypt (timing reveals accounts)</text>
+
+  <!-- ④ Crypto -->
+  <rect x="930" y="100" width="240" height="245" rx="10" class="box"/>
+  <text x="946" y="128" class="h">④ Crypto module</text>
+  <text x="946" y="145" class="sub">WP 1.4 + 1.11</text>
+  <circle cx="942" cy="164" r="4.5" class="plan"/>
+  <text x="954" y="168" class="t">AES-256-GCM, random IV,</text><text x="954" y="185" class="t">v1:iv:tag:ct (rotatable)</text>
+  <circle cx="942" cy="206" r="4.5" class="plan"/>
+  <text x="954" y="210" class="t">AAD binds each field, so</text><text x="954" y="227" class="t">ciphertext can't be moved</text>
+  <circle cx="942" cy="248" r="4.5" class="plan"/>
+  <text x="954" y="252" class="t">IDENTITY_KEY kept apart</text><text x="954" y="269" class="t">from CONTENT_KEY</text>
+  <circle cx="942" cy="290" r="4.5" class="plan"/>
+  <text x="954" y="294" class="t">HMAC(PEPPER) tags: author,</text><text x="954" y="311" class="t">reporter, reaction, email, IP</text>
+
+  <!-- Secrets -->
+  <rect x="930" y="380" width="240" height="160" rx="10" class="box"/>
+  <text x="946" y="408" class="h">Secrets</text>
+  <text x="1012" y="408" class="sub">Vercel env vars</text>
+  <circle cx="942" cy="426" r="5" class="built"/>
+  <text x="954" y="430" class="mono">DATABASE_URL, IDENTITY_KEY,</text>
+  <text x="954" y="447" class="mono">CONTENT_KEY, PEPPER,</text>
+  <text x="954" y="464" class="mono">DEMO_PASSWORD</text>
+  <circle cx="942" cy="486" r="5" class="built"/>
+  <text x="954" y="490" class="t">Never in the DB or git;</text><text x="954" y="507" class="t">gitleaks scans all history</text>
+
+  <!-- Residual risks -->
+  <rect x="930" y="562" width="240" height="118" rx="10" fill="#fff5f5" stroke="#e5b4b4" stroke-width="1.2"/>
+  <text x="946" y="588" class="h" font-size="14">Residual risks (document)</text>
+  <text x="946" y="610" class="s">DB + PEPPER together could</text>
+  <text x="946" y="626" class="s">brute-force author tags</text>
+  <text x="946" y="650" class="s">Vercel request logs (IP + time)</text>
+  <text x="946" y="666" class="s">could link a post to a login</text>
+
+  <!-- ⑤ Neon Postgres -->
+  <rect x="1200" y="100" width="240" height="620" rx="10" class="box"/>
+  <text x="1216" y="128" class="h">⑤ Neon Postgres</text>
+  <text x="1216" y="145" class="sub">TLS required · Frankfurt</text>
+  <circle cx="1212" cy="164" r="5" class="built"/><text x="1224" y="168" class="t">Parameterised queries only</text>
+  <circle cx="1212" cy="188" r="5" class="built"/><text x="1224" y="192" class="t">statement_timeout 5 s</text>
+  <circle cx="1212" cy="212" r="4.5" class="plan"/>
+  <text x="1224" y="216" class="t">Triggers: legal status moves</text><text x="1224" y="233" class="t">only, audit_log append-only</text>
+  <circle cx="1212" cy="254" r="4.5" class="plan"/>
+  <text x="1224" y="258" class="t">App role: no DROP / ALTER,</text><text x="1224" y="275" class="t">no UPDATE on audit_log (1.10)</text>
+  <text x="1216" y="304" class="sub b">TABLES</text>
+  <rect x="1212" y="312" width="216" height="36" rx="5" class="chip"/>
+  <text x="1222" y="327" class="s b">posts</text><text x="1222" y="342" class="tag">content_enc, author_tag, NO user_id</text>
+  <rect x="1212" y="354" width="216" height="36" rx="5" class="chip"/>
+  <text x="1222" y="369" class="s b">users</text><text x="1222" y="384" class="tag">email · ID · TOTP encrypted, bcrypt 12</text>
+  <rect x="1212" y="396" width="216" height="36" rx="5" class="chip"/>
+  <text x="1222" y="411" class="s b">sessions</text><text x="1222" y="426" class="tag">token hash only</text>
+  <rect x="1212" y="438" width="216" height="36" rx="5" class="chip"/>
+  <text x="1222" y="453" class="s b">reports</text><text x="1222" y="468" class="tag">reporter_tag, never a reporter id</text>
+  <rect x="1212" y="480" width="216" height="36" rx="5" class="chip"/>
+  <text x="1222" y="495" class="s b">audit_log</text><text x="1222" y="510" class="tag">append-only, no cup authors</text>
+  <rect x="1212" y="522" width="216" height="36" rx="5" class="chip"/>
+  <text x="1222" y="537" class="s b">rate_limits</text><text x="1222" y="552" class="tag">HMAC'd IP, old rows deleted</text>
+  <rect x="1212" y="564" width="216" height="36" rx="5" class="chip"/>
+  <text x="1222" y="579" class="s b">campus_stats</text><text x="1222" y="594" class="tag">anonymised rows only (k ≥ 5)</text>
+  <text x="1206" y="631" class="gapx">✕</text>
+  <text x="1224" y="630" class="s gapt">Exact posts.created_at and</text>
+  <text x="1224" y="646" class="s gapt">sessions.last_seen_at shown</text>
+  <text x="1224" y="662" class="s gapt">raw in the inspect console:</text>
+  <text x="1224" y="678" class="s gapt">an admin can match times</text>
+
+  <!-- Main flow arrows -->
+  <line x1="270" y1="300" x2="298" y2="300" class="arrow"/>
+  <text x="285" y="290" class="lab" text-anchor="middle">TLS</text>
+  <line x1="540" y1="300" x2="568" y2="300" class="arrow"/>
+  <text x="555" y="290" class="lab" text-anchor="middle">/api</text>
+  <line x1="900" y1="230" x2="928" y2="230" class="arrow"/>
+  <line x1="1050" y1="378" x2="1050" y2="347" class="thin"/>
+  <text x="1058" y="366" class="lab">keys</text>
+  <line x1="900" y1="702" x2="1198" y2="702" class="arrow"/>
+  <text x="1050" y="696" class="lab" text-anchor="middle">SQL over TLS (ciphertext + tags)</text>
+
+  <!-- ⑥ Anonymisation -->
+  <rect x="30" y="750" width="510" height="100" rx="10" class="box"/>
+  <circle cx="42" cy="772" r="4.5" class="plan"/>
+  <text x="54" y="777" class="h" font-size="15">⑥ Anonymisation (offline, WP 4.1, 4.2, 4.4)</text>
+  <text x="46" y="802" class="mono">make_sample.py --seed → k_anonymity.py --k 5 → load-stats.js</text>
+  <text x="46" y="822" class="s">Generalise + suppress, homogeneity check; loader re-checks k and refuses</text>
+  <text x="46" y="838" class="s">a failing file. Only the anonymised rows reach campus_stats (⑤).</text>
+
+  <!-- ⑦ CI -->
+  <rect x="30" y="865" width="510" height="105" rx="10" class="box"/>
+  <text x="46" y="892" class="h" font-size="15">⑦ CI on every pull request (GitHub Actions)</text>
+  <circle cx="42" cy="912" r="5" class="built"/>
+  <text x="54" y="916" class="s">tests · npm audit (high) · XSS-sink grep · build</text>
+  <circle cx="42" cy="934" r="5" class="built"/>
+  <text x="54" y="938" class="s">gitleaks (full history) · ZAP baseline · protect-main ruleset</text>
+  <circle cx="42" cy="956" r="4.5" class="plan"/>
+  <text x="54" y="960" class="s">Semgrep OWASP Top 10 + React rules (WP 1.6)</text>
+
+  <!-- Attack map -->
+  <rect x="570" y="750" width="870" height="220" rx="10" class="box"/>
+  <text x="586" y="777" class="h" font-size="15">Attack → where it is stopped (circled numbers = layer above)</text>
+  <g class="s">
+    <text x="590" y="806"><tspan class="b">XSS:</tspan> ① React escaping, CSP (3.3) · ③ zod length limits</text>
+    <text x="590" y="833"><tspan class="b">CSRF:</tspan> ① SameSite=Strict · ③ custom header · no CORS</text>
+    <text x="590" y="860"><tspan class="b">Clickjacking:</tspan> <tspan class="gapt b">✕ needs frame-ancestors 'none'</tspan></text>
+    <text x="590" y="887"><tspan class="b">Brute force:</tspan> ③ rate limit · bcrypt 12 · TOTP · weak-password list</text>
+    <text x="590" y="914"><tspan class="b">Escalation / IDOR:</tspan> ③ requirePerm, author tag · ⑤ triggers</text>
+    <text x="590" y="941"><tspan class="b">SQL injection:</tspan> ③ $1 placeholders only · ⑤ restricted role</text>
+    <text x="1010" y="806"><tspan class="b">Volumetric DDoS:</tspan> ② Vercel platform (the app alone can't)</text>
+    <text x="1010" y="833"><tspan class="b">App-layer flood:</tspan> ③ timeouts, 20 kb · <tspan class="gapt b">✕ firewall rule, cache</tspan></text>
+    <text x="1010" y="860"><tspan class="b">Database thief:</tspan> ④ AES-GCM ciphertext, keys outside DB</text>
+    <text x="1010" y="887"><tspan class="b">Network sniffer:</tspan> ② TLS + HSTS · ⑤ TLS to Neon</text>
+    <text x="1010" y="914"><tspan class="b">Curious admin:</tspan> no user_id, no unmask · <tspan class="gapt b">✕ timestamps</tspan></text>
+    <text x="1010" y="941"><tspan class="b">Leaked MFA secret:</tspan> runbook B: reset MFA, revoke sessions</text>
+  </g>
+</svg>
