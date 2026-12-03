@@ -7,6 +7,7 @@
 //   reporterTag          one report per person per cup, reporter stays anonymous (rule 8).
 //   reactionTag          one reaction per person per cup, reactor stays anonymous.
 //   blindIndex           "is this email taken?" even though emails are encrypted.
+//   googleSubTag         finds a student's account from their Google sign-in, without storing Google's id.
 //   safeEqual            constant-time compare of two tags.
 //
 // Keys come only from env vars (DATA_KEY, PEPPER), never the database or the repo.
@@ -139,6 +140,13 @@ export function blindIndex(email) {
 export function ipTag(ip) {
   if (typeof ip !== 'string' || ip.trim() === '') throw new TypeError('ipTag() takes an IP address string');
   return tag('ip', ip.trim().toLowerCase());
+}
+
+// Stored as users.google_sub_hash instead of Google's account id ("sub") (WP 2.1, added by Habiba).
+// Finds a returning student's account without keeping Google's own identifier for them.
+export function googleSubTag(sub) {
+  if (typeof sub !== 'string' || sub.trim() === '') throw new TypeError('googleSubTag() takes a Google account id string');
+  return tag('google', sub.trim());
 }
 
 // Compare two tags in constant time, so the response time doesn't reveal how many leading

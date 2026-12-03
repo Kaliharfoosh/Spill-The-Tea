@@ -1,54 +1,59 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { api } from './api.js';
+import SignIn from './views/SignIn.jsx';
+import AboutYou from './views/AboutYou.jsx';
+import Settings from './views/Settings.jsx';
+import Feed from './views/Feed.jsx';
+import Compose from './views/Compose.jsx';
+import Queue from './views/Queue.jsx';
 
-const REACTIONS = [
-  { kind: 'hot', emoji: '☕', label: 'Hot tea' },
-  { kind: 'cold', emoji: '🧊', label: 'Cold / fake' },
-  { kind: 'more', emoji: '🫖', label: 'Spill more' },
-];
-
-const VERDICTS = {
-  steeped: { text: 'Steeped', icon: '✓', title: 'Confirmed by a Verifier' },
-  weak: { text: 'Weak brew', icon: '?', title: 'Marked unverified by a Verifier' },
-};
-
-function Cup({ post }) {
-  const verdict = post.verdict && VERDICTS[post.verdict];
-  return (
-    <article className="cup">
-      <header className="cup-head">
-        <span className="anon">Anonymous spiller</span>
-        <span className="dot">·</span>
-        <span className="when">{post.when}</span>
-        {verdict && (
-          <span className={`stamp stamp-${post.verdict}`} title={verdict.title}>
-            {verdict.icon} {verdict.text}
-          </span>
-        )}
-      </header>
-      <p className="cup-body">{post.content}</p>
-      <footer className="reactions">
-        {REACTIONS.map((r) => (
-          <button key={r.kind} className="react" title={r.label} disabled>
-            <span aria-hidden="true">{r.emoji}</span>
-            <span className="count">{post.reactions?.[r.kind] ?? 0}</span>
-            <span className="sr-only">{r.label}</span>
-          </button>
-        ))}
-      </footer>
-    </article>
-  );
+// Who is signed in: undefined while loading, null when signed out, else the /api/me answer.
+// The role in it only decides which screens to SHOW; the API checks every action itself.
+function useMe() {
+  const [me, setMe] = useState(undefined);
+  const reload = useCallback(() => {
+    api('/me')
+      .then(setMe)
+      .catch(() => setMe(null));
+  }, []);
+  useEffect(reload, [reload]);
+  return [me, reload];
 }
 
 export default function App() {
+  const [me, reloadMe] = useMe();
+  const [view, setView] = useState('feed');
   const [posts, setPosts] = useState(null);
   const [error, setError] = useState(null);
+  // The Google callback sends failures back as /?signin=failed; show it once, then tidy the address.
+  const [signInFailed] = useState(() => new URLSearchParams(window.location.search).get('signin') === 'failed');
 
   useEffect(() => {
-    fetch('/api/posts')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    if (signInFailed) window.history.replaceState(null, '', '/');
+  }, [signInFailed]);
+
+  const loadPosts = useCallback(() => {
+    api('/posts')
       .then(setPosts)
       .catch((e) => setError(e.message));
   }, []);
+  useEffect(() => {
+    if (view === 'feed') loadPosts(); // fresh tea every time the feed is opened
+  }, [loadPosts, me, view]);
+
+  // For showing or hiding buttons only. The server decides what is really allowed (requirePerm).
+  const can = (perm) => Boolean(me?.permissions?.includes(perm));
+  const tabs = [
+    ['feed', 'Feed', true],
+    ['write', 'Spill', can('cups:create')],
+    ['queue', 'Queue', can('queue:read')],
+    ['account', 'Account', true],
+  ].filter(([, , show]) => show);
+
+  const onAccountChange = () => {
+    setView('feed');
+    reloadMe();
+  };
 
   return (
     <div className="page">
@@ -60,15 +65,29 @@ export default function App() {
             <p className="tagline">Campus tea, served anonymously. Even our admins can't tell who spilled it.</p>
           </div>
         </div>
+        {me && !me.needsProfile && (
+          <nav className="tabs">
+            {tabs.map(([id, label]) => (
+              <button key={id} className={view === id ? 'tab active' : 'tab'} onClick={() => setView(id)}>{label}</button>
+            ))}
+          </nav>
+        )}
       </header>
 
-      <main className="feed">
-        <h2 className="section-title">Freshly served</h2>
-        {error && <p className="notice">Couldn't pour the tea: {error}</p>}
-        {!posts && !error && <p className="notice">Brewing…</p>}
-        {posts?.length === 0 && <p className="notice">The pot is empty. No tea yet.</p>}
-        {posts?.map((p) => <Cup key={p.id} post={p} />)}
-      </main>
+      {me?.needsProfile ? (
+        <AboutYou onDone={reloadMe} />
+      ) : view === 'account' && me ? (
+        <Settings me={me} onChanged={onAccountChange} />
+      ) : view === 'write' && can('cups:create') ? (
+        <main className="feed"><Compose /></main>
+      ) : view === 'queue' && can('queue:read') ? (
+        <main className="feed"><Queue /></main>
+      ) : (
+        <main className="feed">
+          {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
+          <Feed posts={posts} error={error} can={can} onChange={loadPosts} />
+        </main>
+      )}
 
       <footer className="foot">
         BUE · Data Privacy 26CSCN26H · a privacy-hardened mini-application

@@ -1,0 +1,29 @@
+// Daily clean-up (WP 2.1), called by Vercel Cron (vercel.json "crons"). Deletes expired sessions and
+// old rate-limit rows, so the database doesn't keep a trail of (hashed) visitors longer than needed.
+//
+// Vercel calls it with "Authorization: Bearer <CRON_SECRET>". Without that exact header, or when
+// CRON_SECRET isn't set, the route answers 404 as if it didn't exist. The secret lives only in Vercel
+// and .env. It's a GET because that is what Vercel Cron sends; it changes nothing a user can see.
+
+import { Router } from 'express';
+import { validate } from '../validate.js';
+import { noQuery } from '../schemas.js';
+import { safeEqual } from '../crypto.js';
+import { pruneSessions } from '../session.js';
+import { pruneRateLimits } from '../rateLimit.js';
+import { logSafe, publicMessage } from '../log.js';
+
+const router = Router();
+
+router.get('/cron/prune', validate({ query: noQuery }), async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !safeEqual(req.get('authorization') ?? '', `Bearer ${secret}`)) {
+    return res.status(404).json({ error: publicMessage(404), requestId: req.id });
+  }
+  await pruneSessions();
+  await pruneRateLimits();
+  logSafe('cron.prune', { requestId: req.id });
+  res.status(204).end();
+});
+
+export default router;

@@ -1,7 +1,7 @@
-# Data model (WP 1.3, 1.10, schema v3)
+# Data model (WP 1.3, 1.10, 2.2, schema v4)
 
 Owner: Habiba. Code: `backend/db/schema.js`. Tests: `backend/db/schema.test.js`.
-Status: **schema v3 done**, assets mapped from Moaaz's threat model draft (WP 1.1, `docs/threat-model.md`).
+Status: **schema v4 done** (v4 adds `reaction_marks.witnessed`, WP 2.2), assets mapped from Moaaz's threat model draft (WP 1.1, `docs/threat-model.md`).
 
 ## Diagram
 
@@ -52,6 +52,7 @@ erDiagram
         text reaction_tag PK "HMAC(user, cup)"
         int post_id FK
         text kind
+        bool witnessed "a Witness reacted; never who"
     }
     reports {
         int id PK
@@ -160,7 +161,8 @@ To reset:
 The app itself builds tables only in an **empty** database. Once a schema is in place it never runs
 `CREATE`, which is what lets it connect to Neon as a role that can't create or drop anything.
 
-**Once real students have signed up (WP 2.1 onwards), never reset Neon.** From then on, schema changes
+**v4 (WP 2.2) is the last demo-data reset:** Google sign-in is now live code, so reset Neon to v4 *before*
+anyone signs up for real. **Once real students have signed up, never reset Neon.** From then on, schema changes
 need a written migration.
 
 ## Still to come
@@ -169,5 +171,4 @@ need a written migration.
 |---|---|
 | `posts.content` → `content_enc`, filled through the crypto module | WP 3.2 (needs Mayan's WP 1.4) |
 | `posts.flagged` | after the team decides between a flag and a fourth status |
-| The seeded Admin (bcrypt hash of `DEMO_PASSWORD`) | WP 2.1 |
 | Assets A13–A14 added to the threat model | WP 1.1 review (Moaaz) |

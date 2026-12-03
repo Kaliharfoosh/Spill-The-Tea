@@ -158,11 +158,24 @@ section 4 of the proposal as your starting list.
 
 ## Task C: Habiba (with Claude), login, roles and posting (branch: `habiba`)
 
-- `backend/permissions.js`: the six-role permission matrix, plus `requirePerm()` middleware
-- Sign up / log in with bcrypt, session cookie
-- Posting (goes to `brewing`), Moderator approve/hide, reactions, reports
-- Then: TOTP MFA, and wiring in Mayan's `crypto.js`
-- Later: the "new cups served" banner, Spill Inspection console, `attack.sh`
+- `backend/permissions.js`: the six-role permission matrix, plus `requirePerm()` middleware (WP 1.2, done)
+- WP 2.1 accounts and sessions (done 3 Dec 2026): Google sign-in for students, Admin password login,
+  `__Host-sid` sessions, "About you" with the 18+ rule and opt-in stats consent
+- WP 2.2 cup flows (done 3 Dec 2026): posting (brewing), my cups, edit / delete own, reactions,
+  witnessed reactions, reports, verdicts, moderation queue, promote Sipper to Witness
+- WP 2.5 CSRF header and no CORS (done 3 Dec 2026)
+- Then: wiring in Mayan's TOTP MFA (WP 3.1 login step, 3.5) and `crypto.js` for cup content (WP 3.2)
+- Later: the "new cups served" banner, Spill Inspection console
+
+**Heads-up to teammates (3 Dec 2026):**
+- **Mayan:** `googleSubTag()` was added to `backend/crypto.js` (same pattern as `ipTag()`). For WP 3.1,
+  `req.user` now has `mfaEnabled`, and `sessions.mfa_at` is free for your TOTP step. Cup and moderation
+  events are already logged with `logSafe()` in `backend/routes/cups.js` (`cup.serve`, `cup.drain`,
+  `cup.verdict`, `role.changed`, ...): your `logAudit` (WP 2.4) can be called right next to them.
+- **Moaaz:** for the attack suite (WP 2.3), every write needs `X-Requested-With: spill-the-tea`;
+  `backend/testApp.js` shows how tests create one logged-in user per role without Google
+  (`makeUser(role)`), which is what `scripts/test-sessions.js` needs to do too. The Admin logs in at
+  `POST /api/auth/admin/login` with `{ username, password }`.
 
 ---
 

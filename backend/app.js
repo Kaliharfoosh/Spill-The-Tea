@@ -1,11 +1,19 @@
-// The Express API. Every permission check will live here (server side),
-// never only in the React UI.
+// The Express API. Every permission check lives here, on the server (requirePerm() in each route
+// file under backend/routes/), never only in the React UI.
 
 import express from 'express';
-import { query, getDb } from './db/connection.js';
+import { getDb } from './db/connection.js';
 import { requestId, errorHandler, publicMessage } from './log.js';
 import { securityHeaders } from './securityHeaders.js';
 import { requireJson } from './validate.js';
+import { requireCsrfHeader } from './csrf.js';
+import { loadSession } from './session.js';
+import accountRoutes, { requireProfile } from './routes/account.js';
+import authRoutes from './routes/auth.js';
+import googleRoutes from './routes/google.js';
+import feedRoutes from './routes/feed.js';
+import cupRoutes from './routes/cups.js';
+import cronRoutes from './routes/cron.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -17,40 +25,36 @@ app.use(requestId);
 // Security headers (list in backend/securityHeaders.js; the React page gets the same ones from vercel.json).
 app.use(securityHeaders);
 
+// CSRF (WP 2.5): every write must carry X-Requested-With: spill-the-tea, or it gets 403. Before body
+// parsing, so a forged request is refused before we even read it. No CORS headers are sent anywhere.
+app.use(requireCsrfHeader);
+
 // Write requests with a body must send JSON, or get 415 (WP 1.8). Before the parser, so other body
 // types are refused instead of silently ignored. Each route then checks its input with validate().
 app.use(requireJson);
 app.use(express.json({ limit: '20kb' }));
+
+// Who is logged in (WP 2.1): reads the __Host-sid cookie and sets req.user, or leaves it empty.
+app.use(loadSession);
 
 app.get('/api/health', async (req, res) => {
   const db = await getDb();
   res.json({ ok: true, database: db.kind });
 });
 
-// Fuzzy time: never expose exact post timestamps (timing-correlation defence).
-function fuzzyTime(date) {
-  const hours = (Date.now() - new Date(date).getTime()) / 36e5;
-  if (hours < 6) return 'freshly brewed';
-  if (hours < 24) return 'earlier today';
-  if (hours < 48) return 'yesterday';
-  if (hours < 24 * 7) return 'this week';
-  return 'a while ago';
-}
+// Public feed of served cups, readable without logging in (WP 2.2, backend/routes/feed.js).
+app.use('/api', feedRoutes);
 
-// Public feed: only served (approved) tea.
-app.get('/api/posts', async (req, res) => {
-  const { rows } = await query(`
-    SELECT p.id, p.content, p.verdict, p.created_at,
-           COALESCE(json_object_agg(r.kind, r.count) FILTER (WHERE r.kind IS NOT NULL), '{}') AS reactions
-    FROM posts p
-    LEFT JOIN reactions r ON r.post_id = p.id
-    WHERE p.status = 'served'
-    GROUP BY p.id
-    ORDER BY p.created_at DESC, p.id DESC -- times are rounded to the hour, so id breaks ties
-    LIMIT 50`);
+app.use('/api', accountRoutes);
+app.use('/api', authRoutes);
+app.use('/api', googleRoutes);
+app.use('/api', cronRoutes);
 
-  res.json(rows.map(({ created_at, ...post }) => ({ ...post, when: fuzzyTime(created_at) })));
-});
+// Everything below needs a finished "About you" (WP 2.1).
+app.use('/api', requireProfile);
+
+// Cups, moderation and verdicts: every route checks requirePerm() first (WP 2.2).
+app.use('/api', cupRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: publicMessage(404), requestId: req.id }));
 

@@ -1,4 +1,4 @@
-// Database schema, version 3 (WP 1.3, 1.10). Kept as a JS string (not a .sql file) so Vercel bundles it
+// Database schema, version 4 (WP 1.3, 1.10, 2.2). Kept as a JS string (not a .sql file) so Vercel bundles it
 // with the serverless function automatically. Diagram and reasons: docs/data-model.md.
 //
 // Privacy notes (see CLAUDE.md):
@@ -23,7 +23,8 @@
 // connect as a role that isn't allowed to create or drop anything.
 
 // v3: cup times rounded to the hour; status-change and append-only triggers; app role grants.
-export const SCHEMA_VERSION = 3;
+// v4: reaction_marks.witnessed, so a Witness's reaction counts as "I saw this happen" (WP 2.2).
+export const SCHEMA_VERSION = 4;
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -106,7 +107,9 @@ CREATE TABLE IF NOT EXISTS reactions (
 CREATE TABLE IF NOT EXISTS reaction_marks (
   reaction_tag  TEXT PRIMARY KEY,
   post_id       INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-  kind          TEXT NOT NULL CHECK (kind IN ('hot','cold','more'))
+  kind          TEXT NOT NULL CHECK (kind IN ('hot','cold','more')),
+  -- Set when a Witness reacted (WP 2.2). The feed shows only how many witnesses reacted, never who.
+  witnessed     BOOLEAN NOT NULL DEFAULT false
 );
 
 -- Reports: a hashed reporter tag, never a reporter id (CLAUDE.md rule 8). No timestamp either,

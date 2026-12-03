@@ -5,7 +5,7 @@
 // Both expose the same query(sql, params) -> { rows } shape.
 
 import { SCHEMA, checkSchemaVersion } from './schema.js';
-import { seed } from './seed.js';
+import { seed, seedAdmin } from './seed.js';
 
 let dbPromise;
 
@@ -40,6 +40,7 @@ async function connect() {
       // connect as the restricted spill_app role (WP 1.10, docs/db-roles.md).
       if (await checkSchemaVersion(client)) await client.query(SCHEMA); // refuses an older schema
       await seed(client);
+      await seedAdmin(client);
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK');
@@ -55,7 +56,15 @@ async function connect() {
   const db = { kind: 'pglite', query: (sql, params) => lite.query(sql, params), exec: (sql) => lite.exec(sql) };
   if (await checkSchemaVersion(db)) await db.exec(SCHEMA);
   await seed(db);
+  await seedAdmin(db);
   return db;
+}
+
+// Tests only: run the whole app against an in-memory PGlite they built, so no test ever opens
+// ./.pglite or DATABASE_URL (Neon). Refused in production so it can't be misused there.
+export function useTestDb(db) {
+  if (process.env.NODE_ENV === 'production') throw new Error('useTestDb() is for tests only');
+  dbPromise = Promise.resolve({ kind: 'test', query: (sql, params) => db.query(sql, params) });
 }
 
 export function getDb() {
