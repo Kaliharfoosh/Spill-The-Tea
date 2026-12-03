@@ -13,6 +13,7 @@ import authRoutes from './routes/auth.js';
 import googleRoutes from './routes/google.js';
 import feedRoutes from './routes/feed.js';
 import cupRoutes from './routes/cups.js';
+import witnessRoutes from './routes/witness.js';
 import cronRoutes from './routes/cron.js';
 import adminRoutes from './routes/admin.js';
 import statsRoutes from './routes/stats.js';
@@ -63,6 +64,9 @@ app.use('/api', requireMfaStep);
 
 // Cups, moderation and verdicts: every route checks requirePerm() first (WP 2.2).
 app.use('/api', cupRoutes);
+
+// "I saw this" witness marks on cups (behind the same gates as the cup routes).
+app.use('/api', witnessRoutes);
 
 // Campus stats: k-anonymous groups only, for any logged-in student (WP 4.2).
 app.use('/api', statsRoutes);

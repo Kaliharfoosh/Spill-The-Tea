@@ -23,7 +23,20 @@
 
 // v3: cup times rounded to the hour; status-change and append-only triggers; app role grants.
 // v4: reaction_marks.witnessed, so a Witness's reaction counts as "I saw this happen" (WP 2.2).
-export const SCHEMA_VERSION = 7;
+// v8: witness_marks, so any logged-in user can mark a cup "I saw this" (migration: migrate-v8.js).
+export const SCHEMA_VERSION = 8;
+
+// Shared by SCHEMA (new databases) and MIGRATE_V8 (existing ones), so both build the same table.
+export const WITNESS_MARKS = `
+-- "I saw this" marks (v8): any logged-in user can say a cup's event really happened. One mark per user
+-- per cup, as an HMAC tag (witnessTag), never a user id, and no timestamp, so nobody can tell who
+-- witnessed what or when. Separate from reactions: you can react hot AND say you saw it.
+CREATE TABLE IF NOT EXISTS witness_marks (
+  witness_tag  TEXT PRIMARY KEY,
+  post_id      INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS witness_marks_post_idx ON witness_marks (post_id);
+`;
 
 export const POSTS_GUARD = `
 CREATE OR REPLACE FUNCTION posts_guard() RETURNS trigger LANGUAGE plpgsql AS $guard$
@@ -142,6 +155,8 @@ CREATE TABLE IF NOT EXISTS reaction_marks (
   witnessed     BOOLEAN NOT NULL DEFAULT false
 );
 
+${WITNESS_MARKS}
+
 -- Reports: a hashed reporter tag, never a reporter id (CLAUDE.md rule 8). No timestamp either,
 -- so the time of a report can't be matched against who was online.
 CREATE TABLE IF NOT EXISTS reports (
@@ -244,7 +259,7 @@ INSERT INTO schema_version (version) VALUES (${SCHEMA_VERSION}) ON CONFLICT DO N
 // Drops every table, for `npm run db:reset`. Demo data only: real sign-ups must never be reset.
 export const RESET = `
 DROP TABLE IF EXISTS campus_stats, audit_log, rate_limits, recovery_codes, sessions, reports,
-  reaction_marks, reactions, posts, users, schema_version CASCADE;
+  witness_marks, reaction_marks, reactions, posts, users, schema_version CASCADE;
 DROP FUNCTION IF EXISTS posts_guard(), audit_log_append_only() CASCADE;
 `;
 

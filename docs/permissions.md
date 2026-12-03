@@ -13,7 +13,7 @@ verdicts checked against the database, never the request body), ASVS-LOG-01 (eve
 | Capability | Permission name | Sipper | Spiller | Witness | Verifier | Moderator | Admin |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | Read served cups | `cups:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| React to a cup | `cups:react` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| React to a cup, and mark it "I saw this" (not your own cup) | `cups:react` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Report a cup | `cups:report` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Publish a cup immediately | `cups:create` | – | ✓ | – | – | – | – |
 | Edit own cup | `cups:edit-own` | – | ✓ | – | – | – | – |
