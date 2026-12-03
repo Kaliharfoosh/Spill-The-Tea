@@ -3,7 +3,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { encrypt, decrypt, authorTag, reporterTag, reactionTag, blindIndex, ipTag, safeEqual } from './crypto.js';
+import { encrypt, decrypt, authorTag, reporterTag, reactionTag, blindIndex, ipTag, googleSubTag, safeEqual } from './crypto.js';
 
 const newKey = () => randomBytes(32).toString('base64');
 const KEY = newKey();
@@ -182,4 +182,14 @@ test('safeEqual compares tags correctly', () => {
   assert.equal(safeEqual(tag, undefined), false);
   assert.equal(safeEqual(null, tag), false);
   assert.equal(safeEqual('', ''), true);
+});
+
+test('googleSubTag hides the Google account id, is stable, and is separate from the other tags', () => {
+  const tag = googleSubTag('109876543210987654321');
+  assert.match(tag, /^[0-9a-f]{64}$/);
+  assert.doesNotMatch(tag, /1098765/);
+  assert.equal(googleSubTag('109876543210987654321'), tag);
+  assert.notEqual(googleSubTag('7'), ipTag('7'));
+  assert.notEqual(googleSubTag('7'), blindIndex('7'));
+  for (const bad of ['', '  ', null, 7]) assert.throws(() => googleSubTag(bad), TypeError);
 });

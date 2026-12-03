@@ -1,4 +1,4 @@
-// Tests for schema v3 (WP 1.3, 1.10). Each test gets a fresh in-memory PGlite: real Postgres, no files,
+// Tests for schema v4 (WP 1.3, 1.10, 2.2). Each test gets a fresh in-memory PGlite: real Postgres, no files,
 // never DATABASE_URL, so nothing here can touch Neon.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -152,6 +152,20 @@ test('one report and one reaction per user per cup, stored as tags', async () =>
   await db.query(`INSERT INTO reaction_marks (reaction_tag, post_id, kind) VALUES ('t1', $1, 'hot')`, [cup.id]);
   await assert.rejects(db.query(`INSERT INTO reaction_marks (reaction_tag, post_id, kind) VALUES ('t1', $1, 'cold')`, [cup.id]), DUPLICATE);
   await assert.rejects(db.query(`INSERT INTO reactions (post_id, kind, count) VALUES ($1, 'hot', -1)`, [cup.id]), CHECK_FAILED);
+  await db.close();
+});
+
+test('v4: a reaction mark records only whether a Witness made it, not who', async () => {
+  const db = await freshDb();
+  const { rows: [cup] } = await db.query(`INSERT INTO posts (content) VALUES ('tea') RETURNING id`);
+  await db.query(`INSERT INTO reaction_marks (reaction_tag, post_id, kind) VALUES ('t1', $1, 'hot')`, [cup.id]);
+  await db.query(`INSERT INTO reaction_marks (reaction_tag, post_id, kind, witnessed) VALUES ('t2', $1, 'hot', true)`, [cup.id]);
+  const { rows } = await db.query('SELECT reaction_tag, witnessed FROM reaction_marks ORDER BY reaction_tag');
+  assert.deepEqual(rows, [{ reaction_tag: 't1', witnessed: false }, { reaction_tag: 't2', witnessed: true }]);
+  const { rows: cols } = await db.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'reaction_marks' ORDER BY column_name`,
+  );
+  assert.deepEqual(cols.map((c) => c.column_name), ['kind', 'post_id', 'reaction_tag', 'witnessed'], 'no user column');
   await db.close();
 });
 

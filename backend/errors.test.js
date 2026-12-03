@@ -42,7 +42,7 @@ test('broken JSON gets a generic 400, with headers, and the body never reaches t
 
   const res = await fetch(`${base}/api/auth/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'spill-the-tea' },
     body: '{"handle":"bob","password":"hunter2-secret"', // missing closing brace
   });
   const body = await res.json();
@@ -58,7 +58,7 @@ test('an oversized body gets a generic 413', async (t) => {
   t.mock.method(console, 'warn', () => {});
   const res = await fetch(`${base}/api/posts`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'spill-the-tea' },
     body: JSON.stringify({ content: 'x'.repeat(30 * 1024) }), // limit is 20 kb
   });
   assert.equal(res.status, 413);
@@ -67,7 +67,7 @@ test('an oversized body gets a generic 413', async (t) => {
 
 test('error replies never include a stack trace or internal detail', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  const res = await fetch(`${base}/api/x`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
+  const res = await fetch(`${base}/api/x`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'spill-the-tea' }, body: '{' });
   const text = await res.text();
   assert.doesNotMatch(text, /at \w|SyntaxError|node_modules|Unexpected/);
 });

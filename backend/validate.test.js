@@ -86,8 +86,9 @@ after(async () => {
   await new Promise((resolve) => realServer.close(resolve));
 });
 
+// The CSRF header (WP 2.5) is sent so the real app gets past that check to the one being tested.
 const post = (url, body, type = 'application/json') =>
-  fetch(url, { method: 'POST', headers: { 'Content-Type': type }, body });
+  fetch(url, { method: 'POST', headers: { 'Content-Type': type, 'X-Requested-With': 'spill-the-tea' }, body });
 
 test('DONE WHEN: creating a cup with "status":"served" in the body gets 400', async (t) => {
   t.mock.method(console, 'warn', () => {});

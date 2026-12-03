@@ -1,0 +1,145 @@
+// Login sessions (WP 2.1). ASVS-SESS-01, SESS-02, SESS-04, spec 2.3.
+//
+// How it works:
+// - At login we make a random 256-bit token and put it in the `__Host-sid` cookie. The database keeps
+//   only the SHA-256 of the token, so a stolen copy of the sessions table can't be used to log in.
+// - On every request, loadSession() hashes the cookie, finds the session and sets req.user. Sessions
+//   live in the database, not in memory, because Vercel functions share no memory.
+// - A session ends after 30 minutes without a request (idle) or 12 hours after login (absolute),
+//   on logout, and whenever the user's session_version changes (role change, password change,
+//   account disabled): bumping that number signs the user out everywhere at once.
+// - A NEW token is made at every login, so a token planted before login is useless (session fixation).
+//
+// The cookie: HttpOnly (page scripts can't read it, so an XSS can't steal it), Secure (HTTPS only),
+// SameSite=Strict (not sent on requests started by other sites, CSRF), Path=/ and the __Host- prefix
+// (the browser refuses it unless it is Secure, Path=/ and has no Domain, so a subdomain can't set it).
+
+import { createHash, randomBytes } from 'node:crypto';
+import { query } from './db/connection.js';
+import { logSafe } from './log.js';
+
+export const SESSION_COOKIE = '__Host-sid';
+export const IDLE_MINUTES = 30;
+export const ABSOLUTE_HOURS = 12;
+
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'strict',
+  path: '/',
+  maxAge: ABSOLUTE_HOURS * 60 * 60 * 1000, // the browser drops it too; the server check is what counts
+};
+
+export function hashToken(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+// Read one cookie from the Cookie header. We parse it ourselves instead of adding a package.
+export function readCookie(req, name) {
+  const header = req.headers.cookie;
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const at = part.indexOf('=');
+    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+  }
+  return undefined;
+}
+
+// Create a session row for this user and return the raw token (only ever sent in the cookie).
+export async function startSession(userId) {
+  const token = randomBytes(32).toString('base64url');
+  await query(
+    `INSERT INTO sessions (token_hash, user_id, session_version)
+     SELECT $1, id, session_version FROM users WHERE id = $2 AND NOT disabled`,
+    [hashToken(token), userId],
+  );
+  return token;
+}
+
+export function setSessionCookie(res, token) {
+  res.cookie(SESSION_COOKIE, token, COOKIE_OPTIONS);
+}
+
+export function clearSessionCookie(res) {
+  const { maxAge, ...options } = COOKIE_OPTIONS;
+  res.clearCookie(SESSION_COOKIE, options);
+}
+
+// Log in: always a brand-new token (ASVS-SESS-01), set as the cookie.
+export async function logIn(res, userId) {
+  const token = await startSession(userId);
+  setSessionCookie(res, token);
+  return token;
+}
+
+// Sign this user out on every device: their old sessions stop matching session_version and are
+// deleted. Used on password change, role change and account disable (ASVS-SESS-04).
+export async function endAllSessions(userId) {
+  await query('UPDATE users SET session_version = session_version + 1 WHERE id = $1', [userId]);
+  await query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+}
+
+export async function endSession(req, res) {
+  if (req.sessionHash) await query('DELETE FROM sessions WHERE token_hash = $1', [req.sessionHash]);
+  clearSessionCookie(res);
+}
+
+// Middleware: sets req.user for a valid session, or leaves it empty. Routes never trust anything
+// else to say who the user is; requirePerm() answers 401 when req.user is empty.
+export async function loadSession(req, res, next) {
+  const token = readCookie(req, SESSION_COOKIE);
+  // A real token is 43 base64url characters. Anything else is junk: don't even query for it.
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return next();
+
+  const tokenHash = hashToken(token);
+  const { rows } = await query(
+    `SELECT u.id, u.handle, u.role, u.mfa_enabled, u.stats_consent,
+            u.password_hash IS NOT NULL AS has_password,
+            u.birth_year_enc IS NULL AS no_birth_year,
+            (s.session_version = u.session_version AND NOT u.disabled) AS current,
+            (s.created_at > now() - make_interval(hours => $2)
+             AND s.last_seen_at > now() - make_interval(mins => $3)) AS fresh
+     FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = $1`,
+    [tokenHash, ABSOLUTE_HOURS, IDLE_MINUTES],
+  );
+  const row = rows[0];
+
+  if (!row || !row.current || !row.fresh) {
+    if (row) {
+      await query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash]);
+      // Who it was is not logged: only that a session ended, and why.
+      logSafe('session.ended', { requestId: req.id, reason: row.current ? 'timeout' : 'revoked' });
+    }
+    clearSessionCookie(res);
+    return next();
+  }
+
+  // Idle timer: refresh at most once a minute, so reading the feed isn't a database write every time.
+  await query(
+    `UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1 AND last_seen_at < now() - interval '1 minute'`,
+    [tokenHash],
+  );
+
+  req.sessionHash = tokenHash;
+  req.user = {
+    id: row.id,
+    handle: row.handle,
+    role: row.role,
+    mfaEnabled: row.mfa_enabled,
+    statsConsent: row.stats_consent,
+    signIn: row.has_password ? 'password' : 'google',
+    // Students must fill in "About you" (birth year, 18+) before they can do anything else (WP 2.1).
+    needsProfile: !row.has_password && row.no_birth_year,
+  };
+  next();
+}
+
+// Expired sessions are deleted once a day (cron route in backend/routes/cron.js).
+export async function pruneSessions() {
+  await query(
+    `DELETE FROM sessions
+     WHERE created_at < now() - make_interval(hours => $1) OR last_seen_at < now() - make_interval(mins => $2)`,
+    [ABSOLUTE_HOURS, IDLE_MINUTES],
+  );
+}

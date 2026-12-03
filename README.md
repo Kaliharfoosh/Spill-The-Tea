@@ -21,7 +21,15 @@ npm run dev
 Open http://localhost:5173. With no `.env`, the app uses a built-in local Postgres (PGlite)
 with demo data, so no database setup is needed.
 
-To use the real cloud database instead, copy `.env.example` to `.env` and fill in `DATABASE_URL`.
+To sign in locally, copy `.env.example` to `.env` and fill in:
+
+- `DATA_KEY` and `PEPPER` (`node scripts/gen-keys.js` prints both),
+- `DEMO_PASSWORD` for the first Admin (username `admin`, 12-64 characters),
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for student sign-in (a Google Cloud OAuth client with
+  `http://localhost:5173/api/auth/google/callback` as an authorised redirect URI).
+
+How sign-in, sessions and roles work: [docs/accounts.md](docs/accounts.md).
+To use the real cloud database instead, fill in `DATABASE_URL` as well.
 
 ## Deploy (Vercel + Neon)
 
@@ -50,18 +58,24 @@ See [SECURITY.md](SECURITY.md); please don't open a public issue.
 api/index.js               Vercel serverless entry (wraps the Express app); must stay in api/
 vercel.json                Vercel build, security headers for the page, 10 s function limit
 backend/
-  app.js                   Express API: routes, security headers (all access checks go here)
+  app.js                   Express API: middleware order and route mounting
+  routes/                  feed (public), account + auth + google (sign-in), cups (WP 2.2), cron
+  permissions.js           The permission matrix and requirePerm() (every access check)
+  session.js               __Host-sid sessions: hashed tokens, 30 min idle / 12 h absolute
+  csrf.js                  X-Requested-With header required on every write (CSRF)
+  google.js                Google OpenID Connect sign-in (PKCE, state, nonce)
+  passwords.js             Admin password rules and bcrypt
   server.js                Local dev server (npm run dev); Vercel uses api/index.js instead
   log.js                   Safe logging (logSafe), request IDs, generic error replies
   securityHeaders.js       Security headers for API answers (the page gets the same via vercel.json)
   *.test.js                Tests (npm test, Node's built-in test runner)
   db/connection.js         Neon (production) / PGlite (local) database connection
   db/schema.js             Tables
-  db/seed.js               Demo data (inserted only into an empty database)
+  db/seed.js               Demo cups (empty database only) and the first Admin (from DEMO_PASSWORD)
 frontend/
   index.html               Page shell
   vite.config.js           Vite config; proxies /api to the local API on :3001
-  src/                     React app (App.jsx, main.jsx, styles.css)
+  src/                     React app: App.jsx (screens by role), api.js (fetch + CSRF header), views/
 docs/                      Delivery plan (PLAN.html), team task briefs (TASKS.md)
 evidence/                  Screenshots and command output for the report
 CLAUDE.md                  Project rules (also read by Claude Code)
