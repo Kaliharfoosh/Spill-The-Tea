@@ -14,6 +14,7 @@ erDiagram
     users ||--o{ recovery_codes : "MFA backup"
     posts ||--o{ reactions : "totals"
     posts ||--o{ reaction_marks : "one per user (tag)"
+    posts ||--o{ witness_marks : "I saw this, one per user (tag)"
     posts ||--o{ reports : "one per user (tag)"
 
     users {
@@ -54,6 +55,10 @@ erDiagram
         int post_id FK
         text kind
         bool witnessed "a Witness reacted; never who"
+    }
+    witness_marks {
+        text witness_tag PK "HMAC(user, cup); no user id, no time"
+        int post_id FK
     }
     reports {
         int id PK
@@ -135,7 +140,7 @@ in the threat model; they are raised in the review for Moaaz. "Now" is schema v3
 | A4 | Student ID | `users.student_id_enc` | AES-256-GCM |
 | A5 | Admin password | `users.password_hash` | bcrypt; Admins only, `one_way_to_sign_in` forbids it for students |
 | A6 | TOTP secrets, recovery codes | `users.totp_secret_enc`, `users.last_totp_step`, `recovery_codes.code_hash` | AES-256-GCM; replay step stored; bcrypt-hashed single-use codes |
-| A7 | Reporter and reactor identity | `reports.reporter_tag`, `reaction_marks.reaction_tag` | HMAC tags, never ids; reports have no timestamp |
+| A7 | Reporter and reactor identity | `reports.reporter_tag`, `reaction_marks.reaction_tag`, `witness_marks.witness_tag` | HMAC tags, never ids; reports and witness marks have no timestamp |
 | A8 | Keys (`DATA_KEY`, `PEPPER`) | Vercel env vars, `.env` | Never in the database or git |
 | A9 | Session tokens | `sessions.token_hash` | Only the SHA-256 is stored; `session_version` signs a user out everywhere |
 | A10 | Campus stats | `campus_stats` | Only k-anonymous groups are loaded (WP 4.2) |

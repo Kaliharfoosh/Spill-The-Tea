@@ -28,6 +28,8 @@ export const ROUTES = Object.freeze([
   // Witness. There is no route of its own: the reactions route marks a reaction as witnessed when
   // the role has this permission. So it is checked in rbac.test.js only, not over HTTP.
   { method: 'POST', path: '/api/cups/:id/reactions', perm: 'reactions:witness', insideRoute: true },
+  // "I saw this" witness marks: everyone logged in (cups:react); without a session, 401.
+  { method: 'POST', path: '/api/cups/:id/witness', perm: 'cups:react', body: {} },
 
   // Verifier
   { method: 'POST', path: '/api/cups/:id/verdict', perm: 'cups:verdict', to: 'served', from: 'served', body: { verdict: 'steeped' } },

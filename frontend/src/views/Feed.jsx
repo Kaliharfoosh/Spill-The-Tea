@@ -62,9 +62,21 @@ function Cup({ post, can, onChange }) {
             <span className="sr-only">{r.label}</span>
           </button>
         ))}
+        {/* "I saw this": anyone logged in can say the event really happened (not on their own cup). */}
+        <button
+          className={post.iWitnessed ? 'react saw mine' : 'react saw'}
+          title={post.iWitnessed ? 'You said you saw this. Tap to take it back.' : 'I saw this happen'}
+          disabled={!can('cups:react')}
+          aria-pressed={post.iWitnessed}
+          onClick={() => act(`/cups/${post.id}/witness`, undefined, post.iWitnessed ? null : 'Thanks: you said you saw this. Nobody can see who.')}
+        >
+          <span aria-hidden="true">👁</span>
+          <span className="count">{post.witnesses ?? 0}</span>
+          <span className="saw-label">saw it</span>
+        </button>
         {post.witnessed > 0 && (
-          <span className="witnessed" title="Reactions from Witnesses: people who saw it happen">
-            👁 {post.witnessed} witnessed
+          <span className="witnessed" title="Reactions from people with the Witness role">
+            🛡 {post.witnessed} trusted
           </span>
         )}
         {can('cups:report') && <button className="link" onClick={report}>Report</button>}

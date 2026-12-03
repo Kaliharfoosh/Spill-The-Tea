@@ -1,6 +1,7 @@
 import { migrateToV5 } from '../backend/db/migrate-v5.js';
 import { MIGRATE_V6 } from '../backend/db/migrate-v6.js';
 import { MIGRATE_V7 } from '../backend/db/migrate-v7.js';
+import { MIGRATE_V8 } from '../backend/db/migrate-v8.js';
 import { poolOptions } from '../backend/db/connection.js';
 import { logSafe } from '../backend/log.js';
 
@@ -27,8 +28,10 @@ if (!process.argv.includes('--yes')) {
       const { rows: [{ version }] } = await db.query('SELECT max(version) AS version FROM schema_version');
       if (version === 4) await migrateToV5(db);
       if (version === 4 || version === 5) await db.query(MIGRATE_V6);
-      await db.query(MIGRATE_V7);
-      logSafe('db.migrate.done', { version: 7, database: process.env.DATABASE_URL ? 'postgres' : 'pglite' });
+      // Each step only on a database that hasn't had it yet: MIGRATE_V7 refuses anything newer than v7.
+      if (version < 8) await db.query(MIGRATE_V7);
+      await db.query(MIGRATE_V8);
+      logSafe('db.migrate.done', { version: 8, database: process.env.DATABASE_URL ? 'postgres' : 'pglite' });
     } finally {
       await close();
     }
