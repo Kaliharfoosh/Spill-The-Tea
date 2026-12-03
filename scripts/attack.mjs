@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// Role-attack suite, HTTP half (WP 2.3). Sends real requests to a running site and prints a
+// pass/fail table for the live demo.
+//
+//   node scripts/attack.mjs                       # http://localhost:3000
+//   node scripts/attack.mjs https://spill-the-tea-jet.vercel.app
+//
+// Sessions come from env vars, one per role: SID_SIPPER, SID_SPILLER, SID_WITNESS, SID_VERIFIER,
+// SID_MODERATOR, SID_ADMIN. Each holds the value of that role's __Host-sid cookie:
+//   - locally, from scripts/test-sessions.js (comes once WP 2.1 lands);
+//   - on the live site, copied from the browser after signing in as that role.
+// A role with no SID_ variable is skipped and listed as SKIP. Cookie values are never printed.
+//
+// Optional login checks (they trip the rate limiter for a few minutes, so they are opt-in):
+//   ATTACK_LOGIN=1 ADMIN_USERNAME=<seeded admin handle> STUDENT_EMAIL=<a Google student's email>
+//
+// Only forbidden actions are sent, aimed at a cup id that doesn't exist, so nothing real changes.
+// Exit code 1 if anything fails, so CI or a pre-demo check can use it.
+
+import { ROLES, can } from '../backend/permissions.js';
+import { ROUTES, FORBIDDEN_ROUTES, LEAKY_KEYS, fillPath } from './attack-routes.js';
+
+const BASE = (process.argv[2] || process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const results = [];
+
+function record(check, who, expected, got, outcome) {
+  results.push({ check, who, expected: String(expected), got: String(got), outcome });
+}
+
+function sessionFor(role) {
+  return process.env[`SID_${role.toUpperCase()}`] || null;
+}
+
+async function send(method, path, { sid, body } = {}) {
+  const headers = {};
+  if (sid) headers.cookie = `__Host-sid=${sid}`;
+  const init = { method, headers, redirect: 'manual' };
+  if (method !== 'GET' && method !== 'HEAD') {
+    // Send the CSRF header and JSON content type, so the request reaches the permission check and is
+    // not stopped earlier by WP 2.5 or WP 1.8. Those layers are tested separately (WP 2.7).
+    headers['x-requested-with'] = 'spill-the-tea';
+    headers['content-type'] = 'application/json';
+    init.body = JSON.stringify(body ?? {});
+  }
+  try {
+    return await fetch(BASE + path, init);
+  } catch (e) {
+    return { status: 'NO RESPONSE', headers: new Headers(), json: async () => null, text: async () => '' };
+  }
+}
+
+// 1. Every route x every role that must NOT reach it.
+async function roleChecks() {
+  for (const route of ROUTES) {
+    const path = fillPath(route.path);
+    const label = `${route.method} ${route.path}`;
+
+    const anon = await send(route.method, path, { body: route.body });
+    record(label, 'no session', 401, anon.status, anon.status === 401 ? 'PASS' : anon.status === 404 ? 'NOT BUILT' : 'FAIL');
+
+    for (const role of ROLES) {
+      if (can(role, route.perm)) continue; // only forbidden actions are attacked
+      const sid = sessionFor(role);
+      if (!sid) { record(label, role, 403, '-', 'SKIP'); continue; }
+      const res = await send(route.method, path, { sid, body: route.body });
+      const outcome = res.status === 403 ? 'PASS' : res.status === 404 ? 'NOT BUILT' : 'FAIL';
+      record(label, role, 403, res.status, outcome);
+    }
+  }
+}
+
+// 2. Routes that must never exist (no unmask).
+async function noUnmaskChecks() {
+  for (const r of FORBIDDEN_ROUTES) {
+    for (const role of ['admin', 'moderator']) {
+      const sid = sessionFor(role);
+      if (!sid) continue;
+      const res = await send(r.method, fillPath(r.path), { sid });
+      record(`${r.method} ${r.path} (must not exist)`, role, 'not 200', res.status, res.status === 200 ? 'FAIL' : 'PASS');
+    }
+  }
+}
+
+// Walks any JSON value and returns every key that could link content to a person.
+function leakyKeys(value, found = new Set()) {
+  if (Array.isArray(value)) value.forEach((v) => leakyKeys(v, found));
+  else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      if (LEAKY_KEYS.includes(k)) found.add(k);
+      leakyKeys(v, found);
+    }
+  }
+  return found;
+}
+
+// Walks the feed and returns any cup whose status isn't "served".
+function unservedCups(value, found = []) {
+  if (Array.isArray(value)) value.forEach((v) => unservedCups(v, found));
+  else if (value && typeof value === 'object') {
+    if (typeof value.status === 'string' && value.status !== 'served') found.push(value.status);
+    Object.values(value).forEach((v) => unservedCups(v, found));
+  }
+  return found;
+}
+
+// 3. The feed never shows brewing/drained cups and never carries an author or user field.
+async function feedChecks() {
+  const who = [['no session', null], ...ROLES.map((r) => [r, sessionFor(r)]).filter(([, s]) => s)];
+  for (const [label, sid] of who) {
+    const res = await send('GET', '/api/posts', { sid });
+    if (res.status !== 200) { record('GET /api/posts content', label, '200 or 401', res.status, res.status === 401 ? 'PASS' : 'FAIL'); continue; }
+    let data = null;
+    try { data = await res.json(); } catch { /* not JSON */ }
+    const leaks = [...leakyKeys(data)];
+    record('feed has no author/user fields', label, 'none', leaks.join(',') || 'none', leaks.length ? 'FAIL' : 'PASS');
+    const unserved = unservedCups(data);
+    record('feed shows served cups only', label, 'served only', unserved.length ? unserved.join(',') : 'served only', unserved.length ? 'FAIL' : 'PASS');
+  }
+}
+
+// 4. Login checks (WP 2.1), opt-in.
+async function loginChecks() {
+  if (process.env.ATTACK_LOGIN !== '1') return;
+  const admin = process.env.ADMIN_USERNAME;
+  const login = (username) => send('POST', '/api/auth/admin/login', { body: { username, password: 'definitely-wrong-password-123' } });
+
+  if (admin) {
+    const wrongPass = await login(admin);
+    const unknownUser = await login(`no-such-admin-${Date.now()}`);
+    const [a, b] = [await wrongPass.text(), await unknownUser.text()];
+    const same = wrongPass.status === unknownUser.status && a.replace(/"requestId":"[^"]*"/, '') === b.replace(/"requestId":"[^"]*"/, '');
+    record('admin login: wrong password = unknown user', 'no session', 'same reply', same ? 'same' : `${wrongPass.status} vs ${unknownUser.status}`, same ? 'PASS' : 'FAIL');
+
+    let last = null;
+    for (let i = 0; i < 6; i++) last = await login(admin);
+    const limited = last.status === 429 && last.headers.get('retry-after');
+    record('admin login: 6th failure in a row', 'no session', '429 + Retry-After', `${last.status}${last.headers.get('retry-after') ? ' + Retry-After' : ''}`, limited ? 'PASS' : 'FAIL');
+  }
+
+  if (process.env.STUDENT_EMAIL) {
+    const res = await login(process.env.STUDENT_EMAIL);
+    record('no student password login', 'no session', '401 or 429', res.status, [401, 429].includes(res.status) ? 'PASS' : 'FAIL');
+  }
+
+  // Google callback: no state, a made-up state and code. None may set a session cookie.
+  for (const [label, query] of [['no state', '?code=fake'], ['made-up state and code', '?state=fake&code=fake']]) {
+    const res = await send('GET', `/api/auth/google/callback${query}`);
+    const cookie = res.headers.get('set-cookie') || '';
+    const ok = res.status !== 200 && !cookie.includes('__Host-sid');
+    record(`google callback: ${label}`, 'no session', 'refused, no cookie', `${res.status}${cookie.includes('__Host-sid') ? ' + cookie!' : ''}`, ok ? 'PASS' : res.status === 404 ? 'NOT BUILT' : 'FAIL');
+  }
+}
+
+function printTable() {
+  const cols = ['check', 'who', 'expected', 'got', 'outcome'];
+  const width = Object.fromEntries(cols.map((c) => [c, Math.max(c.length, ...results.map((r) => r[c].length))]));
+  const line = (r) => cols.map((c) => r[c].padEnd(width[c])).join('  ');
+  console.log(`\nSpill The Tea role-attack suite against ${BASE}\n`);
+  console.log(line(Object.fromEntries(cols.map((c) => [c, c.toUpperCase()]))));
+  console.log(cols.map((c) => '-'.repeat(width[c])).join('  '));
+  for (const r of results) console.log(line(r));
+
+  const count = (o) => results.filter((r) => r.outcome === o).length;
+  console.log(`\nPASS ${count('PASS')}  FAIL ${count('FAIL')}  NOT BUILT ${count('NOT BUILT')}  SKIP ${count('SKIP')}`);
+  if (count('SKIP')) console.log('SKIP = no SID_<ROLE> variable for that role.');
+  if (count('NOT BUILT')) console.log('NOT BUILT = the route answered 404; it lands with WP 2.1 / 2.2 / 2.4, or its path in scripts/attack-routes.js needs updating.');
+  return count('FAIL') + count('NOT BUILT');
+}
+
+await roleChecks();
+await noUnmaskChecks();
+await feedChecks();
+await loginChecks();
+process.exit(printTable() > 0 ? 1 : 0);
