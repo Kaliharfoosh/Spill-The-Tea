@@ -2,14 +2,14 @@
 // the permission matrix decides, never the React buttons (ASVS-AC-01). requirePerm runs BEFORE input
 // validation, so someone without the right gets 401/403 whatever they send.
 //
-//   Spiller    create a cup (brewing), see / edit (while brewing) / delete their own cups
+//   Spiller    publish a cup, see / delete their own cups, edit legacy private drafts
 //   everyone   react ☕ 🧊 🫖 (a Witness's reaction is marked witnessed) and report a served cup
 //   Verifier   verdict steeped / weak on a served cup
-//   Moderator  queue of brewing and reported cups; serve, drain, resolve reports; promote Sipper -> Witness
+//   Moderator  reported-cup queue; drain, resolve reports, and manage posting access by pseudonym
 //
 // Privacy:
 // - "Own" is proven by recomputing authorTag(user, cup) and comparing it with the cup's stored tag
-//   (ASVS-AC-02). No user id is ever stored on a cup or sent back in a response (CLAUDE.md rule 1).
+//   (ASVS-AC-02). Cups expose the public pseudonym and keep account IDs and identity fields private.
 // - Reports and reactions store HMAC tags, never who (rules 1 and 8).
 // - Cup events in the log never carry an actor: who created, edited or deleted a cup would unmask
 //   the poster (WP 2.6). Moderator and Verifier actions do carry the actor; they are not authorship.
@@ -65,13 +65,14 @@ router.post('/cups', requirePerm('cups:create'), validate({ query: noQuery, body
   // The author tag needs the cup's id, and the database trigger never lets a tag change after
   // insert, so we take the next id first and insert the cup with its tag in one go.
   const { rows: [{ id }] } = await query(`SELECT nextval(pg_get_serial_sequence('posts', 'id'))::int AS id`);
-  await query('INSERT INTO posts (id, content_enc, author_tag) VALUES ($1, $2, $3)', [
+  await query("INSERT INTO posts (id, content_enc, author_tag, author_handle, status) VALUES ($1, $2, $3, $4, 'served')", [
     id,
     encrypt(req.valid.body.content),
     authorTag(req.user.id, id),
+    req.user.handle,
   ]);
   logSafe('cup.created', { requestId: req.id, target: `cup:${id}` }); // no actor, ever
-  res.status(201).json({ id, status: 'brewing' });
+  res.status(201).json({ id, status: 'served' });
 });
 
 // "My cups": every cup with a tag is checked against the user's own tag. The server never stores
@@ -86,7 +87,7 @@ router.get('/cups/mine', requirePerm('cups:edit-own'), validate({ query: noQuery
   );
 });
 
-// Edit only while brewing: requirePerm's status check refuses a served cup (moderation bypass, T-2).
+// Edit legacy unpublished drafts only. Published text stays fixed for report review.
 router.put(
   '/cups/:id',
   requirePerm('cups:edit-own', { to: 'brewing', statusOf }),
@@ -207,14 +208,14 @@ router.post(
 
 // ---------- Moderator ----------
 
-// Brewing cups waiting for a decision, and served cups with open reports. No author, ever.
+// Published cups with open reports. Only the public pseudonym is included.
 router.get('/queue', requirePerm('queue:read'), validate({ query: noQuery }), async (req, res) => {
   const { rows } = await query(`
-    SELECT p.id, p.content_enc, p.status, p.verdict, p.created_at,
+    SELECT p.id, p.content_enc, p.author_handle AS "authorHandle", p.status, p.verdict, p.created_at,
            count(r.id) FILTER (WHERE NOT r.resolved)::int AS open_reports
     FROM posts p
-    LEFT JOIN reports r ON r.post_id = p.id
-    WHERE p.status = 'brewing' OR (p.status = 'served' AND r.id IS NOT NULL AND NOT r.resolved)
+    JOIN reports r ON r.post_id = p.id AND NOT r.resolved
+    WHERE p.status = 'served'
     GROUP BY p.id
     ORDER BY p.status, p.id`);
   res.json(readableCups(rows, req.id).map(({ created_at, open_reports, ...cup }) => ({
@@ -222,24 +223,19 @@ router.get('/queue', requirePerm('queue:read'), validate({ query: noQuery }), as
   })));
 });
 
-// Serve (approve) or drain (hide). requirePerm checks the move against the cup's current status,
-// and the database trigger posts_guard checks it again.
-for (const [action, to] of [['serve', 'served'], ['drain', 'drained']]) {
-  router.post(
-    `/cups/:id/${action}`,
-    requirePerm('cups:moderate', { to, statusOf }),
-    validate({ params: idParams, query: noQuery, body: noBody }),
-    async (req, res) => {
-      const { id } = req.valid.params;
-      await query('UPDATE posts SET status = $2 WHERE id = $1', [id, to]);
-      // A drained cup is off the feed, so its open reports are dealt with.
-      if (to === 'drained') await query('UPDATE reports SET resolved = true WHERE post_id = $1', [id]);
-      logSafe(`cup.${action}`, { requestId: req.id, actorId: req.user.id, target: `cup:${id}` });
-      await audit(req, `cup.${action}`, `cup:${id}`);
-      res.status(204).end();
-    },
-  );
-}
+router.post(
+  '/cups/:id/drain',
+  requirePerm('cups:moderate', { to: 'drained', statusOf }),
+  validate({ params: idParams, query: noQuery, body: noBody }),
+  async (req, res) => {
+    const { id } = req.valid.params;
+    await query('UPDATE posts SET status = $2 WHERE id = $1', [id, 'drained']);
+    await query('UPDATE reports SET resolved = true WHERE post_id = $1', [id]);
+    logSafe('cup.drain', { requestId: req.id, actorId: req.user.id, target: `cup:${id}` });
+    await audit(req, 'cup.drain', `cup:${id}`);
+    res.status(204).end();
+  },
+);
 
 // "I looked at the reports and the cup stays."
 router.post(
@@ -288,7 +284,7 @@ router.post(
   },
 );
 
-// Account actions take a known handle separately from the anonymous cup and report queue.
+// Account actions take the public pseudonym used on cups.
 for (const [action, from, to] of [
   ['grant-posting', 'sipper', 'spiller'],
   ['revoke-posting', 'spiller', 'sipper'],

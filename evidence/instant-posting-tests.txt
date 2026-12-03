@@ -1,0 +1,13 @@
+Instant posting and report-only moderation
+Verified 3 December 2026 using the Express API and disposable in-memory PGlite.
+
+- A submitted cup appeared immediately in the public feed under the account's assigned handle.
+- The cup appeared in the Moderator queue only after a report. The queue showed the cup's handle,
+  report count, and no reporter identifiers. The old approval endpoint returned 404.
+- Moderator suspension by the handle returned in the report voided the Spiller's session.
+  After re-authentication, the Sipper received 403 on cup creation and could still report.
+- Existing ciphertext checks passed. The schema migration retained the legacy cup without
+  assigning it a public handle.
+
+npm.cmd test: 218 passed, 0 failed, 2 skipped (external PostgreSQL required).
+npm.cmd run build: passed.

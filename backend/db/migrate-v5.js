@@ -7,7 +7,7 @@ export async function migrateToV5(db) {
   try {
     await db.query('SELECT pg_advisory_xact_lock(7331)');
     const { rows: [{ version }] } = await db.query('SELECT max(version) AS version FROM schema_version');
-    if (version === 5 || version === 6) {
+    if ([5, 6, 7].includes(version)) {
       await db.query('COMMIT');
       return false;
     }

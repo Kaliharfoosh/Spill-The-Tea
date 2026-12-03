@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
+import SuspendPosting from './SuspendPosting.jsx';
 
-// Moderator: brewing cups to serve or drain, and served cups with open reports. The queue shows the
-// text only: there is no author to show, because the database doesn't know one.
+// Moderator: published cups with open reports and the same pseudonym shown on the feed.
 function QueuedCup({ cup, onChange }) {
   const [error, setError] = useState(null);
   const act = async (path) => {
@@ -17,14 +17,15 @@ function QueuedCup({ cup, onChange }) {
   return (
     <article className="cup">
       <header className="cup-head">
-        <span className="anon">{cup.status === 'brewing' ? 'Brewing' : `Served · ${cup.openReports} open report(s)`}</span>
+        <span className="anon">{cup.authorHandle ?? 'Anonymous spiller'}</span>
+        <span className="hint">{cup.openReports} open {cup.openReports === 1 ? 'report' : 'reports'}</span>
         <span className="dot">·</span>
         <span className="when">{cup.when}</span>
       </header>
       <p className="cup-body">{cup.content}</p>
       <div className="cup-tools">
-        {cup.status === 'brewing' && <button className="btn small primary" onClick={() => act(`/cups/${cup.id}/serve`)}>Serve</button>}
         <button className="btn small" onClick={() => act(`/cups/${cup.id}/drain`)}>Drain</button>
+        {cup.authorHandle && <SuspendPosting handle={cup.authorHandle} />}
         {cup.openReports > 0 && (
           <button className="btn small ghost" onClick={() => act(`/cups/${cup.id}/reports/resolve`)}>Keep it, resolve reports</button>
         )}
@@ -74,8 +75,8 @@ export default function Queue() {
 
   return (
     <>
-      <h2 className="section-title">Moderation queue</h2>
-      {cups?.length === 0 && <p className="notice">Nothing brewing and no open reports.</p>}
+      <h2 className="section-title">Reports</h2>
+      {cups?.length === 0 && <p className="notice">No open reports.</p>}
       {cups?.map((cup) => <QueuedCup key={cup.id} cup={cup} onChange={load} />)}
       <ChangeRole path="/users/revoke-posting" role="Sipper" title="Suspend posting access" button="Suspend access" />
       <ChangeRole path="/users/grant-posting" role="Spiller" title="Restore posting access" button="Restore access" />

@@ -44,8 +44,6 @@ export const MFA_ROLES = Object.freeze(['verifier', 'moderator', 'admin']);
 // on served cups. The spec's `flagged` state is not modelled yet (team decision pending).
 export const STATUS_CHANGES = Object.freeze({
   'cups:moderate': Object.freeze([
-    ['brewing', 'served'],
-    ['brewing', 'drained'],
     ['served', 'drained'],
   ]),
   'cups:verdict': Object.freeze([['served', 'served']]),
@@ -100,7 +98,7 @@ export function needsMfa(role) {
 // Express middleware. Put it on every route:
 //
 //   app.get('/api/queue', requirePerm('queue:read'), handler);
-//   app.post('/api/cups/:id/serve', requirePerm('cups:moderate', { to: 'served', statusOf }), handler);
+//   app.post('/api/cups/:id/drain', requirePerm('cups:moderate', { to: 'drained', statusOf }), handler);
 //   app.post('/api/users/:id/role', validate(...), requirePerm('users:manage', { roleOf, newRoleOf }), handler);
 //
 // - 401 when nobody is logged in (req.user is set by the session middleware, WP 2.1).

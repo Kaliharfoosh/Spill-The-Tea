@@ -23,7 +23,37 @@
 
 // v3: cup times rounded to the hour; status-change and append-only triggers; app role grants.
 // v4: reaction_marks.witnessed, so a Witness's reaction counts as "I saw this happen" (WP 2.2).
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
+
+export const POSTS_GUARD = `
+CREATE OR REPLACE FUNCTION posts_guard() RETURNS trigger LANGUAGE plpgsql AS $guard$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.verdict IS NOT NULL OR NOT (
+      (NEW.status = 'served' AND NEW.author_handle IS NOT NULL AND NEW.author_tag IS NOT NULL)
+      OR (NEW.status = 'brewing' AND NEW.author_handle IS NULL)
+    ) THEN
+      RAISE EXCEPTION 'a new cup must start brewing for legacy data or served with a pseudonym, with no verdict' USING ERRCODE = 'check_violation';
+    END IF;
+    NEW.created_at := date_trunc('hour', NEW.created_at);
+    RETURN NEW;
+  END IF;
+
+  IF NEW.created_at IS DISTINCT FROM OLD.created_at OR NEW.author_tag IS DISTINCT FROM OLD.author_tag
+    OR NEW.author_handle IS DISTINCT FROM OLD.author_handle THEN
+    RAISE EXCEPTION 'a cup''s time, author tag and pseudonym never change' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.status <> OLD.status AND NOT (
+       (OLD.status = 'brewing' AND NEW.status IN ('served', 'drained'))
+    OR (OLD.status = 'served' AND NEW.status = 'drained')) THEN
+    RAISE EXCEPTION 'a cup cannot go from % to %', OLD.status, NEW.status USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.verdict IS DISTINCT FROM OLD.verdict AND (OLD.status <> 'served' OR NEW.status <> 'served') THEN
+    RAISE EXCEPTION 'verdicts are given only to served cups' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $guard$;
+`;
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -83,6 +113,7 @@ CREATE TABLE IF NOT EXISTS posts (
   id          SERIAL PRIMARY KEY,
   content_enc TEXT NOT NULL,
   author_tag  TEXT UNIQUE,                    -- authorTag(): HMAC(PEPPER, "author:" + user_id + ":" + post_id); empty for seed cups
+  author_handle TEXT,                         -- public pseudonym; old cups have none
   status      TEXT NOT NULL DEFAULT 'brewing'
               CHECK (status IN ('brewing','served','drained')),
   verdict     TEXT CHECK (verdict IN ('steeped','weak')),
@@ -178,32 +209,7 @@ CREATE TABLE IF NOT EXISTS campus_stats (
 -- These hold even for SQL typed by hand or a buggy route. requirePerm() checks the same rules first
 -- (backend/permissions.js STATUS_CHANGES), so a user sees a clean 403 instead of a database error.
 
--- Cups: a new cup starts brewing with no verdict; status moves only brewing -> served / drained and
--- served -> drained; verdicts change only on a served cup; time and author tag never change.
--- Time is rounded down to the hour, so a cup's time can't be matched to who was online (threat I2).
-CREATE OR REPLACE FUNCTION posts_guard() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-  IF TG_OP = 'INSERT' THEN
-    IF NEW.status <> 'brewing' OR NEW.verdict IS NOT NULL THEN
-      RAISE EXCEPTION 'a new cup must start brewing, with no verdict' USING ERRCODE = 'check_violation';
-    END IF;
-    NEW.created_at := date_trunc('hour', NEW.created_at);
-    RETURN NEW;
-  END IF;
-
-  IF NEW.created_at IS DISTINCT FROM OLD.created_at OR NEW.author_tag IS DISTINCT FROM OLD.author_tag THEN
-    RAISE EXCEPTION 'a cup''s time and author tag never change' USING ERRCODE = 'check_violation';
-  END IF;
-  IF NEW.status <> OLD.status AND NOT (
-       (OLD.status = 'brewing' AND NEW.status IN ('served', 'drained'))
-    OR (OLD.status = 'served' AND NEW.status = 'drained')) THEN
-    RAISE EXCEPTION 'a cup cannot go from % to %', OLD.status, NEW.status USING ERRCODE = 'check_violation';
-  END IF;
-  IF NEW.verdict IS DISTINCT FROM OLD.verdict AND (OLD.status <> 'served' OR NEW.status <> 'served') THEN
-    RAISE EXCEPTION 'verdicts are given only to served cups' USING ERRCODE = 'check_violation';
-  END IF;
-  RETURN NEW;
-END $$;
+${POSTS_GUARD}
 CREATE OR REPLACE TRIGGER posts_guard BEFORE INSERT OR UPDATE ON posts
   FOR EACH ROW EXECUTE FUNCTION posts_guard();
 
@@ -259,7 +265,7 @@ export async function checkSchemaVersion(db) {
     version = result.rows[0].version ?? 1;
   }
   if (version !== SCHEMA_VERSION) {
-    const upgrade = version === 4 || version === 5
+    const upgrade = [4, 5, 6].includes(version)
       ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-db.js --yes'
       : 'For disposable demo data only: npm run db:reset -- --yes';
     throw new Error(

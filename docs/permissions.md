@@ -15,13 +15,13 @@ verdicts checked against the database, never the request body), ASVS-LOG-01 (eve
 | Read served cups | `cups:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | React to a cup | `cups:react` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Report a cup | `cups:report` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Create a cup (goes to `brewing`) | `cups:create` | – | ✓ | – | – | – | – |
+| Publish a cup immediately | `cups:create` | – | ✓ | – | – | – | – |
 | Edit own cup | `cups:edit-own` | – | ✓ | – | – | – | – |
 | Delete own cup | `cups:delete-own` | – | ✓ | – | – | – | – |
 | Witnessed (trusted) reaction | `reactions:witness` | – | – | ✓ | – | – | – |
 | Verdict `steeped` / `weak` | `cups:verdict` | – | – | – | ✓ | – | – |
-| See the brewing queue | `queue:read` | – | – | – | – | ✓ | – |
-| Serve / drain a cup | `cups:moderate` | – | – | – | – | ✓ | – |
+| See reported cups | `queue:read` | – | – | – | – | ✓ | – |
+| Drain a published cup | `cups:moderate` | – | – | – | – | ✓ | – |
 | Resolve reports | `reports:resolve` | – | – | – | – | ✓ | – |
 | Promote Sipper → Witness | `users:promote-witness` | – | – | – | – | ✓ | ✓ |
 | Grant posting access (Sipper → Spiller) | `users:grant-posting` | – | – | – | – | ✓ | – |
@@ -47,13 +47,12 @@ No role is a superset of another, so taking over one account gives only that one
   answer "whose is this?".
 - **Witness** adds *trusted reactions*: a witnessed reaction counts as "I saw this happen". It is a
   separate permission so a Witness can't also post or moderate.
-- **Verifier** adds *verdicts*: `steeped` or `weak` on served cups only. Verifiers can't approve cups,
-  so the person who lets a cup in is never the same role as the one who judges it. MFA required.
-- **Moderator** adds *the brewing queue*: sees brewing cups, serves or drains them, resolves reports,
-  and can suspend or restore posting access by account handle. Reports appear as anonymous counts on
-  each cup. A Moderator can also promote a Sipper to Witness. MFA required.
+- **Verifier** adds *verdicts*: `steeped` or `weak` on published cups. MFA required.
+- **Moderator** sees reported cups, can drain a published cup, resolves reports, and can suspend posting
+  from the feed or reports using the displayed pseudonym. Reports appear as anonymous counts on each
+  cup. Moderators can also restore posting access or promote a Sipper to Witness. MFA required.
 - **Admin** adds *running the site*: manages users and roles, reads the audit log, changes settings
-  and inspects raw rows to prove they are encrypted. Admin does **not** get the brewing queue or
+  and inspects raw rows to prove they are encrypted. Admin does **not** get the reports queue or
   verdicts: running the site and judging content are kept apart. MFA required.
 
 ## Status changes
@@ -63,9 +62,9 @@ read from the database**. A status or verdict sent in a request body is never tr
 
 | Permission | Allowed `from → to` |
 |---|---|
-| `cups:moderate` | `brewing → served`, `brewing → drained`, `served → drained` |
+| `cups:moderate` | `served → drained` |
 | `cups:verdict` | `served → served` (a verdict never changes the status; only served cups get one) |
-| `cups:edit-own` | `brewing → brewing` (a Spiller can edit only before a Moderator has served the cup) |
+| `cups:edit-own` | `brewing → brewing` for legacy private drafts. Published text stays fixed for report review. |
 
 Everything else is refused with 403, so a drained cup can never be served again, and new text can't go
 live without a Moderator seeing it (threat T-2). WP 1.10 adds the same rule as a database trigger, so

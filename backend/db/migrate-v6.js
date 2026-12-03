@@ -5,7 +5,7 @@ DECLARE current_version integer;
 BEGIN
   PERFORM pg_advisory_xact_lock(7331);
   SELECT max(version) INTO current_version FROM schema_version;
-  IF current_version = 6 THEN RETURN; END IF;
+  IF current_version IN (6, 7) THEN RETURN; END IF;
   IF current_version IS DISTINCT FROM 5 THEN
     RAISE EXCEPTION 'Default posting access migration requires schema v5';
   END IF;

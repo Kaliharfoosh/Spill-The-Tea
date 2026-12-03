@@ -94,7 +94,7 @@ export default function Settings({ me, onChanged }) {
         Signed in as <strong>{me.handle}</strong> · {ROLE_NAMES[me.role] ?? me.role}
       </p>
       <p className="hint">
-        Your handle is never shown next to your cups, reactions or reports. Not even the Admin can see who spilled what.
+        Your cups show your assigned handle. Reactions and reports keep your handle private.
       </p>
       {me.role === 'sipper' && <p className="notice">Posting is unavailable for this account. You can still read, react, and report cups.</p>}
       {me.signIn === 'google' ? <StatsChoice me={me} onChanged={onChanged} /> : <ChangePassword />}

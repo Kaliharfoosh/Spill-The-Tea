@@ -1,7 +1,7 @@
-# Data model (schema v6)
+# Data model (schema v7)
 
 Owner: Habiba. Code: `backend/db/schema.js`. Tests: `backend/db/schema.test.js`.
-Status: **schema v6** (student accounts default to Spiller), assets mapped from Moaaz's threat model draft (WP 1.1, `docs/threat-model.md`).
+Status: **schema v7** adds public pseudonyms for immediately published cups. Ownership continues to use an HMAC.
 
 ## Diagram
 
@@ -39,6 +39,7 @@ erDiagram
         int id PK
         text content_enc "AES-256-GCM"
         text author_tag "HMAC, unique"
+        text author_handle "public pseudonym, nullable for old cups"
         text status "brewing served drained"
         text verdict "steeped weak"
         timestamptz created_at "rounded to the hour, never sent"
@@ -101,13 +102,13 @@ Even a buggy route can't break these, because Postgres refuses the row.
 
 | Rule | How | Why |
 |---|---|---|
-| No link from a cup to a person | `posts` has no `user_id`; reports and reactions store HMAC tags; no foreign key from them to `users` | CLAUDE.md rule 1: nobody can unmask a poster, admins included |
+| Publish under a pseudonym | `posts` keeps the public handle for new cups and has no account ID column | The feed exposes the assigned handle. Reporter and reactor identities stay private. |
 | Students have no password | `one_way_to_sign_in`: non-Admins have a Google link and no password; Admins have a password and no Google link | No student password can be stored or leaked; a Google account can't become Admin |
 | One account per email / Google account | `UNIQUE` on the blind indexes `email_hash`, `google_sub_hash` | AES-GCM gives different ciphertext each time, so uniqueness has to use an HMAC |
 | Stats data only with consent | `stats_only_with_consent`, `consent_has_a_date` | Withdrawing consent must erase faculty, year and gender (Law 151/2020, data minimisation) |
 | MFA needs a secret | `mfa_needs_a_secret` | An "MFA on" account always has something to check codes against |
 | No verdict on a brewing cup | `no_verdict_while_brewing` | Verdicts are for served cups |
-| Cups go through moderation | Trigger `posts_guard` (WP 1.10): a new cup starts `brewing` with no verdict; status moves only `brewing → served / drained` and `served → drained`; verdicts change only on a served cup | A buggy route or SQL typed by hand can't serve a cup that skipped the queue or bring back a drained one (threat T-2). `requirePerm()` checks the same rules first |
+| Published cups can be hidden | `POST /api/cups` publishes with `author_handle` and `author_tag`. Moderators can move `served → drained`. The database prevents a drained cup from returning. | Cup creation supplies the public pseudonym on the server. Reports drive post-publication moderation. |
 | Cup times are rounded to the hour | `posts_guard` sets `created_at` to `date_trunc('hour', …)` on insert and refuses later changes | Someone with the database can't match a cup's exact time against who was online (threat I2) |
 | A cup's author tag never changes | `posts_guard` | Ownership can't be moved to someone else |
 | The audit log is append-only | Triggers `audit_log_no_change`, `audit_log_no_truncate`; the app role also has no UPDATE/DELETE grant | Nobody can quietly remove a record of what an Admin or Moderator did (threat R1, ASVS-LOG-02) |
@@ -128,7 +129,7 @@ in the threat model; they are raised in the review for Moaaz. "Now" is schema v3
 
 | ID | Asset | Where it lives | Protection |
 |---|---|---|---|
-| A1 | Poster identity | Nowhere. `posts.author_tag` = `authorTag()`: HMAC(PEPPER, "author:" + user_id + ":" + post_id) | No `user_id` on `posts`, no foreign key to `users`, no unmask permission; time rounded to the hour; tag can't change |
+| A1 | Cup ownership and attribution | `posts.author_tag` proves ownership; `posts.author_handle` shows the app-assigned pseudonym | Tag and pseudonym are immutable. Feed and reports APIs omit account identifiers and private identity fields. |
 | A2 | Cup content | `posts.content_enc` | AES-256-GCM with `DATA_KEY`. The public feed reads only served cups. Owners and moderators can read cups that pass their existing access checks. |
 | A3 | Student email | `users.email_enc`, `users.email_hash` | AES-256-GCM (`DATA_KEY`; two keys pending WP 1.11); HMAC blind index for uniqueness |
 | A4 | Student ID | `users.student_id_enc` | AES-256-GCM |
@@ -143,7 +144,7 @@ in the threat model; they are raised in the review for Moaaz. "Now" is schema v3
 | A13 | Audit log | `audit_log` | Append-only triggers, no UPDATE/DELETE grant for the app role; never records authors, reporters, codes or decrypted data |
 | A14 | Client IP addresses | `rate_limits.key` | Only HMAC(PEPPER, "ip:" + ip) is stored (WP 1.9) |
 
-## Upgrade an existing v4 or v5 database
+## Upgrade an existing v4, v5 or v6 database
 
 Use the existing app's `DATA_KEY` and `PEPPER`. For Neon, use the database owner's connection string as
 `DATABASE_URL`. For local PGlite, stop the dev server first and leave `DATABASE_URL` unset.
@@ -152,14 +153,15 @@ Use the existing app's `DATA_KEY` and `PEPPER`. For Neon, use the database owner
 node --env-file-if-exists=.env scripts/migrate-db.js --yes
 ```
 
-Coordinate the upgrade with deployment of the v6 app. From v4, the first migration encrypts existing
+Coordinate the upgrade with deployment of the v7 app. From v4, the first migration encrypts existing
 cup bodies and rewrites the posts table. Backups and snapshots taken under v4 can still contain
 plaintext. The v6 migration gives posting access to active Google accounts that were Sippers by
 default. It preserves disabled accounts, privileged roles and posting restrictions recorded in the
 audit log. Upgraded accounts sign in again to pick up their new role. Each migration is atomic and
-can be retried.
+can be retried. The v7 migration adds `posts.author_handle` without backfilling older cups. Older
+published cups remain anonymous and existing unpublished drafts stay private.
 
-The app initializes v6 automatically on an empty database. The reset script is for disposable demo
+The app initializes v7 automatically on an empty database. The reset script is for disposable demo
 data only.
 
 ## Still to come

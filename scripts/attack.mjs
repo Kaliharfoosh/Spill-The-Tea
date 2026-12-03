@@ -107,7 +107,7 @@ function unservedCups(value, found = []) {
   return found;
 }
 
-// 3. The feed never shows brewing/drained cups and never carries an author or user field.
+// 3. The feed shows only published cups and their public pseudonyms, with private fields excluded.
 async function feedChecks() {
   const who = [['no session', null], ...ROLES.map((r) => [r, sessionFor(r)]).filter(([, s]) => s)];
   for (const [label, sid] of who) {
@@ -116,7 +116,7 @@ async function feedChecks() {
     let data = null;
     try { data = await res.json(); } catch { /* not JSON */ }
     const leaks = [...leakyKeys(data)];
-    record('feed has no author/user fields', label, 'none', leaks.join(',') || 'none', leaks.length ? 'FAIL' : 'PASS');
+    record('feed has no private identity fields', label, 'none', leaks.join(',') || 'none', leaks.length ? 'FAIL' : 'PASS');
     const unserved = unservedCups(data);
     record('feed shows served cups only', label, 'served only', unserved.length ? unserved.join(',') : 'served only', unserved.length ? 'FAIL' : 'PASS');
   }

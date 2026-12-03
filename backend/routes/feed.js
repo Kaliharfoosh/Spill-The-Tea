@@ -1,7 +1,6 @@
 // The public feed (moved here from app.js in WP 2.2). Anyone can read served cups, logged in or not.
 //
-// Privacy (CLAUDE.md rules 1 and 7): only served cups, no author of any kind, no exact time (fuzzy
-// labels only), and reaction totals plus how many Witnesses reacted, never who reacted.
+// Only served cups, the public pseudonym, fuzzy times, and aggregate reaction counts.
 // For a logged-in user we also say which reaction is THEIRS, found by recomputing their reaction tag
 // for each cup; the server can check "is this yours?" but the table can't answer "whose is this?".
 
@@ -39,7 +38,7 @@ export function readableCups(rows, requestId) {
 
 router.get('/posts', validate({ query: noQuery }), async (req, res) => {
   const { rows } = await query(`
-    SELECT p.id, p.content_enc, p.verdict, p.created_at,
+    SELECT p.id, p.content_enc, p.author_handle AS "authorHandle", p.verdict, p.created_at,
            COALESCE(json_object_agg(r.kind, r.count) FILTER (WHERE r.kind IS NOT NULL), '{}') AS reactions,
            (SELECT count(*) FROM reaction_marks m WHERE m.post_id = p.id AND m.witnessed)::int AS witnessed
     FROM posts p

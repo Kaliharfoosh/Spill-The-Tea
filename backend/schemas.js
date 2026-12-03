@@ -51,7 +51,7 @@ export const noQuery = z.strictObject({});
 export const noBody = z.strictObject({});
 
 // Cups (posts). The ONLY field a Spiller sends is the text. No status, verdict, author or time:
-// a new cup is always brewing, and authorship is the server's HMAC tag, never something sent in.
+// A new cup publishes immediately. The server supplies its status, ownership tag and pseudonym.
 export const CUP_MAX_LENGTH = 1000;
 export const createCup = z.strictObject({ content: text(CUP_MAX_LENGTH) });
 export const editCup = z.strictObject({ content: text(CUP_MAX_LENGTH) });
