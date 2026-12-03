@@ -1,0 +1,17 @@
+Default posting and moderator suspension
+Verified 3 December 2026 against the real API backed by disposable PGlite.
+
+The Google sign-in test confirmed a new student gets a random tea_ handle
+and can submit a cup after completing the profile.
+
+The moderator test confirmed only an authorized role can suspend a
+Spiller, the old session expires, and the Sipper receives HTTP 403 on
+cup creation after signing back in. Reports from a Spiller and a Sipper
+both appear in the moderation queue without handles. The role change
+appears in the audit log.
+
+The migration test confirmed eligible existing accounts become Spillers
+while audited restrictions, disabled accounts, and staff roles are preserved.
+
+npm.cmd test: 220 passed, 0 failed, 2 skipped (external PostgreSQL required).
+npm.cmd run build: passed.
