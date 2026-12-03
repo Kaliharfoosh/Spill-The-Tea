@@ -4,7 +4,9 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { startTestApp } from './testApp.js';
+import { encrypt } from './crypto.js';
+import { hashToken } from './session.js';
+import { startTestApp, testTotp, TEST_TOTP_SECRET } from './testApp.js';
 import { seedAdmin } from './db/seed.js';
 import { passwordProblem } from './passwords.js';
 
@@ -82,8 +84,15 @@ test('password rules: 12-64 characters, at most 72 bytes, spaces fine, common on
 
 test('changing the password: current one required, rules checked, every old session signed out', async () => {
   const oldCookie = cookieFrom(await login('testadmin', PASSWORD));
-  const change = (cookie, currentPassword, newPassword) =>
-    t.call('/api/auth/password', { method: 'POST', cookie, body: { currentPassword, newPassword } });
+  await t.db.query("UPDATE users SET mfa_enabled = true, totp_secret_enc = $1 WHERE handle = 'testadmin'", [encrypt(TEST_TOTP_SECRET)]);
+  await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(oldCookie.split('=')[1])]);
+  const change = async (cookie, currentPassword, newPassword) => {
+    // The password checks are independent; reset the consumed TOTP counter between cases.
+    await t.db.query("UPDATE users SET last_totp_step = NULL WHERE handle = 'testadmin'");
+    return t.call('/api/auth/password', {
+      method: 'POST', cookie, body: { currentPassword, newPassword }, headers: { 'X-MFA-Code': testTotp() },
+    });
+  };
 
   assert.equal((await change(oldCookie, 'not my password!', 'another long passphrase')).status, 401);
   const weak = await change(oldCookie, PASSWORD, 'short');
@@ -97,7 +106,7 @@ test('changing the password: current one required, rules checked, every old sess
   assert.equal((await t.call('/api/me', { cookie: cookieFrom(ok) })).status, 200, 'this browser got a new token');
   assert.equal((await login('testadmin', PASSWORD)).status, 401);
   assert.equal((await login('testadmin', NEW)).status, 204);
-  await change(cookieFrom(ok), NEW, PASSWORD); // put it back for the other tests
+
 });
 
 test('students (Google sign-in) cannot use the password-change route', async () => {

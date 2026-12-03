@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api.js';
+import { apiWithFreshMfa } from '../api.js';
 
 export default function SuspendPosting({ handle }) {
   const [busy, setBusy] = useState(false);
@@ -9,7 +9,7 @@ export default function SuspendPosting({ handle }) {
     if (!window.confirm(`Suspend posting for ${handle}?`)) return;
     setBusy(true);
     try {
-      await api('/users/revoke-posting', { method: 'POST', body: { handle } });
+      if (!(await apiWithFreshMfa('/users/revoke-posting', { method: 'POST', body: { handle } }))) return;
       setResult({ text: `${handle} is now a Sipper.`, ok: true });
     } catch (err) {
       setResult({ text: err.message, ok: false });

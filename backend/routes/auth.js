@@ -7,10 +7,10 @@
 // ASVS-AUTH-03: rate limited per IP and per account (backend/rateLimit.js): after 5 failures in a
 //   row, 429 with Retry-After.
 // ASVS-SESS-01: a brand-new session token at login and after a password change.
-// MFA: Admins must also pass TOTP. That step arrives with Mayan's MFA module (WP 3.1); until then a
-//   password login gives a session without it.
+// MFA: password login creates a session that must still pass the TOTP gate for privileged actions.
 
 import { Router } from 'express';
+import { requireFreshMfa } from './mfa.js';
 import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { adminLogin, passwordChange, noQuery } from '../schemas.js';
@@ -55,10 +55,11 @@ router.post(
 
 // An Admin changes their own password. Needs the current one; afterwards every OTHER session of this
 // account is signed out and this browser gets a new token (ASVS-SESS-01, SESS-04).
-// Step-up TOTP before this comes with WP 3.5.
+// A fresh TOTP code is required before changing the password (WP 3.5).
 router.post(
   '/auth/password',
   validate({ query: noQuery, body: passwordChange }),
+  requireFreshMfa,
   rateLimit('password', { accountOf: (req) => req.user?.id }),
   async (req, res) => {
     if (!req.user) return res.status(401).json({ error: publicMessage(401), requestId: req.id });
@@ -81,7 +82,7 @@ router.post(
       req.user.id,
     ]);
     await endAllSessions(req.user.id);
-    await logIn(res, req.user.id);
+    await logIn(res, req.user.id, { mfaPassed: true });
     logSafe('auth.password-change', { requestId: req.id, outcome: 'success', actorId: req.user.id });
     res.status(204).end();
   },

@@ -3,7 +3,7 @@
 // because a test can't click through Google sign-in.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startTestApp } from './testApp.js';
+import { startTestApp, testTotp } from './testApp.js';
 import { startSession, SESSION_COOKIE } from './session.js';
 
 let t;
@@ -17,7 +17,8 @@ before(async () => {
 });
 after(() => t.stop());
 
-const post = (path, cookie, body = undefined) => t.call(path, { method: 'POST', cookie, body });
+const post = (path, cookie, body = undefined, code = undefined) =>
+  t.call(path, { method: 'POST', cookie, body, headers: code ? { 'X-MFA-Code': code } : {} });
 const feed = async (cookie) => (await t.call('/api/posts', { cookie })).body;
 // Demo cups from seed.js: served, and with no author tag.
 const seedCups = async () => (await t.db.query(`SELECT id FROM posts WHERE author_tag IS NULL AND status = 'served' ORDER BY id`)).rows.map((r) => r.id);
@@ -166,6 +167,7 @@ test('each role is refused what it does not have (401 logged out, 403 otherwise)
 });
 
 test('witness promotion only changes a Sipper to Witness', async () => {
+  await t.db.query('UPDATE users SET last_totp_step = NULL WHERE id = $1', [moderator.id]);
   const target = await t.makeUser('sipper');
   const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
   const { rows: [{ handle: vHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
@@ -174,13 +176,14 @@ test('witness promotion only changes a Sipper to Witness', async () => {
   assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle: vHandle })).status, 403, 'would demote a Verifier');
   assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle: 'nobody_like_this' })).status, 404);
 
-  assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle })).status, 204);
+  assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle }, testTotp())).status, 204);
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401, 'old session ended on role change');
   const { rows } = await t.db.query('SELECT role FROM users WHERE id = $1', [target.id]);
   assert.equal(rows[0].role, 'witness');
 });
 
 test('a Moderator can grant a Sipper posting access without changing other roles', async () => {
+  await t.db.query('UPDATE users SET last_totp_step = NULL WHERE id = $1', [moderator.id]);
   const target = await t.makeUser('sipper');
   const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
   const { rows: [{ handle: verifierHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
@@ -191,13 +194,14 @@ test('a Moderator can grant a Sipper posting access without changing other roles
   assert.equal((await post(route, sipper.cookie, { handle })).status, 403);
   assert.equal((await post(route, moderator.cookie, { handle: verifierHandle })).status, 403);
   assert.equal((await post(route, moderator.cookie, { handle, role: 'moderator' })).status, 400);
-  assert.equal((await post(route, moderator.cookie, { handle })).status, 204);
+  assert.equal((await post(route, moderator.cookie, { handle }, testTotp())).status, 204);
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
   const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;
   assert.equal((await post('/api/cups', cookie, cup)).status, 201);
 });
 
 test('a Moderator can suspend a Spiller by handle and still receive their anonymous reports', async () => {
+  await t.db.query('UPDATE users SET last_totp_step = NULL WHERE id = $1', [moderator.id]);
   const target = await t.makeUser('spiller');
   const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
   const { rows: [{ handle: verifierHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
@@ -212,7 +216,7 @@ test('a Moderator can suspend a Spiller by handle and still receive their anonym
 
   assert.equal((await post(route, target.cookie, { handle })).status, 403);
   assert.equal((await post(route, moderator.cookie, { handle: verifierHandle })).status, 403);
-  assert.equal((await post(route, moderator.cookie, { handle: reportedHandle })).status, 204);
+  assert.equal((await post(route, moderator.cookie, { handle: reportedHandle }, testTotp())).status, 204);
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
   const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;
   assert.equal((await t.call('/api/me', { cookie })).body.role, 'sipper');

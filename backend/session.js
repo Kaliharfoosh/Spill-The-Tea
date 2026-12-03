@@ -46,12 +46,13 @@ export function readCookie(req, name) {
 }
 
 // Create a session row for this user and return the raw token (only ever sent in the cookie).
-export async function startSession(userId) {
+export async function startSession(userId, { mfaPassed = false } = {}) {
   const token = randomBytes(32).toString('base64url');
   await query(
-    `INSERT INTO sessions (token_hash, user_id, session_version)
-     SELECT $1, id, session_version FROM users WHERE id = $2 AND NOT disabled`,
-    [hashToken(token), userId],
+    `INSERT INTO sessions (token_hash, user_id, session_version, mfa_at)
+     SELECT $1, id, session_version, CASE WHEN $3 AND mfa_enabled THEN now() END
+     FROM users WHERE id = $2 AND NOT disabled`,
+    [hashToken(token), userId, mfaPassed],
   );
   return token;
 }
@@ -66,8 +67,8 @@ export function clearSessionCookie(res) {
 }
 
 // Log in: always a brand-new token (ASVS-SESS-01), set as the cookie.
-export async function logIn(res, userId) {
-  const token = await startSession(userId);
+export async function logIn(res, userId, options) {
+  const token = await startSession(userId, options);
   setSessionCookie(res, token);
   return token;
 }
@@ -139,10 +140,17 @@ export async function loadSession(req, res, next) {
   next();
 }
 
-// The TOTP step (WP 3.1): this session has proven a code. Only this session: a phone code typed on one
-// device never unlocks another. WP 3.5 adds a fresh session token right here.
-export async function markMfaPassed(req) {
-  await query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [req.sessionHash]);
+// Rotate the existing session without extending its absolute lifetime.
+export async function rotateMfaSession(db, sessionHash) {
+  const token = randomBytes(32).toString('base64url');
+  const { rows } = await db.query(
+    `UPDATE sessions AS s SET token_hash = $2, mfa_at = now()
+     FROM users AS u WHERE s.token_hash = $1 AND s.user_id = u.id
+       AND s.session_version = u.session_version AND NOT u.disabled AND u.mfa_enabled
+     RETURNING s.user_id`,
+    [sessionHash, hashToken(token)],
+  );
+  return rows.length ? token : null;
 }
 
 // Expired sessions are deleted once a day (cron route in backend/routes/cron.js).

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, apiWithFreshMfa } from '../api.js';
 
 // Admin console (WP 2.4): accounts and the audit log. Hiding this tab from other roles is only for
 // convenience; every request is checked by requirePerm() on the server (backend/routes/admin.js).
@@ -15,9 +15,14 @@ const STUDENT_ROLES = ['sipper', 'spiller', 'witness', 'verifier', 'moderator'];
 function UserRow({ user, onChange, setMessage }) {
   const editable = user.role !== 'admin' && !user.disabled;
 
-  async function act(path, body, done) {
+  async function act(path, body, done, stepUp = false) {
     try {
-      await api(path, { method: 'POST', body });
+      const options = { method: 'POST', body };
+      if (stepUp) {
+        if (!(await apiWithFreshMfa(path, options))) return;
+      } else {
+        await api(path, options);
+      }
       setMessage({ ok: true, text: done });
       onChange();
     } catch (e) {
@@ -36,7 +41,7 @@ function UserRow({ user, onChange, setMessage }) {
             onChange={(e) => {
               const role = e.target.value;
               if (window.confirm(`Make ${user.handle} a ${ROLE_NAMES[role]}? They will be signed out.`)) {
-                act(`/users/${user.id}/role`, { role }, `${user.handle} is now a ${ROLE_NAMES[role]}.`);
+                act(`/users/${user.id}/role`, { role }, `${user.handle} is now a ${ROLE_NAMES[role]}.`, true);
               }
             }}
           >
@@ -46,7 +51,15 @@ function UserRow({ user, onChange, setMessage }) {
           ROLE_NAMES[user.role]
         )}
       </td>
-      <td>{user.mfaEnabled ? 'On' : 'Off'}</td>
+      <td>
+        {user.mfaEnabled ? 'On' : 'Off'}
+        {editable && user.mfaEnabled && (
+          <button className="btn small ghost" onClick={() => window.confirm(`Reset MFA for ${user.handle}? This signs them out and revokes their recovery codes.`)
+            && act(`/admin/users/${user.id}/reset-mfa`, undefined, `MFA reset for ${user.handle}.`, true)}>
+            Reset MFA
+          </button>
+        )}
+      </td>
       <td>
         {user.disabled ? 'Disabled' : editable ? (
           <button

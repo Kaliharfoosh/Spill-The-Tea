@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, apiWithFreshMfa } from '../api.js';
 import SuspendPosting from './SuspendPosting.jsx';
 
 // Moderator: published cups with open reports and the same pseudonym shown on the feed.
@@ -43,7 +43,7 @@ function ChangeRole({ path, role, title, button }) {
   async function submit(event) {
     event.preventDefault();
     try {
-      await api(path, { method: 'POST', body: { handle } });
+      if (!(await apiWithFreshMfa(path, { method: 'POST', body: { handle } }))) return;
       setMessage({ ok: true, text: `${handle} is now a ${role}.` });
       setHandle('');
     } catch (e) {

@@ -18,6 +18,7 @@
 // - Verifier and Moderator must pass TOTP before these routes once WP 3.1 lands.
 
 import { Router } from 'express';
+import { requireFreshMfa } from './mfa.js';
 import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { createCup, editCup, idParams, noBody, noQuery, roleTarget, reaction, verdict } from '../schemas.js';
@@ -269,6 +270,7 @@ router.post(
   '/users/promote-witness',
   requirePerm('users:promote-witness', { roleOf, newRoleOf: () => 'witness' }),
   validate({ query: noQuery, body: roleTarget }),
+  requireFreshMfa,
   async (req, res) => {
     const { rows: [user] } = await query(
       `UPDATE users SET role = 'witness' WHERE handle = $1 AND role = 'sipper' RETURNING id`,
@@ -292,6 +294,7 @@ for (const [action, from, to] of [
   router.post(
     `/users/${action}`,
     validate({ query: noQuery, body: roleTarget }),
+    requireFreshMfa,
     requirePerm(`users:${action}`, { roleOf, newRoleOf: () => to }),
     async (req, res) => {
       const { rows: [user] } = await query(

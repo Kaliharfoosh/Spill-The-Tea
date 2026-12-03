@@ -20,27 +20,156 @@
 //   their own phone. Resetting MFA is an Admin runbook tool (WP 5.2), after checking who is asking.
 // - The secret is stored only as AES-256-GCM ciphertext (users.totp_secret_enc) and is never logged;
 //   codes are never logged either (CLAUDE.md rules 4 and 6).
-// - Left for WP 3.5 (Habiba): replay protection with users.last_totp_step (checkCode already returns
-//   the step), a fresh session token after this step, step-up and recovery codes.
+// - WP 3.5 consumes each TOTP time step once across all sessions.
 
+import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
-import { query } from '../db/connection.js';
+import { query, transaction } from '../db/connection.js';
 import { validate } from '../validate.js';
-import { mfaCode, noBody, noQuery } from '../schemas.js';
+import { mfaCode, mfaLoginCode, noBody, noQuery } from '../schemas.js';
 import { rateLimit } from '../rateLimit.js';
 import { checkCode, newSecret, openSecret, qrDataUrl, sealSecret } from '../mfa.js';
-import { markMfaPassed } from '../session.js';
+import { hashToken, rotateMfaSession, setSessionCookie } from '../session.js';
+import { checkPassword, hashPassword } from '../passwords.js';
 import { logSafe, publicMessage } from '../log.js';
 
 const router = Router();
 
 const reply = (req, res, status) => res.status(status).json({ error: publicMessage(status), requestId: req.id });
 
-// The stored secret, decrypted, or null if there is none yet.
-async function secretOf(userId) {
-  const { rows } = await query('SELECT totp_secret_enc FROM users WHERE id = $1', [userId]);
-  return rows[0]?.totp_secret_enc ? openSecret(rows[0].totp_secret_enc) : null;
+// Compare the encrypted secret too, so a concurrent restart or reset cannot validate an old key.
+async function consumeTotp(db, req, code, enrol = false) {
+  const { rows: [account] } = await db.query(
+    'SELECT totp_secret_enc FROM users WHERE id = $1', [req.user.id],
+  );
+  const encrypted = account?.totp_secret_enc;
+  if (!encrypted) return null;
+  const step = checkCode(openSecret(encrypted), code);
+  if (step === null) return null;
+
+  const { rows } = await db.query(
+    `UPDATE users SET last_totp_step = $3, mfa_enabled = true
+     WHERE id = $1 AND totp_secret_enc = $2 AND NOT disabled AND mfa_enabled <> $4
+       AND (last_totp_step IS NULL OR last_totp_step < $3)
+       AND EXISTS (SELECT 1 FROM sessions
+         WHERE token_hash = $5 AND user_id = users.id AND session_version = users.session_version)
+     RETURNING id`,
+    [req.user.id, encrypted, step, enrol, req.sessionHash],
+  );
+  return rows.length === 1 ? step : null;
 }
+
+function withMfaLimit() {
+  return rateLimit('mfa', { accountOf: (req) => req.user?.id });
+}
+
+async function checkStepUp(req, res, next) {
+  if (!req.user) return reply(req, res, 401);
+  if (!req.user.mfaEnabled || !req.user.mfaPassed) {
+    return res.status(403).json({ error: 'Complete MFA before continuing.', requestId: req.id });
+  }
+  const code = req.get('X-MFA-Code');
+  if (!/^[0-9]{6}$/.test(code ?? '')) {
+    return res.status(403).json({ error: 'Enter a fresh authenticator code.', requestId: req.id });
+  }
+  const step = await consumeTotp({ query }, req, code);
+  if (step === null) {
+    await req.rateLimit.fail();
+    return res.status(403).json({ error: 'Use a fresh authenticator code and try again.', requestId: req.id });
+  }
+  await req.rateLimit.succeed();
+  req.freshMfaStep = step;
+  next();
+}
+
+export const requireFreshMfa = [withMfaLimit(), checkStepUp];
+
+async function consumeRecovery(db, req, rawCode) {
+  const code = rawCode.toLowerCase();
+  const { rows: candidates } = await db.query(
+    `SELECT id, code_hash FROM recovery_codes
+     WHERE user_id = $1 AND used_at IS NULL AND split_part(code_hash, ':', 1) = $2`,
+    [req.user.id, recoveryLookup(code)],
+  );
+  let matched;
+  for (const candidate of candidates) {
+    if (await checkPassword(code, candidate.code_hash.split(':')[1])) {
+      matched = candidate.id;
+      break;
+    }
+  }
+  if (!matched) return false;
+  const { rows } = await db.query(
+    `UPDATE recovery_codes SET used_at = now()
+     WHERE user_id = $1 AND id = $2 AND used_at IS NULL
+       AND EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id = u.id
+         WHERE u.id = $1 AND u.mfa_enabled AND NOT u.disabled
+           AND s.token_hash = $3 AND s.session_version = u.session_version)
+     RETURNING id`,
+    [req.user.id, matched, req.sessionHash],
+  );
+  return rows.length === 1;
+}
+
+// A short lookup keeps a failed guess from running bcrypt against every unused code.
+function recoveryLookup(code) {
+  return hashToken(code).slice(0, 12);
+}
+
+async function newRecoveryCodes() {
+  const codes = Array.from({ length: 8 }, () => randomBytes(16).toString('hex'));
+  const hashes = await Promise.all(codes.map(async (code) => `${recoveryLookup(code)}:${await hashPassword(code)}`));
+  return { codes, hashes };
+}
+
+async function saveRecoveryCodes(db, userId, hashes) {
+  await db.query('DELETE FROM recovery_codes WHERE user_id = $1', [userId]);
+  await db.query(
+    `INSERT INTO recovery_codes (user_id, code_hash)
+     SELECT $1, code_hash FROM unnest($2::text[]) AS codes(code_hash)`,
+    [userId, hashes],
+  );
+}
+
+// Consume the proof and rotate the session together. A revoked session cannot burn a code.
+const SESSION_REVOKED = new Error('MFA session was revoked');
+
+async function finishMfa(req, res, prove) {
+  try {
+    const token = await transaction(async (db) => {
+      if (!(await prove(db))) return null;
+      const rotated = await rotateMfaSession(db, req.sessionHash);
+      if (!rotated) throw SESSION_REVOKED;
+      return rotated;
+    });
+    if (!token) return false;
+    setSessionCookie(res, token);
+    return true;
+  } catch (error) {
+    if (error === SESSION_REVOKED) return false;
+    throw error;
+  }
+}
+
+// Existing MFA accounts can create a set after proving a fresh authenticator code.
+router.post('/mfa/recovery-codes', validate({ query: noQuery, body: noBody }), requireFreshMfa, async (req, res) => {
+  const { codes, hashes } = await newRecoveryCodes();
+  const saved = await transaction(async (db) => {
+    const { rows } = await db.query(
+      `SELECT id FROM users
+       WHERE id = $1 AND mfa_enabled AND NOT disabled AND last_totp_step = $3
+         AND EXISTS (SELECT 1 FROM sessions
+           WHERE token_hash = $2 AND user_id = users.id AND session_version = users.session_version)
+       FOR UPDATE`,
+      [req.user.id, req.sessionHash, req.freshMfaStep],
+    );
+    if (!rows.length) return false;
+    await saveRecoveryCodes(db, req.user.id, hashes);
+    return true;
+  });
+  if (!saved) return reply(req, res, 403);
+  res.json({ codes });
+});
 
 // ---------- enrolment ----------
 
@@ -64,21 +193,24 @@ router.post(
   async (req, res) => {
     if (!req.user) return reply(req, res, 401);
     if (req.user.mfaEnabled) return reply(req, res, 403);
-    const secret = await secretOf(req.user.id);
-    if (!secret) return reply(req, res, 400); // enrolment wasn't started
-
-    if (checkCode(secret, req.valid.body.code) === null) {
+    const { rows: [account] } = await query('SELECT totp_secret_enc FROM users WHERE id = $1', [req.user.id]);
+    if (!account?.totp_secret_enc) return reply(req, res, 400);
+    const { code } = req.valid.body;
+    const step = checkCode(openSecret(account.totp_secret_enc), code);
+    const recovery = step === null ? null : await newRecoveryCodes();
+    const accepted = recovery && await finishMfa(req, res, async (db) => {
+      if ((await consumeTotp(db, req, code, true)) === null) return false;
+      await saveRecoveryCodes(db, req.user.id, recovery.hashes);
+      return true;
+    });
+    if (!accepted) {
       await req.rateLimit.fail();
       logSafe('mfa.enrol-confirm', { requestId: req.id, actorId: req.user.id, outcome: 'wrong-code' }, 'warn');
       return reply(req, res, 401);
     }
     await req.rateLimit.succeed();
-    await query('UPDATE users SET mfa_enabled = true WHERE id = $1 AND totp_secret_enc IS NOT NULL', [req.user.id]);
-    // The right code was just typed in this session, so it counts as this session's TOTP step.
-    // Every OTHER session of this account now has to pass the step too (requireMfaStep).
-    await markMfaPassed(req);
     logSafe('mfa.enrolled', { requestId: req.id, actorId: req.user.id });
-    res.status(204).end();
+    res.json({ codes: recovery.codes });
   },
 );
 
@@ -86,21 +218,22 @@ router.post(
 
 router.post(
   '/mfa/verify',
-  validate({ query: noQuery, body: mfaCode }),
+  validate({ query: noQuery, body: mfaLoginCode }),
   rateLimit('mfa', { accountOf: (req) => req.user?.id }),
   async (req, res) => {
     if (!req.user) return reply(req, res, 401);
     if (!req.user.mfaEnabled) return reply(req, res, 403);
     if (req.user.mfaPassed) return res.status(204).end();
 
-    const secret = await secretOf(req.user.id);
-    if (!secret || checkCode(secret, req.valid.body.code) === null) {
+    const { code } = req.valid.body;
+    const accepted = await finishMfa(req, res, async (db) =>
+      code.length === 6 ? (await consumeTotp(db, req, code)) !== null : consumeRecovery(db, req, code));
+    if (!accepted) {
       await req.rateLimit.fail();
       logSafe('auth.mfa', { requestId: req.id, actorId: req.user.id, outcome: 'failure' }, 'warn');
       return reply(req, res, 401);
     }
     await req.rateLimit.succeed();
-    await markMfaPassed(req);
     logSafe('auth.mfa', { requestId: req.id, actorId: req.user.id, outcome: 'success' });
     res.status(204).end();
   },

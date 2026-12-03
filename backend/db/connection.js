@@ -48,12 +48,34 @@ async function connect() {
     } finally {
       client.release();
     }
-    return { kind: 'neon', query: (sql, params) => pool.query(sql, params) };
+    return {
+      kind: 'neon',
+      query: (sql, params) => pool.query(sql, params),
+      async transaction(work) {
+        const connection = await pool.connect();
+        try {
+          await connection.query('BEGIN');
+          const result = await work(connection);
+          await connection.query('COMMIT');
+          return result;
+        } catch (error) {
+          await connection.query('ROLLBACK');
+          throw error;
+        } finally {
+          connection.release();
+        }
+      },
+    };
   }
 
   const { PGlite } = await import('@electric-sql/pglite');
   const lite = new PGlite('./.pglite');
-  const db = { kind: 'pglite', query: (sql, params) => lite.query(sql, params), exec: (sql) => lite.exec(sql) };
+  const db = {
+    kind: 'pglite',
+    query: (sql, params) => lite.query(sql, params),
+    exec: (sql) => lite.exec(sql),
+    transaction: (work) => lite.transaction(work),
+  };
   if (await checkSchemaVersion(db)) await db.exec(SCHEMA);
   await seed(db);
   await seedAdmin(db);
@@ -64,7 +86,11 @@ async function connect() {
 // ./.pglite or DATABASE_URL (Neon). Refused in production so it can't be misused there.
 export function useTestDb(db) {
   if (process.env.NODE_ENV === 'production') throw new Error('useTestDb() is for tests only');
-  dbPromise = Promise.resolve({ kind: 'test', query: (sql, params) => db.query(sql, params) });
+  dbPromise = Promise.resolve({
+    kind: 'test',
+    query: (sql, params) => db.query(sql, params),
+    transaction: (work) => db.transaction(work),
+  });
 }
 
 export function getDb() {
@@ -75,4 +101,9 @@ export function getDb() {
 export async function query(sql, params = []) {
   const db = await getDb();
   return db.query(sql, params);
+}
+
+export async function transaction(work) {
+  const db = await getDb();
+  return db.transaction(work);
 }

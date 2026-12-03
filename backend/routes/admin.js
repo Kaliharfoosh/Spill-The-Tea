@@ -16,7 +16,8 @@
 // MFA: Admins must pass TOTP before these routes once WP 3.1's login step lands.
 
 import { Router } from 'express';
-import { query } from '../db/connection.js';
+import { requireFreshMfa } from './mfa.js';
+import { query, transaction } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { auditQuery, idParams, noBody, noQuery, roleChange } from '../schemas.js';
 import { requirePerm } from '../permissions.js';
@@ -69,6 +70,7 @@ router.post(
   // Checks the move [current role, new role] against ROLE_CHANGES: student roles only, never Admin.
   requirePerm('users:manage', { roleOf, newRoleOf }),
   validate({ params: idParams, query: noQuery, body: roleChange }),
+  requireFreshMfa,
   async (req, res) => {
     const { id } = req.valid.params;
     const to = req.valid.body.role;
@@ -104,6 +106,31 @@ router.post(
     await endAllSessions(id); // and they can't sign in again: startSession skips disabled accounts
     logSafe('user.disabled', { requestId: req.id, actorId: req.user.id, target: `user:${id}` });
     await audit(req, 'user.disabled', `user:${id}`);
+    res.status(204).end();
+  },
+);
+
+router.post(
+  '/admin/users/:id/reset-mfa',
+  requirePerm('users:manage'),
+  validate({ params: idParams, query: noQuery, body: noBody }),
+  requireFreshMfa,
+  async (req, res) => {
+    const { id } = req.valid.params;
+    const reset = await transaction(async (db) => {
+      const { rows } = await db.query(
+        `UPDATE users SET mfa_enabled = false, totp_secret_enc = NULL, last_totp_step = NULL,
+           session_version = session_version + 1
+         WHERE id = $1 AND role <> 'admin' AND NOT disabled AND mfa_enabled
+         RETURNING id`,
+        [id],
+      );
+      if (!rows.length) return false;
+      await db.query('DELETE FROM recovery_codes WHERE user_id = $1', [id]);
+      return true;
+    });
+    if (!reset) return reply(req, res, 404);
+    await audit(req, 'mfa.reset', `user:${id}`);
     res.status(204).end();
   },
 );
