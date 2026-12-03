@@ -7,6 +7,7 @@ import Feed from './views/Feed.jsx';
 import Compose from './views/Compose.jsx';
 import Queue from './views/Queue.jsx';
 import Admin from './views/Admin.jsx';
+import { MfaCode, MfaEnrol } from './views/Mfa.jsx';
 
 // Who is signed in: undefined while loading, null when signed out, else the /api/me answer.
 // The role in it only decides which screens to SHOW; the API checks every action itself.
@@ -57,6 +58,14 @@ export default function App() {
     reloadMe();
   };
 
+  const logout = async () => {
+    await api('/auth/logout', { method: 'POST' }).catch(() => {});
+    onAccountChange();
+  };
+
+  // MFA (WP 3.1): Verifier, Moderator and Admin are asked to set it up until they do.
+  const mfaSetupNeeded = me && !me.needsProfile && !me.mfaPending && me.mfaRequired && !me.mfaEnabled;
+
   return (
     <div className="page">
       <header className="masthead">
@@ -67,7 +76,7 @@ export default function App() {
             <p className="tagline">Campus tea, served anonymously. Even our admins can't tell who spilled it.</p>
           </div>
         </div>
-        {me && !me.needsProfile && (
+        {me && !me.needsProfile && !me.mfaPending && (
           <nav className="tabs">
             {tabs.map(([id, label]) => (
               <button key={id} className={view === id ? 'tab active' : 'tab'} onClick={() => setView(id)}>{label}</button>
@@ -78,6 +87,8 @@ export default function App() {
 
       {me?.needsProfile ? (
         <AboutYou onDone={reloadMe} />
+      ) : me?.mfaPending ? (
+        <MfaCode onDone={reloadMe} onLogout={logout} />
       ) : view === 'account' && me ? (
         <Settings me={me} onChanged={onAccountChange} />
       ) : view === 'write' && can('cups:create') ? (
@@ -89,6 +100,7 @@ export default function App() {
       ) : (
         <main className="feed">
           {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
+          {mfaSetupNeeded && <MfaEnrol required onDone={reloadMe} />}
           <Feed posts={posts} error={error} can={can} onChange={loadPosts} />
         </main>
       )}

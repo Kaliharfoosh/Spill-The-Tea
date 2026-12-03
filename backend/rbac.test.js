@@ -6,7 +6,9 @@ import { ROUTES, FORBIDDEN_ROUTES } from '../scripts/attack-routes.js';
 
 // Runs one middleware call and reports what happened: a status code, or 'next' if it let it through.
 async function run(perm, opts, role, path = '/test') {
-  const req = { id: 'rbac-test', method: 'POST', path, user: role ? { role } : undefined };
+  // mfaPassed: a session that passed the TOTP step (WP 3.1). Without it, MFA roles are refused their
+  // extra powers; that rule is tested in backend/mfa-flow.test.js.
+  const req = { id: 'rbac-test', method: 'POST', path, user: role ? { role, mfaPassed: true } : undefined };
   let status = 'next';
   const res = {
     status(code) { status = code; return this; },
