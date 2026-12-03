@@ -25,6 +25,7 @@ verdicts checked against the database, never the request body), ASVS-LOG-01 (eve
 | Resolve reports | `reports:resolve` | – | – | – | – | ✓ | – |
 | Promote Sipper → Witness | `users:promote-witness` | – | – | – | – | ✓ | ✓ |
 | Grant posting access (Sipper → Spiller) | `users:grant-posting` | – | – | – | – | ✓ | – |
+| Suspend posting access (Spiller → Sipper) | `users:revoke-posting` | – | – | – | – | ✓ | – |
 | Manage users and roles | `users:manage` | – | – | – | – | – | ✓ |
 | Read the audit log | `audit:read` | – | – | – | – | – | ✓ |
 | Change settings | `settings:manage` | – | – | – | – | – | ✓ |
@@ -40,8 +41,8 @@ Every role starts from the Sipper base (read, react, report) and adds **one** ca
 No role is a superset of another, so taking over one account gives only that one extra power
 (least privilege).
 
-- **Sipper**: the base. Reads served cups, reacts, reports. Everyone signs up as a Sipper.
-- **Spiller** adds *writing*: create, edit and delete their own cups. "Own" is proven by the HMAC
+- **Sipper** reads served cups, reacts and reports. A Spiller becomes a Sipper when posting is suspended.
+- **Spiller** is the default for new students and adds *writing*: create, edit and delete their own cups. "Own" is proven by the HMAC
   ownership tag, not a `user_id`, so the server can check "is this yours?" without being able to
   answer "whose is this?".
 - **Witness** adds *trusted reactions*: a witnessed reaction counts as "I saw this happen". It is a
@@ -49,7 +50,8 @@ No role is a superset of another, so taking over one account gives only that one
 - **Verifier** adds *verdicts*: `steeped` or `weak` on served cups only. Verifiers can't approve cups,
   so the person who lets a cup in is never the same role as the one who judges it. MFA required.
 - **Moderator** adds *the brewing queue*: sees brewing cups, serves or drains them, resolves reports,
-  and can promote a Sipper to Witness or grant posting access by making them a Spiller. MFA required.
+  and can suspend or restore posting access by account handle. Reports appear as anonymous counts on
+  each cup. A Moderator can also promote a Sipper to Witness. MFA required.
 - **Admin** adds *running the site*: manages users and roles, reads the audit log, changes settings
   and inspects raw rows to prove they are encrypted. Admin does **not** get the brewing queue or
   verdicts: running the site and judging content are kept apart. MFA required.
@@ -77,6 +79,7 @@ read from the database**, and the requested role from the validated body.
 | Permission | Allowed `current → new` |
 |---|---|
 | `users:promote-witness` (Moderator, Admin) | `sipper → witness` only |
+| `users:revoke-posting` (Moderator) | `spiller → sipper` only |
 | `users:manage` (Admin) | any student role → any other student role |
 
 - Without the "current role" check, "promote to Witness" aimed at a Verifier or Moderator would demote
