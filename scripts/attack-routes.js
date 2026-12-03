@@ -44,6 +44,10 @@ export const ROUTES = Object.freeze([
   { method: 'POST', path: '/api/users/:id/role', perm: 'users:manage', fromRole: 'sipper', toRole: 'spiller', body: { role: 'spiller' } },
   { method: 'POST', path: '/api/admin/users/:id/disable', perm: 'users:manage', body: {} },
   { method: 'GET', path: '/api/admin/audit', perm: 'audit:read' },
+  // Runbook tools (WP 5.2). Only forbidden roles are sent, so these never sign anyone out.
+  { method: 'POST', path: '/api/admin/users/:id/mfa-reset', perm: 'users:manage', body: {} },
+  { method: 'POST', path: '/api/admin/users/:id/revoke-sessions', perm: 'users:manage', body: {} },
+  { method: 'POST', path: '/api/admin/roles/sipper/revoke-sessions', perm: 'users:manage', body: {} },
   // Not built yet. The paths are proposed until their WP lands.
   { method: 'PUT', path: '/api/admin/settings', perm: 'settings:manage', body: {}, planned: 'no route yet' },
   { method: 'GET', path: '/api/admin/inspect', perm: 'data:inspect', planned: 'WP 3.4' },

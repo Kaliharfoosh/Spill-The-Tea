@@ -3,7 +3,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { encrypt, decrypt, authorTag, reporterTag, reactionTag, blindIndex, ipTag, googleSubTag, safeEqual } from './crypto.js';
+import { encrypt, decrypt, authorTag, reporterTag, reactionTag, blindIndex, ipTag, googleSubTag, safeEqual, currentKeyVersion } from './crypto.js';
 
 const newKey = () => randomBytes(32).toString('base64');
 const KEY = newKey();
@@ -12,6 +12,8 @@ const PEPPER = newKey();
 beforeEach(() => {
   process.env.DATA_KEY = KEY;
   process.env.PEPPER = PEPPER;
+  delete process.env.DATA_KEY_VERSION; // rotation settings (WP 5.2) start unset in every test
+  delete process.env.DATA_KEY_PREVIOUS;
 });
 
 // ---------- encrypt / decrypt ----------
@@ -192,4 +194,59 @@ test('googleSubTag hides the Google account id, is stable, and is separate from 
   assert.notEqual(googleSubTag('7'), ipTag('7'));
   assert.notEqual(googleSubTag('7'), blindIndex('7'));
   for (const bad of ['', '  ', null, 7]) assert.throws(() => googleSubTag(bad), TypeError);
+});
+
+// ---------- key versions, for rotation (WP 5.2) ----------
+
+test('new values carry the version of DATA_KEY; v1 when DATA_KEY_VERSION is not set', () => {
+  delete process.env.DATA_KEY_VERSION;
+  assert.equal(currentKeyVersion(), 'v1');
+  process.env.DATA_KEY_VERSION = '2';
+  assert.equal(currentKeyVersion(), 'v2');
+  assert.match(encrypt('x'), /^v2:/);
+  delete process.env.DATA_KEY_VERSION;
+});
+
+test('during a rotation, the previous key reads the previous version only', () => {
+  const oldValue = encrypt('written with the old key'); // v1, old key
+  const oldKey = process.env.DATA_KEY;
+  process.env.DATA_KEY = newKey();
+  process.env.DATA_KEY_VERSION = '2';
+
+  assert.throws(() => decrypt(oldValue), /Decryption failed/, 'without DATA_KEY_PREVIOUS the old value is unreadable');
+  process.env.DATA_KEY_PREVIOUS = oldKey;
+  assert.equal(decrypt(oldValue), 'written with the old key');
+  const newValue = encrypt('written with the new key');
+  assert.match(newValue, /^v2:/);
+  assert.equal(decrypt(newValue), 'written with the new key');
+
+  // Two versions back is retired for good, even with a key that happens to match.
+  process.env.DATA_KEY_VERSION = '3';
+  assert.throws(() => decrypt(oldValue), /Decryption failed/);
+  delete process.env.DATA_KEY_VERSION;
+  delete process.env.DATA_KEY_PREVIOUS;
+});
+
+test('a value claiming the previous version but made with another key is refused', () => {
+  const stranger = encrypt('not ours'); // v1 under the current key
+  process.env.DATA_KEY_PREVIOUS = newKey(); // a different "old" key
+  process.env.DATA_KEY = newKey();
+  process.env.DATA_KEY_VERSION = '2';
+  assert.throws(() => decrypt(stranger), /Decryption failed/);
+  delete process.env.DATA_KEY_VERSION;
+  delete process.env.DATA_KEY_PREVIOUS;
+});
+
+test('bad rotation settings fail loudly, not as a vague decryption error', () => {
+  const value = encrypt('x');
+  process.env.DATA_KEY_VERSION = 'two';
+  assert.throws(() => encrypt('x'), /DATA_KEY_VERSION must be a whole number/);
+  assert.throws(() => decrypt(value), /DATA_KEY_VERSION must be a whole number/);
+  process.env.DATA_KEY_VERSION = '2';
+  process.env.DATA_KEY_PREVIOUS = process.env.PEPPER;
+  assert.throws(() => decrypt(value), /DATA_KEY_PREVIOUS and PEPPER must be different/);
+  process.env.DATA_KEY_PREVIOUS = 'short';
+  assert.throws(() => decrypt(value), /DATA_KEY_PREVIOUS must be/);
+  delete process.env.DATA_KEY_VERSION;
+  delete process.env.DATA_KEY_PREVIOUS;
 });

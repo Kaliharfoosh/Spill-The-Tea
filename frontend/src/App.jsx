@@ -96,7 +96,7 @@ export default function App() {
       ) : view === 'queue' && can('queue:read') ? (
         <main className="feed"><Queue /></main>
       ) : view === 'admin' && (can('users:manage') || can('audit:read')) ? (
-        <main className="feed"><Admin can={can} /></main>
+        <main className="feed"><Admin can={can} me={me} /></main>
       ) : (
         <main className="feed">
           {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}

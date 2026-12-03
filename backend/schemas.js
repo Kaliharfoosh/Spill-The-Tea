@@ -134,6 +134,9 @@ export const roleTarget = z.strictObject({ handle });
 
 // ---- Admin (WP 2.4) ------------------------------------------------------------------------------
 
+// A role in a URL, for role-wide runbook tools like /api/admin/roles/moderator/revoke-sessions (WP 5.2).
+export const roleParams = z.strictObject({ role: z.enum([...ROLES]) });
+
 // The audit log page: GET /api/admin/audit?action=role.changed&before=120&limit=50. Query strings are
 // always text. The action must also be on the list in backend/audit.js (checked by the route).
 export const auditQuery = z.strictObject({

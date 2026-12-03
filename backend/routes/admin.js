@@ -7,6 +7,11 @@
 //   POST /api/admin/users/:id/disable   disable an account               (users:manage)
 //   GET  /api/admin/audit               the audit log, filterable        (audit:read)
 //
+// Runbook tools (WP 5.2), for the first hour of an incident (docs/runbook.md):
+//   POST /api/admin/users/:id/mfa-reset         clear a student's MFA secret; signs them out (users:manage)
+//   POST /api/admin/users/:id/revoke-sessions   sign one user out everywhere                  (users:manage)
+//   POST /api/admin/roles/:role/revoke-sessions sign out everyone with a role                 (users:manage)
+//
 // What an Admin can NOT do here, by design:
 // - Make anyone Admin, or change or disable an Admin: ROLE_CHANGES in permissions.js has no Admin
 //   rows, and the disable route refuses Admins. So no Admin can lock out or create another.
@@ -18,7 +23,7 @@
 import { Router } from 'express';
 import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
-import { auditQuery, idParams, noBody, noQuery, roleChange } from '../schemas.js';
+import { auditQuery, idParams, noBody, noQuery, roleChange, roleParams } from '../schemas.js';
 import { requirePerm } from '../permissions.js';
 import { endAllSessions } from '../session.js';
 import { audit, isAuditFilter, listAudit } from '../audit.js';
@@ -105,6 +110,74 @@ router.post(
     logSafe('user.disabled', { requestId: req.id, actorId: req.user.id, target: `user:${id}` });
     await audit(req, 'user.disabled', `user:${id}`);
     res.status(204).end();
+  },
+);
+
+// ---------- runbook tools (WP 5.2) ----------
+
+// Scenario B, a leaked MFA secret: the secret is cleared, so codes made from the leaked copy stop
+// working, and every session ends, including one an attacker may already hold. At the next sign-in
+// the user has to scan a new QR code; a Verifier, Moderator or Admin gets none of their extra powers
+// until they do (WP 3.1). Never an Admin: one Admin must not be able to switch off another's MFA
+// (an Admin's MFA is reset by the database owner, docs/runbook.md).
+router.post(
+  '/admin/users/:id/mfa-reset',
+  requirePerm('users:manage'),
+  validate({ params: idParams, query: noQuery, body: noBody }),
+  async (req, res) => {
+    const { id } = req.valid.params;
+    const { rows: [user] } = await query('SELECT role FROM users WHERE id = $1', [id]);
+    if (!user) return reply(req, res, 404);
+    if (user.role === 'admin') return reply(req, res, 403);
+
+    await query(
+      'UPDATE users SET mfa_enabled = false, totp_secret_enc = NULL, last_totp_step = NULL WHERE id = $1',
+      [id],
+    );
+    await query('DELETE FROM recovery_codes WHERE user_id = $1', [id]); // made from the old enrolment (WP 3.5)
+    await endAllSessions(id);
+    logSafe('mfa.reset', { requestId: req.id, actorId: req.user.id, target: `user:${id}` });
+    await audit(req, 'mfa.reset', `user:${id}`);
+    res.status(204).end();
+  },
+);
+
+// Scenarios A, B and C: sign one user out on every device. Works for any account, an Admin included
+// (for example a stolen Admin session). Revoking your own account signs you out too.
+router.post(
+  '/admin/users/:id/revoke-sessions',
+  requirePerm('users:manage'),
+  validate({ params: idParams, query: noQuery, body: noBody }),
+  async (req, res) => {
+    const { id } = req.valid.params;
+    const { rows } = await query('SELECT 1 FROM users WHERE id = $1', [id]);
+    if (rows.length === 0) return reply(req, res, 404);
+    await endAllSessions(id);
+    logSafe('sessions.revoked', { requestId: req.id, actorId: req.user.id, target: `user:${id}` });
+    await audit(req, 'sessions.revoked', `user:${id}`);
+    res.status(204).end();
+  },
+);
+
+// Scenario A, a misconfigured role: everyone with that role is signed out at once, so nobody keeps
+// using powers they should never have had. They sign in again under the fixed permissions.
+// Bumping session_version makes every old session invalid even if a row were missed; deleting the
+// rows tidies up. Revoking "admin" signs out the Admin who asked as well.
+router.post(
+  '/admin/roles/:role/revoke-sessions',
+  requirePerm('users:manage'),
+  validate({ params: roleParams, query: noQuery, body: noBody }),
+  async (req, res) => {
+    const { role } = req.valid.params;
+    const { rows } = await query(
+      'UPDATE users SET session_version = session_version + 1 WHERE role = $1 RETURNING id',
+      [role],
+    );
+    await query('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role = $1)', [role]);
+    // How many accounts, never which ones: the log doesn't need a list of who holds a role.
+    logSafe('sessions.revoked', { requestId: req.id, actorId: req.user.id, target: `role:${role}`, accounts: rows.length });
+    await audit(req, 'sessions.revoked.role', `role:${role}`);
+    res.json({ signedOut: rows.length });
   },
 );
 
