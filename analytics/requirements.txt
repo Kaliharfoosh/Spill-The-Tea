@@ -1,0 +1,2 @@
+# The transform currently uses the Python standard library only.
+# Declare future third-party runtime dependencies here so CI audits them.

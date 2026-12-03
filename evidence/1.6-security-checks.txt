@@ -1,0 +1,14 @@
+WP 1.6 local verification, 3 December 2026
+
+Semgrep 1.188.0 with p/owasp-top-ten and p/react
+Targets: backend, frontend/src, api, scripts, analytics
+218 applicable rules ran against 78 files. Findings: 0.
+The scanner reported two files skipped by its ignore patterns.
+
+pip-audit 2.10.1 -r analytics/requirements.txt
+No known vulnerabilities found. Analytics currently declares no third-party runtime packages.
+
+Application tests: 247 passed, 2 PostgreSQL-only tests skipped.
+Analytics tests: 9 passed. Production frontend build: passed.
+Main branch protection: test and secrets required.
+The updated workflow awaits its first GitHub Actions run on a pull request.

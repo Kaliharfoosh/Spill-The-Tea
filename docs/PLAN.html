@@ -596,7 +596,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
               <ul>
                 <li>Started 1 Dec, following our version-control rules: <code>.github/workflows/ci.yml</code> with two required jobs. <code>test</code> runs <code>npm ci</code>, <code>npm test</code>, <code>npm audit --audit-level=high</code>, a check that fails on <code>dangerouslySetInnerHTML</code>, <code>innerHTML</code> or <code>eval</code> in <code>frontend/src</code>, and the build. <code>secrets</code> runs gitleaks over the full history.</li>
                 <li>Done 1 Dec: PR template with <b>Controls:</b>, <code>CONTRIBUTING.md</code>, <code>SECURITY.md</code>, a manual passive ZAP scan, and the CI badge.</li>
-                <li>Still to do: create the <code>protect-main</code> ruleset by hand once CI has run, add Semgrep (<code>p/owasp-top-ten</code>, <code>p/react</code>), and add <code>pip-audit</code> once <code>analytics/</code> exists.</li>
+                <li>GitHub requires the <code>test</code> and <code>secrets</code> checks on main. The updated test job runs Semgrep (<code>p/owasp-top-ten</code>, <code>p/react</code>) and audits <code>analytics/requirements.txt</code>. Verify the new steps on the WP 1.6 pull request.</li>
               </ul>
               <dl><dt>Files</dt><dd><code>.github/workflows/ci.yml</code>, <code>.github/workflows/zap-baseline.yml</code>, <code>.github/pull_request_template.md</code>, <code>CONTRIBUTING.md</code>, <code>SECURITY.md</code></dd><dt>Needs</dt><dd>Nothing. Start now.</dd><dt>Done when</dt><dd>A test PR shows every check green, and a PR that adds <code>innerHTML</code> fails.</dd><dt>Controls</dt><dd>Spec 5.2, 00 rules 3 and 4</dd></dl>
             </div>
