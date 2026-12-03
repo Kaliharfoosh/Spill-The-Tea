@@ -218,3 +218,30 @@ test('a Moderator can grant a Sipper posting access without changing other roles
   const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;
   assert.equal((await post('/api/cups', cookie, cup)).status, 201);
 });
+
+test('a Moderator can suspend a Spiller by handle and still receive their anonymous reports', async () => {
+  const target = await t.makeUser('spiller');
+  const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
+  const { rows: [{ handle: verifierHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
+  const route = '/api/users/revoke-posting';
+  const reportedCup = await newCup('Cup submitted for anonymous report testing');
+  assert.equal((await post(`/api/cups/${reportedCup}/serve`, moderator.cookie)).status, 204);
+
+  assert.equal((await post(route, target.cookie, { handle })).status, 403);
+  assert.equal((await post(route, moderator.cookie, { handle: verifierHandle })).status, 403);
+  assert.equal((await post(route, moderator.cookie, { handle })).status, 204);
+  assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
+  const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;
+  assert.equal((await t.call('/api/me', { cookie })).body.role, 'sipper');
+  assert.equal((await post('/api/cups', cookie, { content: 'Blocked draft' })).status, 403);
+
+  assert.equal((await post(`/api/cups/${reportedCup}/report`, cookie)).status, 204);
+  assert.equal((await post(`/api/cups/${reportedCup}/report`, otherSpiller.cookie)).status, 204);
+  const queue = await t.call('/api/queue', { cookie: moderator.cookie });
+  const reported = queue.body.find((cup) => cup.id === reportedCup);
+  assert.equal(reported.openReports, 2);
+  assert.doesNotMatch(JSON.stringify(reported), /handle|reporter|author/i);
+
+  const { rows } = await t.db.query('SELECT action, actor_id FROM audit_log WHERE target = $1', [`user:${target.id}`]);
+  assert.deepEqual(rows, [{ action: 'role.changed.sipper', actor_id: moderator.id }]);
+});

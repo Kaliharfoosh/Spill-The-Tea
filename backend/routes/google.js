@@ -1,7 +1,7 @@
 // Student sign-in with Google (WP 2.1). How the flow works and why: backend/google.js.
 //
 // There is no student sign-up form and no student password. Google sign-in either finds the account
-// (by an HMAC of Google's account id) or creates it as a Sipper, so nobody can probe "is this student
+// (by an HMAC of Google's account id) or creates it as a Spiller, so nobody can probe "is this student
 // registered?" (ASVS-AUTH-04). New accounts must fill in "About you" before doing anything else.
 //
 // Every failure looks the same to the browser: back to the home page with ?signin=failed, no session
@@ -26,7 +26,7 @@ router.get('/auth/google', validate({ query: noQuery }), (req, res) => {
   res.redirect(302, url);
 });
 
-// Find the student's account, or create it as a Sipper with a random handle. Google's id and the
+// Find the student's account, or create it as a Spiller with a random handle. Google's id and the
 // email are never stored as they are: an HMAC of the id, and the email encrypted plus its blind index.
 async function findOrCreateStudent({ sub, email }) {
   const subHash = googleSubTag(sub);
@@ -35,7 +35,7 @@ async function findOrCreateStudent({ sub, email }) {
 
   const { rows: created } = await query(
     `INSERT INTO users (handle, role, google_sub_hash, email_enc, email_hash)
-     VALUES ($1, 'sipper', $2, $3, $4)
+     VALUES ($1, 'spiller', $2, $3, $4)
      ON CONFLICT DO NOTHING RETURNING id`,
     [`tea_${randomBytes(5).toString('hex')}`, subHash, encrypt(email), blindIndex(email)],
   );

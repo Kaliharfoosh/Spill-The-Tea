@@ -56,7 +56,7 @@ test('the sign-in starts with state, nonce and PKCE, and asks Google only for op
   assert.doesNotMatch(flowCookie, new RegExp(url.searchParams.get('state')), 'the cookie is encrypted, not readable');
 });
 
-test('a first sign-in creates a Sipper who must fill in "About you"; nothing from Google is stored as is', async () => {
+test('a first sign-in creates a Spiller who can post after "About you"; Google identity is protected', async () => {
   const { state, nonce, flowCookie } = await start();
   claimsFor = () => ({ sub: '1111111111', email: 'New.Student@example.edu', email_verified: true, nonce });
   const res = await callback({ code: 'code-1', state }, flowCookie);
@@ -66,7 +66,8 @@ test('a first sign-in creates a Sipper who must fill in "About you"; nothing fro
   assert.ok(cookie, 'a session cookie is set');
 
   const me = await t.call('/api/me', { cookie });
-  assert.equal(me.body.role, 'sipper');
+  assert.equal(me.body.role, 'spiller');
+  assert.match(me.body.handle, /^tea_[0-9a-f]{10}$/);
   assert.equal(me.body.needsProfile, true);
 
   const { rows: [u] } = await t.db.query(`SELECT * FROM users WHERE google_sub_hash = $1`, [googleSubTag('1111111111')]);
@@ -74,6 +75,12 @@ test('a first sign-in creates a Sipper who must fill in "About you"; nothing fro
   assert.equal(u.password_hash, null, 'students have no password');
   const everything = JSON.stringify(u);
   assert.ok(!everything.includes('1111111111') && !everything.toLowerCase().includes('new.student'), 'no raw id or email');
+  const profile = await t.call('/api/me/profile', {
+    method: 'POST', cookie, body: { birthYear: new Date().getUTCFullYear() - 20, statsConsent: false },
+  });
+  assert.equal(profile.status, 204);
+  const cup = await t.call('/api/cups', { method: 'POST', cookie, body: { content: 'My first cup' } });
+  assert.equal(cup.status, 201);
 });
 
 test('signing in again finds the same account instead of creating another', async () => {

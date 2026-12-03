@@ -95,6 +95,7 @@ export default function Settings({ me, onChanged }) {
       <p className="hint">
         Your handle is never shown next to your cups, reactions or reports. Not even the Admin can see who spilled what.
       </p>
+      {me.role === 'sipper' && <p className="notice">Posting is unavailable for this account. You can still read, react, and report cups.</p>}
       {me.signIn === 'google' ? <StatsChoice me={me} onChanged={onChanged} /> : <ChangePassword />}
       <button className="btn ghost" onClick={logout}>Log out</button>
     </section>

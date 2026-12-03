@@ -34,8 +34,8 @@ function QueuedCup({ cup, onChange }) {
   );
 }
 
-// Promote a Sipper by handle. The API checks the transition.
-function Promote({ path, role, title, button }) {
+// Change posting access by account handle, separate from anonymous reports.
+function ChangeRole({ path, role, title, button }) {
   const [handle, setHandle] = useState('');
   const [message, setMessage] = useState(null);
 
@@ -46,7 +46,7 @@ function Promote({ path, role, title, button }) {
       setMessage({ ok: true, text: `${handle} is now a ${role}.` });
       setHandle('');
     } catch (e) {
-      setMessage({ ok: false, text: e.status === 404 ? 'No Sipper with that handle.' : e.message });
+      setMessage({ ok: false, text: e.status === 404 ? 'No active account with that handle.' : e.message });
     }
   }
 
@@ -77,8 +77,9 @@ export default function Queue() {
       <h2 className="section-title">Moderation queue</h2>
       {cups?.length === 0 && <p className="notice">Nothing brewing and no open reports.</p>}
       {cups?.map((cup) => <QueuedCup key={cup.id} cup={cup} onChange={load} />)}
-      <Promote path="/users/grant-posting" role="Spiller" title="Grant posting access" button="Grant access" />
-      <Promote path="/users/promote-witness" role="Witness" title="Promote a Sipper to Witness" button="Promote" />
+      <ChangeRole path="/users/revoke-posting" role="Sipper" title="Suspend posting access" button="Suspend access" />
+      <ChangeRole path="/users/grant-posting" role="Spiller" title="Restore posting access" button="Restore access" />
+      <ChangeRole path="/users/promote-witness" role="Witness" title="Promote a Sipper to Witness" button="Promote" />
     </>
   );
 }

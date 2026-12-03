@@ -8,6 +8,7 @@ import { seed } from './seed.js';
 import { decrypt } from '../crypto.js';
 import { randomBytes } from 'node:crypto';
 import { migrateToV5 } from './migrate-v5.js';
+import { MIGRATE_V6 } from './migrate-v6.js';
 
 process.env.DATA_KEY = randomBytes(32).toString('base64');
 process.env.PEPPER = randomBytes(32).toString('base64');
@@ -76,7 +77,7 @@ test('the reset drops everything, and the next start rebuilds it', async () => {
 test('the v4 upgrade preserves existing cups and reactions, and can be retried', async () => {
   const db = new PGlite();
   try {
-    await db.exec(SCHEMA.replace('content_enc TEXT', 'content TEXT').replace('VALUES (5) ON CONFLICT', 'VALUES (4) ON CONFLICT'));
+    await db.exec(SCHEMA.replace('content_enc TEXT', 'content TEXT').replace('VALUES (6) ON CONFLICT', 'VALUES (4) ON CONFLICT'));
     const { rows: [cup] } = await db.query(
       "INSERT INTO posts (content, author_tag) VALUES ('existing cup', 'original-tag') RETURNING id",
     );
@@ -93,8 +94,9 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     assert.equal((await db.query('SELECT content FROM posts')).rows[0].content, 'existing cup');
 
     assert.equal(await migrateToV5(db), true);
-    assert.equal(await checkSchemaVersion(db), false);
     assert.equal(await migrateToV5(db), false);
+    await db.query(MIGRATE_V6);
+    assert.equal(await checkSchemaVersion(db), false);
     const { rows: [stored] } = await db.query(
       'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
     );
@@ -104,6 +106,34 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     assert.equal(stored.count, 2);
     assert.equal(stored.content, undefined);
     assert.equal(decrypt(stored.content_enc), 'existing cup');
+  } finally {
+    await db.close();
+  }
+});
+
+test('v6 grants legacy students posting access while preserving restrictions and staff roles', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(SCHEMA.replace("DEFAULT 'spiller'", "DEFAULT 'sipper'").replace('VALUES (6) ON CONFLICT', 'VALUES (5) ON CONFLICT'));
+    await db.query(`
+      INSERT INTO users (handle, google_sub_hash, role, disabled) VALUES
+        ('legacy', 'g1', 'sipper', false), ('restricted', 'g2', 'sipper', false),
+        ('disabled', 'g3', 'sipper', true), ('staff', 'g4', 'moderator', false)
+    `);
+    await db.query(`
+      INSERT INTO audit_log (action, target)
+      SELECT 'role.changed.sipper', 'user:' || id FROM users WHERE handle = 'restricted'
+    `);
+    await db.query(MIGRATE_V6);
+    await db.query(MIGRATE_V6);
+    assert.equal(await checkSchemaVersion(db), false);
+    const { rows } = await db.query('SELECT handle, role, session_version FROM users ORDER BY handle');
+    assert.deepEqual(rows, [
+      { handle: 'disabled', role: 'sipper', session_version: 0 },
+      { handle: 'legacy', role: 'spiller', session_version: 1 },
+      { handle: 'restricted', role: 'sipper', session_version: 0 },
+      { handle: 'staff', role: 'moderator', session_version: 0 },
+    ]);
   } finally {
     await db.close();
   }

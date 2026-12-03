@@ -23,7 +23,7 @@
 
 // v3: cup times rounded to the hour; status-change and append-only triggers; app role grants.
 // v4: reaction_marks.witnessed, so a Witness's reaction counts as "I saw this happen" (WP 2.2).
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS users (
   id                  SERIAL PRIMARY KEY,
   -- Admins choose a username; students get a random handle at first sign-in (WP 2.1).
   handle              TEXT UNIQUE NOT NULL CHECK (handle ~ '^[a-z0-9_]{3,32}$'),
-  role                TEXT NOT NULL DEFAULT 'sipper'
+  role                TEXT NOT NULL DEFAULT 'spiller'
                       CHECK (role IN ('sipper','spiller','witness','verifier','moderator','admin')),
 
   -- Identity: encrypted, with blind indexes so the database can still enforce uniqueness.
@@ -259,8 +259,8 @@ export async function checkSchemaVersion(db) {
     version = result.rows[0].version ?? 1;
   }
   if (version !== SCHEMA_VERSION) {
-    const upgrade = version === 4
-      ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-v5.js --yes'
+    const upgrade = version === 4 || version === 5
+      ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-db.js --yes'
       : 'For disposable demo data only: npm run db:reset -- --yes';
     throw new Error(
       `Database has schema v${version} but the code needs v${SCHEMA_VERSION}. ` +
