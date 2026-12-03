@@ -169,6 +169,20 @@ published cups remain anonymous and existing unpublished drafts stay private.
 The app initializes v7 automatically on an empty database. The reset script is for disposable demo
 data only.
 
+## How long cups are kept
+
+| Action | What happens in the database |
+|---|---|
+| Spiller deletes their own cup | `DELETE FROM posts`: the row is gone, with its reactions, reaction marks, witness marks and reports (`ON DELETE CASCADE`). Not written to the audit log. |
+| Moderator drains a cup | `status = 'drained'`: hidden from the feed, but the encrypted row stays until the retention rule below removes it. |
+| Cup is older than 3 days | Deleted by the daily cron (`backend/retention.js`, 03:00 UTC), drained or not. Cups with an **open report** are kept until a Moderator drains them or resolves the report. |
+
+Because `created_at` is rounded down to the hour and the cron runs once a day, a cup lasts between
+3 and about 4 days. The cron logs only how many cups it deleted. Deleted rows can still exist for a
+short time in Neon's point-in-time-restore history, so "deleted" means gone from the live database.
+If every cup has expired, the next server start puts the demo cups back (`seed()` fills an empty
+`posts` table).
+
 ## Still to come
 
 | What | Where |
