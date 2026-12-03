@@ -35,6 +35,7 @@ export const ROUTES = Object.freeze([
   { method: 'POST', path: '/api/cups/:id/drain', perm: 'cups:moderate', to: 'drained', from: 'brewing', body: {} },
   { method: 'POST', path: '/api/reports/:id/resolve', perm: 'reports:resolve', body: {} },
   { method: 'POST', path: '/api/users/:id/promote-witness', perm: 'users:promote-witness', fromRole: 'sipper', toRole: 'witness', body: {} },
+  { method: 'POST', path: '/api/users/grant-posting', perm: 'users:grant-posting', fromRole: 'sipper', toRole: 'spiller', body: { handle: 'test_missing_sipper' } },
 
   // Admin
   { method: 'GET', path: '/api/admin/users', perm: 'users:manage' },

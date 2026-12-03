@@ -24,6 +24,7 @@ verdicts checked against the database, never the request body), ASVS-LOG-01 (eve
 | Serve / drain a cup | `cups:moderate` | – | – | – | – | ✓ | – |
 | Resolve reports | `reports:resolve` | – | – | – | – | ✓ | – |
 | Promote Sipper → Witness | `users:promote-witness` | – | – | – | – | ✓ | ✓ |
+| Grant posting access (Sipper → Spiller) | `users:grant-posting` | – | – | – | – | ✓ | – |
 | Manage users and roles | `users:manage` | – | – | – | – | – | ✓ |
 | Read the audit log | `audit:read` | – | – | – | – | – | ✓ |
 | Change settings | `settings:manage` | – | – | – | – | – | ✓ |
@@ -48,7 +49,7 @@ No role is a superset of another, so taking over one account gives only that one
 - **Verifier** adds *verdicts*: `steeped` or `weak` on served cups only. Verifiers can't approve cups,
   so the person who lets a cup in is never the same role as the one who judges it. MFA required.
 - **Moderator** adds *the brewing queue*: sees brewing cups, serves or drains them, resolves reports,
-  and can promote a Sipper to Witness. Can't make anyone Moderator or Admin. MFA required.
+  and can promote a Sipper to Witness or grant posting access by making them a Spiller. MFA required.
 - **Admin** adds *running the site*: manages users and roles, reads the audit log, changes settings
   and inspects raw rows to prove they are encrypted. Admin does **not** get the brewing queue or
   verdicts: running the site and judging content are kept apart. MFA required.

@@ -130,7 +130,7 @@ export const statsChoice = z.strictObject({ statsConsent: z.boolean(), ...statsF
 // A Moderator promotes a Sipper to Witness by their handle (WP 2.2). Handles are the random or chosen
 // usernames shown in the app; never an email or a Google id.
 export const handle = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,32}$/);
-export const promoteWitness = z.strictObject({ handle });
+export const roleTarget = z.strictObject({ handle });
 
 // ---- Admin (WP 2.4) ------------------------------------------------------------------------------
 
