@@ -52,18 +52,22 @@ async function send(method, path, { sid, body } = {}) {
 // 1. Every route x every role that must NOT reach it.
 async function roleChecks() {
   for (const route of ROUTES) {
+    if (route.insideRoute) continue; // checked inside another route; covered by rbac.test.js
     const path = fillPath(route.path);
     const label = `${route.method} ${route.path}`;
+    const notBuilt = route.planned ? `NOT BUILT (${route.planned})` : 'NOT BUILT';
 
+    // A public route must answer without a session; every other route must ask for one.
     const anon = await send(route.method, path, { body: route.body });
-    record(label, 'no session', 401, anon.status, anon.status === 401 ? 'PASS' : anon.status === 404 ? 'NOT BUILT' : 'FAIL');
+    const anonExpected = route.public ? 200 : 401;
+    record(label, 'no session', anonExpected, anon.status, anon.status === anonExpected ? 'PASS' : anon.status === 404 ? notBuilt : 'FAIL');
 
     for (const role of ROLES) {
       if (can(role, route.perm)) continue; // only forbidden actions are attacked
       const sid = sessionFor(role);
       if (!sid) { record(label, role, 403, '-', 'SKIP'); continue; }
       const res = await send(route.method, path, { sid, body: route.body });
-      const outcome = res.status === 403 ? 'PASS' : res.status === 404 ? 'NOT BUILT' : 'FAIL';
+      const outcome = res.status === 403 ? 'PASS' : res.status === 404 ? notBuilt : 'FAIL';
       record(label, role, 403, res.status, outcome);
     }
   }
@@ -160,7 +164,7 @@ function printTable() {
   console.log(cols.map((c) => '-'.repeat(width[c])).join('  '));
   for (const r of results) console.log(line(r));
 
-  const count = (o) => results.filter((r) => r.outcome === o).length;
+  const count = (o) => results.filter((r) => r.outcome.startsWith(o)).length;
   console.log(`\nPASS ${count('PASS')}  FAIL ${count('FAIL')}  NOT BUILT ${count('NOT BUILT')}  SKIP ${count('SKIP')}`);
   if (count('SKIP')) console.log('SKIP = no SID_<ROLE> variable for that role.');
   if (count('NOT BUILT')) console.log('NOT BUILT = the route answered 404; it lands with WP 2.1 / 2.2 / 2.4, or its path in scripts/attack-routes.js needs updating.');
