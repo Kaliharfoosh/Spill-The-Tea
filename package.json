@@ -14,6 +14,9 @@
     "build": "vite build frontend",
     "preview": "vite preview frontend",
     "db:reset": "node --env-file-if-exists=.env scripts/db-reset.js",
+    "inspect": "node --env-file-if-exists=.env scripts/inspect.js",
+    "test-sessions": "node --env-file-if-exists=.env scripts/attack-sessions.js",
+    "attack": "node scripts/attack.mjs",
     "test": "node --test"
   },
   "dependencies": {

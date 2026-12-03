@@ -49,7 +49,7 @@ export default function App() {
     ['feed', 'Feed', true],
     ['write', 'My cups', can('cups:create')],
     ['queue', 'Reports', can('queue:read')],
-    ['admin', 'Admin', can('users:manage') || can('audit:read')],
+    ['admin', 'Admin', can('users:manage') || can('audit:read') || can('data:inspect')],
     ['account', 'Account', true],
   ].filter(([, , show]) => show);
 
@@ -95,7 +95,7 @@ export default function App() {
         <main className="feed"><MyCups /></main>
       ) : view === 'queue' && can('queue:read') ? (
         <main className="feed"><Queue /></main>
-      ) : view === 'admin' && (can('users:manage') || can('audit:read')) ? (
+      ) : view === 'admin' && (can('users:manage') || can('audit:read') || can('data:inspect')) ? (
         <main className="feed"><Admin can={can} /></main>
       ) : (
         <main className="feed">

@@ -6,6 +6,7 @@
 //   POST /api/users/:id/role            change a student's role          (users:manage)
 //   POST /api/admin/users/:id/disable   disable an account               (users:manage)
 //   GET  /api/admin/audit               the audit log, filterable        (audit:read)
+//   GET  /api/admin/inspect             raw rows, ciphertext only         (data:inspect, WP 3.4)
 //
 // What an Admin can NOT do here, by design:
 // - Make anyone Admin, or change or disable an Admin: ROLE_CHANGES in permissions.js has no Admin
@@ -23,6 +24,7 @@ import { requirePerm } from '../permissions.js';
 import { endAllSessions } from '../session.js';
 import { audit, isAuditFilter, listAudit } from '../audit.js';
 import { logSafe, publicMessage } from '../log.js';
+import { inspectRows } from '../inspect.js';
 
 const router = Router();
 
@@ -125,6 +127,18 @@ router.get('/admin/audit', requirePerm('audit:read'), validate({ query: auditQue
       requestId: r.request_id,
     })),
   );
+});
+
+// ---------- inspection console (WP 3.4) ----------
+
+// The same view as `npm run inspect`: rows as stored, encrypted fields never decrypted, no session
+// times, no password hashes (backend/inspect.js). Logged, but not in the audit table: that table only
+// takes actions on one user or cup, and this one reads many.
+router.get('/admin/inspect', requirePerm('data:inspect'), validate({ query: noQuery }), async (req, res) => {
+  const view = await inspectRows();
+  logSafe('data.inspected', { requestId: req.id, actorId: req.user.id });
+  res.set('Cache-Control', 'no-store');
+  res.json(view);
 });
 
 export default router;

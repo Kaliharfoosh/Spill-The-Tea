@@ -46,7 +46,7 @@ export const ROUTES = Object.freeze([
   { method: 'GET', path: '/api/admin/audit', perm: 'audit:read' },
   // Not built yet. The paths are proposed until their WP lands.
   { method: 'PUT', path: '/api/admin/settings', perm: 'settings:manage', body: {}, planned: 'no route yet' },
-  { method: 'GET', path: '/api/admin/inspect', perm: 'data:inspect', planned: 'WP 3.4' },
+  { method: 'GET', path: '/api/admin/inspect', perm: 'data:inspect' },
 ]);
 
 // Routes that must never exist, for any role (CLAUDE.md rule 1: no one can unmask a poster).

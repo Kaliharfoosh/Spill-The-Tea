@@ -15,7 +15,7 @@ const POSTS = [
 
 // No demo students (WP 1.3). Students sign in with Google, so in the demo the student roles are our own
 // Google accounts given roles by the Admin. The one Admin is created by seedAdmin() below from the
-// DEMO_PASSWORD env var. Test users for the attack suite will come from scripts/test-sessions.js (WP 2.3).
+// DEMO_PASSWORD env var. Test users for the attack suite come from scripts/attack-sessions.js (WP 2.3), local PGlite only.
 // Seed cups have no author_tag: nobody wrote them, so nobody can edit or delete them.
 
 export async function seed(db) {
