@@ -6,6 +6,7 @@ import Settings from './views/Settings.jsx';
 import Feed from './views/Feed.jsx';
 import Compose from './views/Compose.jsx';
 import Queue from './views/Queue.jsx';
+import Admin from './views/Admin.jsx';
 
 // Who is signed in: undefined while loading, null when signed out, else the /api/me answer.
 // The role in it only decides which screens to SHOW; the API checks every action itself.
@@ -47,6 +48,7 @@ export default function App() {
     ['feed', 'Feed', true],
     ['write', 'Spill', can('cups:create')],
     ['queue', 'Queue', can('queue:read')],
+    ['admin', 'Admin', can('users:manage') || can('audit:read')],
     ['account', 'Account', true],
   ].filter(([, , show]) => show);
 
@@ -82,6 +84,8 @@ export default function App() {
         <main className="feed"><Compose /></main>
       ) : view === 'queue' && can('queue:read') ? (
         <main className="feed"><Queue /></main>
+      ) : view === 'admin' && (can('users:manage') || can('audit:read')) ? (
+        <main className="feed"><Admin can={can} /></main>
       ) : (
         <main className="feed">
           {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}

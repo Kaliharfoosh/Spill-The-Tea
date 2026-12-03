@@ -13,7 +13,8 @@
 // - Reports and reactions store HMAC tags, never who (rules 1 and 8).
 // - Cup events in the log never carry an actor: who created, edited or deleted a cup would unmask
 //   the poster (WP 2.6). Moderator and Verifier actions do carry the actor; they are not authorship.
-//   These are logSafe() events for now; Mayan's logAudit (WP 2.4) will also write them to audit_log.
+//   Moderator and Verifier actions are also written to audit_log with audit() (WP 2.4); cup events
+//   without an actor (created, edited, deleted, reported) never are.
 // - Verifier and Moderator must pass TOTP before these routes once WP 3.1 lands.
 
 import { Router } from 'express';
@@ -24,6 +25,7 @@ import { can, requirePerm } from '../permissions.js';
 import { authorTag, reactionTag, reporterTag, safeEqual } from '../crypto.js';
 import { endAllSessions } from '../session.js';
 import { logSafe, publicMessage } from '../log.js';
+import { audit } from '../audit.js';
 import { fuzzyTime } from './feed.js';
 
 const router = Router();
@@ -199,6 +201,7 @@ router.post(
     const { id } = req.valid.params;
     await query(`UPDATE posts SET verdict = $2 WHERE id = $1 AND status = 'served'`, [id, req.valid.body.verdict]);
     logSafe('cup.verdict', { requestId: req.id, actorId: req.user.id, target: `cup:${id}`, verdict: req.valid.body.verdict });
+    await audit(req, `cup.verdict.${req.valid.body.verdict}`, `cup:${id}`);
     res.status(204).end();
   },
 );
@@ -231,6 +234,7 @@ for (const [action, to] of [['serve', 'served'], ['drain', 'drained']]) {
       // A drained cup is off the feed, so its open reports are dealt with.
       if (to === 'drained') await query('UPDATE reports SET resolved = true WHERE post_id = $1', [id]);
       logSafe(`cup.${action}`, { requestId: req.id, actorId: req.user.id, target: `cup:${id}` });
+      await audit(req, `cup.${action}`, `cup:${id}`);
       res.status(204).end();
     },
   );
@@ -246,6 +250,7 @@ router.post(
     if ((await statusOf(req)) === undefined) return notFound(req, res);
     await query('UPDATE reports SET resolved = true WHERE post_id = $1 AND NOT resolved', [id]);
     logSafe('reports.resolved', { requestId: req.id, actorId: req.user.id, target: `cup:${id}` });
+    await audit(req, 'reports.resolved', `cup:${id}`);
     res.status(204).end();
   },
 );
@@ -277,6 +282,7 @@ router.post(
     // role (ASVS-SESS-01).
     await endAllSessions(user.id);
     logSafe('role.changed', { requestId: req.id, actorId: req.user.id, target: `user:${user.id}`, from: 'sipper', to: 'witness' });
+    await audit(req, 'role.changed.witness', `user:${user.id}`);
     res.status(204).end();
   },
 );

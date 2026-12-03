@@ -87,6 +87,22 @@ read from the database**, and the requested role from the validated body.
   role check by passing `roleOf` and `newRoleOf`.
 - Step-up TOTP before a role change comes with WP 3.5.
 
+## Admin routes (WP 2.4)
+
+All in `backend/routes/admin.js`, with the paths listed in `scripts/attack-routes.js`.
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /api/admin/users` | `users:manage` | Handle, role, MFA on/off, disabled, sign-in type. No email, Google id, birth year or stats answers. |
+| `POST /api/users/:id/role` `{ role }` | `users:manage` + role check | Student roles only (table above). Ends the user's sessions. |
+| `POST /api/admin/users/:id/disable` | `users:manage` | Never an Admin. Ends the user's sessions; a disabled account can't start a new one. |
+| `GET /api/admin/audit?action=&before=&limit=` | `audit:read` | Newest first. `action` is an exact action or a family (`role.changed`, `cup.verdict`). |
+
+Every role change, disable, serve, drain, verdict and resolved report is also written to `audit_log`
+by `audit()` in `backend/audit.js`, with the Admin, Moderator or Verifier as the actor. Creating,
+editing, deleting and reporting a cup are never written there: their actor would unmask the writer or
+the reporter.
+
 ## Deny by default
 
 - An unknown role or an unknown permission name always means "no" (403), never an error that skips

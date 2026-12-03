@@ -131,3 +131,13 @@ export const statsChoice = z.strictObject({ statsConsent: z.boolean(), ...statsF
 // usernames shown in the app; never an email or a Google id.
 export const handle = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,32}$/);
 export const promoteWitness = z.strictObject({ handle });
+
+// ---- Admin (WP 2.4) ------------------------------------------------------------------------------
+
+// The audit log page: GET /api/admin/audit?action=role.changed&before=120&limit=50. Query strings are
+// always text. The action must also be on the list in backend/audit.js (checked by the route).
+export const auditQuery = z.strictObject({
+  action: z.string().max(64).regex(/^[a-z]+(\.[a-z]+)*$/).optional(),
+  before: id.optional(),
+  limit: z.string().regex(/^[1-9][0-9]{0,2}$/).transform(Number).pipe(z.number().max(200)).optional(),
+});
