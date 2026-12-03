@@ -14,7 +14,7 @@ Controls: ASVS-AUTH-01..04, SESS-01, SESS-02, SESS-04, AC-01..04, API-02, API-04
 | Admin | Username + password (+ TOTP from WP 3.1) | bcrypt, cost 12 |
 
 There is no student sign-up form. Google sign-in finds the account by `HMAC(PEPPER, "google:" + sub)` or
-creates it as a Sipper, so nobody can ask "is this student registered?".
+creates it as a Spiller with a random handle. Google sign-in avoids exposing whether a student is registered.
 
 ## Google sign-in, step by step
 

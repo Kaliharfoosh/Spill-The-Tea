@@ -288,22 +288,27 @@ router.post(
   },
 );
 
-router.post(
-  '/users/grant-posting',
-  validate({ query: noQuery, body: roleTarget }),
-  requirePerm('users:grant-posting', { roleOf, newRoleOf: () => 'spiller' }),
-  async (req, res) => {
-    // Change the role and invalidate old sessions together.
-    const { rows: [user] } = await query(
-      `UPDATE users SET role = 'spiller', session_version = session_version + 1
-       WHERE handle = $1 AND role = 'sipper' AND NOT disabled RETURNING id`,
-      [req.valid.body.handle],
-    );
-    if (!user) return notFound(req, res);
-    logSafe('role.changed', { requestId: req.id, actorId: req.user.id, target: `user:${user.id}`, from: 'sipper', to: 'spiller' });
-    await audit(req, 'role.changed.spiller', `user:${user.id}`);
-    res.status(204).end();
-  },
-);
+// Account actions take a known handle separately from the anonymous cup and report queue.
+for (const [action, from, to] of [
+  ['grant-posting', 'sipper', 'spiller'],
+  ['revoke-posting', 'spiller', 'sipper'],
+]) {
+  router.post(
+    `/users/${action}`,
+    validate({ query: noQuery, body: roleTarget }),
+    requirePerm(`users:${action}`, { roleOf, newRoleOf: () => to }),
+    async (req, res) => {
+      const { rows: [user] } = await query(
+        `UPDATE users SET role = $3, session_version = session_version + 1
+         WHERE handle = $1 AND role = $2 AND NOT disabled RETURNING id`,
+        [req.valid.body.handle, from, to],
+      );
+      if (!user) return notFound(req, res);
+      logSafe('role.changed', { requestId: req.id, actorId: req.user.id, target: `user:${user.id}`, from, to });
+      await audit(req, `role.changed.${to}`, `user:${user.id}`);
+      res.status(204).end();
+    },
+  );
+}
 
 export default router;

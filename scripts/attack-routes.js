@@ -38,6 +38,7 @@ export const ROUTES = Object.freeze([
   { method: 'POST', path: '/api/cups/:id/reports/resolve', perm: 'reports:resolve', body: {} },
   { method: 'POST', path: '/api/users/promote-witness', perm: 'users:promote-witness', fromRole: 'sipper', toRole: 'witness', body: { handle: 'test_missing_sipper' } },
   { method: 'POST', path: '/api/users/grant-posting', perm: 'users:grant-posting', fromRole: 'sipper', toRole: 'spiller', body: { handle: 'test_missing_sipper' } },
+  { method: 'POST', path: '/api/users/revoke-posting', perm: 'users:revoke-posting', fromRole: 'spiller', toRole: 'sipper', body: { handle: 'test_missing_spiller' } },
 
   // Admin (WP 2.4)
   { method: 'GET', path: '/api/admin/users', perm: 'users:manage' },

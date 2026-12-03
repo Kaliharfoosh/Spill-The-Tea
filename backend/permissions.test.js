@@ -24,6 +24,7 @@ const EXPECTED = {
   'reports:resolve':       ['moderator'],
   'users:promote-witness': ['moderator', 'admin'],
   'users:grant-posting': ['moderator'],
+  'users:revoke-posting': ['moderator'],
   'users:manage':          ['admin'],
   'audit:read':            ['admin'],
   'settings:manage':       ['admin'],

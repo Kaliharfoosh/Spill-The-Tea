@@ -1,7 +1,7 @@
-# Data model (schema v5)
+# Data model (schema v6)
 
 Owner: Habiba. Code: `backend/db/schema.js`. Tests: `backend/db/schema.test.js`.
-Status: **schema v5** (v5 encrypts cup content, WP 3.2), assets mapped from Moaaz's threat model draft (WP 1.1, `docs/threat-model.md`).
+Status: **schema v6** (student accounts default to Spiller), assets mapped from Moaaz's threat model draft (WP 1.1, `docs/threat-model.md`).
 
 ## Diagram
 
@@ -143,21 +143,23 @@ in the threat model; they are raised in the review for Moaaz. "Now" is schema v3
 | A13 | Audit log | `audit_log` | Append-only triggers, no UPDATE/DELETE grant for the app role; never records authors, reporters, codes or decrypted data |
 | A14 | Client IP addresses | `rate_limits.key` | Only HMAC(PEPPER, "ip:" + ip) is stored (WP 1.9) |
 
-## Upgrade an existing v4 database
+## Upgrade an existing v4 or v5 database
 
 Use the existing app's `DATA_KEY` and `PEPPER`. For Neon, use the database owner's connection string as
 `DATABASE_URL`. For local PGlite, stop the dev server first and leave `DATABASE_URL` unset.
 
 ```powershell
-node --env-file-if-exists=.env scripts/migrate-v5.js --yes
+node --env-file-if-exists=.env scripts/migrate-db.js --yes
 ```
 
-Coordinate the upgrade with deployment of the v5 app. The migration locks the posts table until it
-commits, encrypts existing bodies in place, and preserves users, posts, reactions, and role grants.
-A failed migration rolls back and can be retried. The table rewrite removes the old plaintext column
-from the active database. Backups and snapshots taken under v4 can still contain plaintext.
+Coordinate the upgrade with deployment of the v6 app. From v4, the first migration encrypts existing
+cup bodies and rewrites the posts table. Backups and snapshots taken under v4 can still contain
+plaintext. The v6 migration gives posting access to active Google accounts that were Sippers by
+default. It preserves disabled accounts, privileged roles and posting restrictions recorded in the
+audit log. Upgraded accounts sign in again to pick up their new role. Each migration is atomic and
+can be retried.
 
-The app initializes v5 automatically on an empty database. The reset script is for disposable demo
+The app initializes v6 automatically on an empty database. The reset script is for disposable demo
 data only.
 
 ## Still to come

@@ -21,7 +21,7 @@ export const PERMISSIONS = Object.freeze({
   spiller: Object.freeze([...BASE, 'cups:create', 'cups:edit-own', 'cups:delete-own']),
   witness: Object.freeze([...BASE, 'reactions:witness']),
   verifier: Object.freeze([...BASE, 'cups:verdict']),
-  moderator: Object.freeze([...BASE, 'queue:read', 'cups:moderate', 'reports:resolve', 'users:promote-witness', 'users:grant-posting']),
+  moderator: Object.freeze([...BASE, 'queue:read', 'cups:moderate', 'reports:resolve', 'users:promote-witness', 'users:grant-posting', 'users:revoke-posting']),
   admin: Object.freeze([
     ...BASE,
     'users:promote-witness',
@@ -64,6 +64,7 @@ export const ROLE_CHANGES = Object.freeze({
   // aimed at a Verifier or a Moderator would quietly demote them (threat E2).
   'users:promote-witness': Object.freeze([['sipper', 'witness']]),
   'users:grant-posting': Object.freeze([['sipper', 'spiller']]),
+  'users:revoke-posting': Object.freeze([['spiller', 'sipper']]),
   // An Admin can move a student between any two student roles.
   'users:manage': Object.freeze(
     STUDENT_ROLES.flatMap((from) => STUDENT_ROLES.filter((to) => to !== from).map((to) => Object.freeze([from, to]))),
@@ -114,10 +115,10 @@ export function requirePerm(perm, { to, statusOf, roleOf, newRoleOf } = {}) {
   if (to !== undefined && typeof statusOf !== 'function') {
     throw new Error(`requirePerm('${perm}'): a status change needs a statusOf(req) function`);
   }
-  // Promotion permissions always need the role check.
+  // Restricted role changes always need the role check.
   // users:manage also covers non-role actions (disabling an account), so there the route opts in.
-  const isPromotion = perm === 'users:promote-witness' || perm === 'users:grant-posting';
-  const roleChange = isPromotion || roleOf !== undefined || newRoleOf !== undefined;
+  const restrictedRoleChange = perm !== 'users:manage' && Object.hasOwn(ROLE_CHANGES, perm);
+  const roleChange = restrictedRoleChange || roleOf !== undefined || newRoleOf !== undefined;
   if (roleChange && (typeof roleOf !== 'function' || typeof newRoleOf !== 'function')) {
     throw new Error(`requirePerm('${perm}'): a role change needs roleOf(req) and newRoleOf(req) functions`);
   }
