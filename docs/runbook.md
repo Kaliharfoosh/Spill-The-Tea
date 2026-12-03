@@ -1,0 +1,239 @@
+# Spill The Tea: Incident Runbook
+
+**WP 5.1 · Owner: Moaaz.** Every step names a real button, page or command in our app. The Admin tools come
+from WP 5.2 (Mayan): `backend/routes/admin.js`, the **Admin** tab, `scripts/rotate-data-key.js` and
+`docs/key-rotation.md`. Sections C, D and E are Habiba's (WP 5.5).
+
+This is what we do in the **first hour** after something goes wrong. Follow the steps in order and write
+down the time of each one.
+
+---
+
+## 1. Roles during an incident
+
+| Role | Does | Doesn't |
+|------|------|---------|
+| **Incident lead** | Confirms the incident, assigns roles, keeps the clock and the incident log, decides when it's over | Fix things themselves |
+| **Fixer** | Runs the containment and fix steps, says out loud what they ran | Talk to anyone outside the team |
+| **Comms** | Tells the people who need to know, drafts the breach notification if one is needed | Change the system |
+
+Drill assignments (WP 5.4): **Scenario A:** Moaaz leads, Mayan fixes, Habiba does comms.
+**Scenario B:** Mayan leads, Habiba fixes, Moaaz does comms.
+
+The incident log is a new file `docs/incidents/YYYY-MM-DD-<name>.md`, started by the lead at T+0. One line
+per action: time, who, what, result. It must never contain a password, a code, a key, decrypted data, or
+anyone's identity as a poster or reporter.
+
+---
+
+## 2. First-hour timeline
+
+| Time | Stage | What happens |
+|------|-------|--------------|
+| T+0–10 | **Confirm and assign** | Lead confirms it's real (not a test or a misread), opens the incident log, assigns fixer and comms, picks the scenario below |
+| T+10–25 | **Contain** | Stop the damage spreading: roll back, sign people out, reset MFA. Containment comes before root cause |
+| T+25–45 | **Fix and verify** | Fix the cause, prove it's fixed with the attack suite and the audit log |
+| T+45–60 | **Communicate and record** | Decide whether it's a personal-data breach (section 6), notify if so, write the post-incident review |
+
+**Recovery time objective (RTO): 1 hour.** The app is back to safe, normal service within an hour.
+
+**Recovery point objective (RPO):** Neon can restore the database to any moment inside its history
+window (6 hours on the Free plan): Neon Console → our project → **Backup & Restore**. Data older than the
+window can't be restored, so for anything older we lose changes. A restore also brings back rows we
+deleted on purpose (for example an erased "About you"), so after a restore re-run any erasures made since
+that moment.
+
+---
+
+## 3. Scenario A: a role is misconfigured
+
+*A role can do something the permission matrix (`docs/permissions.md`) says it can't. Example: a deploy
+gives Sipper `cups:moderate`.*
+
+### Detect
+- The attack suite fails: in CI on a PR (`backend/rbac.test.js`), or against the site
+  (`npm run attack -- https://spill-the-tea-jet.vercel.app`), **or**
+- **Admin** tab → **Audit log** shows an action by someone whose role shouldn't allow it (for example
+  **Show: Cups drained** has an actor who isn't a Moderator), **or**
+- a teammate or user reports it.
+
+### Contain (T+10–25)
+1. **Roll back the deploy.** Vercel → project → **Deployments** → the last good deployment → **⋯ → Instant
+   Rollback**. Takes seconds, needs no new build. Write the bad deployment's commit hash in the log.
+2. **Sign out the whole role.** **Admin** tab → **Sign out a whole role** → choose the role → **Sign
+   everyone out** → confirm. Everyone with that role must log in again and gets the rolled-back
+   permissions (`POST /api/admin/roles/:role/revoke-sessions` bumps `session_version`). The page shows how
+   many accounts were signed out; write the number in the log.
+3. If the bad permission let someone change roles (`users:manage` or a Moderator's posting controls),
+   **Audit log → Show: Role changes** from the bad deploy's time, and **Sign out** each target account
+   (Accounts table → **Incident tools → Sign out**).
+
+### Fix and verify (T+25–45)
+1. On a branch, revert the bad change: `git revert <commit>` for the commit that changed
+   `backend/permissions.js`, then open a PR.
+2. Add a test to `backend/permissions.test.js` that would have caught it, so this exact mistake can't come
+   back.
+3. CI must be green (tests + gitleaks). Merge, then check the production deploy shows **Ready**.
+4. Run the attack suite against the live site with a session for each role (section 8). All PASS = fixed.
+
+### Review what happened while the role was over-privileged
+1. **Audit log**, from the bad deploy's time until the rollback, one filter at a time: **Cups drained**,
+   **Verdicts**, **Reports resolved**, **Role changes**.
+2. Undo anything that shouldn't have happened: reverse role changes from the Accounts table, and record
+   cups drained or verdicts given without real authority.
+3. Cup create, edit and delete events carry no actor by design (rule A1), so the log shows **what** was
+   done to a cup but never **who posted** it. That is expected, not a gap.
+4. If the role reached `data:inspect`, the exposure was ciphertext, shortened tags and hashes only
+   (`backend/inspect.js`), with the keys never in the page. Record it for the breach decision in
+   section 6.
+
+---
+
+## 4. Scenario B: an MFA secret has leaked
+
+*Someone's TOTP secret may be known to an attacker (a screenshot of the QR code was shared, a phone was
+lost). Matters most for Verifier, Moderator and Admin, the roles that need MFA.*
+
+### Detect
+- The user reports it, **or**
+- **Audit log** shows privileged actions the user didn't make (filter by action and read the **Who**
+  column), **or**
+- the server log on Vercel shows a run of `auth.mfa` failures and `ratelimit.blocked` with
+  `"scope":"mfa"` (5 wrong codes in a row, then 429).
+
+### Contain (T+10–25): a Verifier or Moderator
+1. **Sign them out everywhere.** **Admin** tab → Accounts → their row → **Incident tools → Sign out** →
+   confirm. Any attacker session ends now.
+2. **Reset their MFA.** Same row → **Reset MFA** → confirm. This deletes the secret (and any recovery
+   codes), ends their sessions, and writes **mfa.reset** to the audit log. Until they scan a new QR code
+   they keep only the Sipper base: no moderation, no verdicts.
+3. If their Google account may be compromised too, **Disable** the account (Accounts table) until they
+   have secured it with Google. Students have no password with us.
+
+### Contain (T+10–25): an Admin
+**Reset MFA** is refused for Admins on purpose: one Admin must never switch off another's MFA. Instead:
+1. Another Admin (or the same one from a safe device) uses **Sign out** on the Admin's row. This works for
+   Admins, including yourself.
+2. The Admin changes their password: **Account** tab → change password (`POST /api/auth/password`). That
+   also signs out every other session.
+3. The **database owner** resets the Admin's MFA in Neon Console → **SQL Editor**, with the owner role
+   (not `spill_app`):
+   ```sql
+   UPDATE users SET mfa_enabled = false, totp_secret_enc = NULL, last_totp_step = NULL,
+                    session_version = session_version + 1
+   WHERE role = 'admin' AND handle = '<admin handle>';
+   ```
+   This step can't write to the audit log (no logged-in actor), so record it in the incident log with the
+   time and who ran it.
+4. At the next login the Admin is asked to set up MFA again with a new QR code.
+
+### Fix and verify (T+25–45)
+1. The user scans the **new** QR code. A code from the old secret must now fail: try one and confirm it's
+   refused.
+2. **Audit log → Show: MFA resets** and **Sessions revoked** confirm the containment steps are recorded.
+3. **Audit log**, from the suspected leak time until now: check every privileged action by that account
+   (verdicts, drains, report resolutions, role changes) and undo any the user didn't make.
+
+### When to go further
+If there's any sign that `DATA_KEY` itself leaked (not just one user's secret), switch to **Scenario C**:
+a stolen `DATA_KEY` would expose every TOTP secret, email and cup at once. The rotation steps are in
+`docs/key-rotation.md` (`scripts/rotate-data-key.js`).
+
+---
+
+## 5. Scenarios C, D and E (Habiba, WP 5.5)
+
+- **C: suspected key exposure** (`DATA_KEY` or `PEPPER`): rotate `DATA_KEY` with
+  `docs/key-rotation.md`, then **Sign out a whole role** once per role, review the audit log, breach
+  check. Explains why `PEPPER` isn't rotated.
+- **D: k turned out too low**: stop exports, raise k, re-run `analytics/k_anonymity.py`, reload with
+  `npm run load-stats`, delete the old export.
+- **E: site under a flood attack**: Vercel and Neon usage graphs, Attack Challenge Mode, Firewall rule.
+
+*(Habiba fills these in; they use the same timeline, roles and section 6.)*
+
+---
+
+## 6. Communications and the breach decision
+
+### Is it a personal-data breach?
+Yes if personal data (email, student ID, birth year or "About you" answers, TOTP secrets, or anything that
+could link a cup or report to a person) was or may have been **read, changed, lost or disclosed** by
+someone who shouldn't have. Ciphertext alone, with the keys safe, is a lower risk but is still recorded.
+
+### If yes: Egypt's Law 151/2020
+- **Notify the Personal Data Protection Centre (PDPC) within 72 hours of becoming aware** of the breach
+  (not of when it happened). Start the clock at T+0.
+- **Notify affected students within three working days** after notifying the PDPC.
+- For this coursework, "notify" means the comms person drafts both messages and records them in the
+  incident log; a real deployment would send them through the PDPC's channel.
+
+### Who is told
+
+| Who | When | How |
+|-----|------|-----|
+| The team | T+0 | Group chat: "Incident: <scenario>. Lead: <name>. Log: <file>" |
+| Affected users | After containment, and within the deadline above if it's a breach | Message template below |
+| PDPC | Within 72 hours of awareness, if it's a breach | Notification draft in the incident log |
+| Module leader | If it happens during the demo or affects marking | Email |
+
+### Message template for affected users
+
+> **Subject:** Security notice from Spill The Tea
+>
+> On <date> we found <what happened, in one sentence>. It may have affected <what data>. We have
+> <what we did: signed out all sessions / reset your MFA / rolled back the change>. Your posts stay
+> anonymous: <say whether authorship was affected>.
+>
+> What you should do: <log in again / set up MFA again with the new QR code / secure your Google account>.
+>
+> Questions: <team contact>.
+
+Never include a password, code, key or anyone's identity in a notification.
+
+---
+
+## 7. Post-incident review (within 2 days)
+
+Blameless: about what failed, not who.
+
+```
+Incident:            <name>, <date>
+Scenario:            A / B / C / D / E
+Detected at / by:    <time> / <attack suite, audit log, user report>
+Contained at:        <time>   (T+<minutes>)
+Fixed and verified:  <time>   (T+<minutes>)   RTO met? yes / no
+Data affected:       <none / what>   Breach? yes / no   PDPC notified at: <time or n/a>
+Root cause:          <one or two sentences>
+What worked:         <...>
+What didn't:         <...>
+Changes we'll make:  <owner, WP or issue, due date>
+```
+
+---
+
+## 8. Running the attack suite during an incident
+
+- **Locally** (stop the dev server first): `npm run test-sessions`, paste the `$env:SID_...` lines it
+  prints into the same PowerShell window, start `npm run dev:api` in another window, then
+  `npm run attack`.
+- **Against the live site:** sign in as each role, copy that role's `__Host-sid` cookie from the browser
+  (DevTools → Application → Cookies) into `$env:SID_<ROLE>`, then
+  `npm run attack -- https://spill-the-tea-jet.vercel.app`. Never paste a cookie value in chat or the
+  incident log.
+
+Exit code 0 and every row PASS means the permissions match the matrix again.
+
+---
+
+## 9. Drill record (WP 5.4)
+
+Filled in during the timed tabletop drill on a preview deployment.
+
+| Scenario | Date | Lead / Fixer / Comms | Contained at | Verified at | Total | Went wrong |
+|----------|------|----------------------|--------------|-------------|-------|------------|
+| A | | Moaaz / Mayan / Habiba | | | | |
+| B | | Mayan / Habiba / Moaaz | | | | |
+| C | | | | | | |
+| D | | | | | | |
+| E | | | | | | |
