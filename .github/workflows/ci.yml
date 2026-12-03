@@ -53,6 +53,14 @@ jobs:
       - name: Check packages for known vulnerabilities
         run: npm audit --audit-level=high
 
+      - name: Scan application code with Semgrep
+        run: |
+          pipx run --spec semgrep==1.188.0 semgrep scan --error --strict --metrics=off \
+            --config p/owasp-top-ten --config p/react backend frontend/src api scripts analytics
+
+      - name: Audit analytics dependencies
+        run: pipx run --spec pip-audit==2.10.1 pip-audit -r analytics/requirements.txt
+
       # Standards 00 rule 3 (output encoding): React escapes text by default, so these
       # are the only ways to inject raw HTML or code. Fail if any appear in the frontend.
       - name: Block dangerous HTML sinks

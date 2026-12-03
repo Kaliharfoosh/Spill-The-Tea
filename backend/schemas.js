@@ -149,3 +149,5 @@ export const auditQuery = z.strictObject({
 
 // A TOTP code: exactly 6 digits. Kept as text, so a leading 0 is never lost.
 export const mfaCode = z.strictObject({ code: z.string().regex(/^[0-9]{6}$/) });
+
+export const mfaLoginCode = z.strictObject({ code: z.string().regex(/^(?:[0-9]{6}|[a-fA-F0-9]{32})$/) });

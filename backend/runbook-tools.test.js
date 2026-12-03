@@ -44,7 +44,8 @@ function codeNow(secret) {
   return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
-const post = (path, cookie, body = undefined) => t.call(path, { method: 'POST', cookie, body });
+const post = (path, cookie, body = undefined, code = undefined) =>
+  t.call(path, { method: 'POST', cookie, body, headers: code ? { 'X-MFA-Code': code } : {} });
 const signedIn = async (cookie) => (await t.call('/api/me', { cookie })).status === 200;
 const newLogin = async (userId) => `${SESSION_COOKIE}=${await startSession(userId)}`;
 const canModerate = async (cookie) => (await t.call('/api/queue', { cookie })).status;
@@ -57,7 +58,7 @@ test('DEMO: Reset MFA ends the Moderator\'s sessions, and they must enrol again 
   const mod = await t.makeUser('moderator'); // MFA on, session passed the TOTP step
   assert.equal(await canModerate(mod.cookie), 200);
 
-  assert.equal((await post(`/api/admin/users/${mod.id}/mfa-reset`, admin.cookie)).status, 204);
+  assert.equal((await post(`/api/admin/users/${mod.id}/mfa-reset`, admin.cookie, undefined, codeNow(TEST_TOTP_SECRET))).status, 204);
 
   // The old session (maybe the attacker's) stops working at once.
   assert.equal(await signedIn(mod.cookie), false);
@@ -77,16 +78,20 @@ test('DEMO: Reset MFA ends the Moderator\'s sessions, and they must enrol again 
   // Enrol again with a NEW secret, then Reports opens.
   const { body: { secret } } = await post('/api/mfa/enrol', back);
   assert.notEqual(secret, TEST_TOTP_SECRET);
-  assert.equal((await post('/api/mfa/enrol/confirm', back, { code: codeNow(secret) })).status, 204);
-  assert.equal(await canModerate(back), 200);
+  const confirmed = await post('/api/mfa/enrol/confirm', back, { code: codeNow(secret) });
+  assert.equal(confirmed.status, 200);
+  assert.equal(await canModerate(confirmed.headers.get('set-cookie')?.split(';')[0]), 200);
 
   assert.deepEqual(await auditFor(`user:${mod.id}`), [[admin.id, 'mfa.reset']]);
 });
 
 test('Reset MFA: never for an Admin, 404 for no such user, and only the Admin may use it', async () => {
   const mod = await t.makeUser('moderator');
-  assert.equal((await post(`/api/admin/users/${admin.id}/mfa-reset`, admin.cookie)).status, 403);
-  assert.equal((await post('/api/admin/users/999999/mfa-reset', admin.cookie)).status, 404);
+  const otherAdmin = await makeAdmin();
+  const code = codeNow(TEST_TOTP_SECRET);
+  assert.equal((await post(`/api/admin/users/${admin.id}/mfa-reset`, otherAdmin.cookie, undefined, code)).status, 403);
+  const missingTargetAdmin = await makeAdmin();
+  assert.equal((await post('/api/admin/users/999999/mfa-reset', missingTargetAdmin.cookie, undefined, code)).status, 404);
   assert.equal((await post(`/api/admin/users/${mod.id}/mfa-reset`, admin.cookie, { force: true })).status, 400);
   assert.equal((await post(`/api/admin/users/${mod.id}/mfa-reset`)).status, 401);
   for (const role of ['sipper', 'spiller', 'witness', 'verifier', 'moderator']) {

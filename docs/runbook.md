@@ -104,7 +104,7 @@ lost). Matters most for Verifier, Moderator and Admin, the roles that need MFA.*
 ### Contain (T+10–25): a Verifier or Moderator
 1. **Sign them out everywhere.** **Admin** tab → Accounts → their row → **Incident tools → Sign out** →
    confirm. Any attacker session ends now.
-2. **Reset their MFA.** Same row → **Reset MFA** → confirm. This deletes the secret (and any recovery
+2. **Reset their MFA.** Same row → **Reset MFA** → confirm and enter a fresh authenticator code. This deletes the secret (and any recovery
    codes), ends their sessions, and writes **mfa.reset** to the audit log. Until they scan a new QR code
    they keep only the Sipper base: no moderation, no verdicts.
 3. If their Google account may be compromised too, **Disable** the account (Accounts table) until they

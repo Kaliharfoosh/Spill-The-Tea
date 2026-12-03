@@ -2,6 +2,7 @@
 // in-memory PGlite with the real schema and demo cups. Never ./.pglite, never DATABASE_URL, so tests
 // can't touch Neon. Keys are random per run and exist only in this process.
 import { randomBytes } from 'node:crypto';
+import speakeasy from 'speakeasy';
 import { PGlite } from '@electric-sql/pglite';
 import { SCHEMA } from './db/schema.js';
 import { seed } from './db/seed.js';
@@ -12,6 +13,10 @@ import { needsMfa } from './permissions.js';
 
 // The TOTP secret of test users made with MFA (base32). Tests only; never a real account.
 export const TEST_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+export function testTotp(time = Math.floor(Date.now() / 1000)) {
+  return speakeasy.totp({ secret: TEST_TOTP_SECRET, encoding: 'base32', time });
+}
 
 export async function startTestApp() {
   process.env.DATA_KEY ??= randomBytes(32).toString('base64');

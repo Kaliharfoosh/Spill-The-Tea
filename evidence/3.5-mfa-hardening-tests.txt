@@ -1,0 +1,19 @@
+WP 3.5 MFA hardening verification — 2026-12-03
+
+node --test
+251 checks: 249 passed, 0 failed, 2 skipped.
+Skipped checks require TEST_DATABASE_URL for throwaway PostgreSQL.
+
+Relevant integration checks:
+- MFA enrolment issues eight recovery codes and rotates the session cookie.
+- Two concurrent logins cannot both consume a single TOTP time step.
+- Recovery codes are bcrypt-hashed and concurrent reuse succeeds only once.
+- Role changes require fresh TOTP.
+- Student MFA reset requires fresh TOTP, revokes sessions and recovery codes,
+  clears enrolment, and records an audit event.
+- Password changes revoke existing sessions.
+
+npm.cmd run build
+Vite production build passed.
+
+Tests used in-memory PGlite. Live Vercel and Neon behavior was not tested.

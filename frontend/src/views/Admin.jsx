@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, apiWithFreshMfa } from '../api.js';
 
 // Admin console (WP 2.4): accounts and the audit log. Hiding this tab from other roles is only for
 // convenience; every request is checked by requirePerm() on the server (backend/routes/admin.js).
@@ -16,9 +16,14 @@ function UserRow({ user, me, onChange, setMessage }) {
   const editable = user.role !== 'admin' && !user.disabled;
   const isMe = user.handle === me?.handle;
 
-  async function act(path, body, done) {
+  async function act(path, body, done, stepUp = false) {
     try {
-      await api(path, { method: 'POST', body });
+      const options = { method: 'POST', body };
+      if (stepUp) {
+        if (!(await apiWithFreshMfa(path, options))) return;
+      } else {
+        await api(path, options);
+      }
       setMessage({ ok: true, text: done });
       onChange();
     } catch (e) {
@@ -29,7 +34,7 @@ function UserRow({ user, me, onChange, setMessage }) {
   // Runbook tools (WP 5.2). Both sign the user out everywhere, so each asks first.
   const resetMfa = () =>
     window.confirm(`Reset MFA for ${user.handle}? Their authenticator stops working, they are signed out, and they must scan a new QR code.`)
-    && act(`/admin/users/${user.id}/mfa-reset`, undefined, `MFA reset for ${user.handle}. They are signed out.`);
+    && act(`/admin/users/${user.id}/mfa-reset`, undefined, `MFA reset for ${user.handle}. They are signed out.`, true);
   const revoke = () =>
     window.confirm(isMe ? 'Sign yourself out on every device, including this one?' : `Sign ${user.handle} out on every device?`)
     && (isMe
@@ -47,7 +52,7 @@ function UserRow({ user, me, onChange, setMessage }) {
             onChange={(e) => {
               const role = e.target.value;
               if (window.confirm(`Make ${user.handle} a ${ROLE_NAMES[role]}? They will be signed out.`)) {
-                act(`/users/${user.id}/role`, { role }, `${user.handle} is now a ${ROLE_NAMES[role]}.`);
+                act(`/users/${user.id}/role`, { role }, `${user.handle} is now a ${ROLE_NAMES[role]}.`, true);
               }
             }}
           >

@@ -22,7 +22,8 @@
 // MFA: Admins must pass TOTP before these routes once WP 3.1's login step lands.
 
 import { Router } from 'express';
-import { query } from '../db/connection.js';
+import { requireFreshMfa } from './mfa.js';
+import { query, transaction } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { auditQuery, idParams, noBody, noQuery, roleChange, roleParams } from '../schemas.js';
 import { requirePerm } from '../permissions.js';
@@ -76,6 +77,7 @@ router.post(
   // Checks the move [current role, new role] against ROLE_CHANGES: student roles only, never Admin.
   requirePerm('users:manage', { roleOf, newRoleOf }),
   validate({ params: idParams, query: noQuery, body: roleChange }),
+  requireFreshMfa,
   async (req, res) => {
     const { id } = req.valid.params;
     const to = req.valid.body.role;
@@ -126,18 +128,26 @@ router.post(
   '/admin/users/:id/mfa-reset',
   requirePerm('users:manage'),
   validate({ params: idParams, query: noQuery, body: noBody }),
+  requireFreshMfa,
   async (req, res) => {
     const { id } = req.valid.params;
     const { rows: [user] } = await query('SELECT role FROM users WHERE id = $1', [id]);
     if (!user) return reply(req, res, 404);
     if (user.role === 'admin') return reply(req, res, 403);
-
-    await query(
-      'UPDATE users SET mfa_enabled = false, totp_secret_enc = NULL, last_totp_step = NULL WHERE id = $1',
-      [id],
-    );
-    await query('DELETE FROM recovery_codes WHERE user_id = $1', [id]); // made from the old enrolment (WP 3.5)
-    await endAllSessions(id);
+    const reset = await transaction(async (db) => {
+      const { rows } = await db.query(
+        `UPDATE users SET mfa_enabled = false, totp_secret_enc = NULL, last_totp_step = NULL,
+           session_version = session_version + 1
+         WHERE id = $1 AND role <> 'admin'
+         RETURNING id`,
+        [id],
+      );
+      if (!rows.length) return false;
+      await db.query('DELETE FROM recovery_codes WHERE user_id = $1', [id]);
+      await db.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+      return true;
+    });
+    if (!reset) return reply(req, res, 404);
     logSafe('mfa.reset', { requestId: req.id, actorId: req.user.id, target: `user:${id}` });
     await audit(req, 'mfa.reset', `user:${id}`);
     res.status(204).end();

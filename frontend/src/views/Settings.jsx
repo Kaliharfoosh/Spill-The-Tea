@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api.js';
+import { api, apiWithFreshMfa } from '../api.js';
 import { StatsFields, emptyStats } from './AboutYou.jsx';
 import { MfaStatus } from './Mfa.jsx';
 
@@ -56,12 +56,12 @@ function ChangePassword() {
   async function submit(event) {
     event.preventDefault();
     try {
-      await api('/auth/password', { method: 'POST', body: { currentPassword, newPassword } });
+      if (!(await apiWithFreshMfa('/auth/password', { method: 'POST', body: { currentPassword, newPassword } }))) return;
       setCurrent('');
       setNew('');
       setMessage({ ok: true, text: 'Password changed. Other sessions were signed out.' });
     } catch (e) {
-      setMessage({ ok: false, text: e.status === 400 ? e.message : 'Current password is wrong.' });
+      setMessage({ ok: false, text: e.status === 401 ? 'Current password is wrong.' : e.message });
     }
   }
 

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { startTestApp, TEST_TOTP_SECRET } from './testApp.js';
 import { startSession, SESSION_COOKIE } from './session.js';
+import { checkPassword } from './passwords.js';
 import { requirePerm } from './permissions.js';
 
 let t;
@@ -28,9 +29,9 @@ function base32Decode(text) {
   return Buffer.from(bytes);
 }
 // The code a phone shows right now for this secret.
-function codeNow(secret) {
+function codeNow(secret, time = Date.now()) {
   const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  counter.writeBigUInt64BE(BigInt(Math.floor(time / 30_000)));
   const hash = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = hash[hash.length - 1] & 0x0f;
   return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
@@ -42,6 +43,7 @@ function wrongCode(secret) {
 }
 
 const post = (path, cookie, body = undefined) => t.call(path, { method: 'POST', cookie, body });
+const cookieFrom = (res) => res.headers.get('set-cookie')?.split(';')[0];
 const me = async (cookie) => (await t.call('/api/me', { cookie })).body;
 const newLogin = async (userId) => `${SESSION_COOKIE}=${await startSession(userId)}`; // like signing in again
 const userRow = async (id) => (await t.db.query('SELECT totp_secret_enc, mfa_enabled FROM users WHERE id = $1', [id])).rows[0];
@@ -102,11 +104,16 @@ test('enrolment: a QR code, the secret stored only encrypted, and on only after 
     assert.equal((await post('/api/mfa/enrol/confirm', mod.cookie, { code })).status, 400, String(code));
   }
 
-  assert.equal((await post('/api/mfa/enrol/confirm', mod.cookie, { code: codeNow(secret) })).status, 204);
+  const confirmed = await post('/api/mfa/enrol/confirm', mod.cookie, { code: codeNow(secret) });
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.body.codes.length, 8);
+  const cookie = cookieFrom(confirmed);
+  assert.notEqual(cookie, mod.cookie);
+  assert.equal((await t.call('/api/me', { cookie: mod.cookie })).status, 401);
   assert.equal((await userRow(mod.id)).mfa_enabled, true);
   // The right code was typed in this session, so it can moderate straight away.
-  assert.equal(await canModerate(mod.cookie), 200);
-  const info = await me(mod.cookie);
+  assert.equal(await canModerate(cookie), 200);
+  const info = await me(cookie);
   assert.equal(info.mfaEnabled, true);
   assert.equal(info.mfaPending, false);
   assert.ok(info.permissions.includes('queue:read'));
@@ -141,30 +148,39 @@ test('DONE WHEN: a new login with MFA on must pass the code before doing anythin
   assert.equal((await post('/api/mfa/verify', login, { code: wrongCode(TEST_TOTP_SECRET) })).status, 401);
   assert.equal(await canModerate(login), 403);
 
-  assert.equal((await post('/api/mfa/verify', login, { code: codeNow(TEST_TOTP_SECRET) })).status, 204);
-  assert.equal((await me(login)).mfaPending, false);
-  assert.equal(await canModerate(login), 200);
+  const verified = await post('/api/mfa/verify', login, { code: codeNow(TEST_TOTP_SECRET) });
+  assert.equal(verified.status, 204);
+  const cookie = cookieFrom(verified);
+  assert.notEqual(cookie, login);
+  assert.equal((await t.call('/api/me', { cookie: login })).status, 401);
+  assert.equal((await me(cookie)).mfaPending, false);
+  assert.equal(await canModerate(cookie), 200);
 });
 
 test('a code proves only this session: another login still has to pass its own step', async () => {
   const mod = await t.makeUser('moderator');
   const laptop = await newLogin(mod.id);
   const phone = await newLogin(mod.id);
-  assert.equal((await post('/api/mfa/verify', laptop, { code: codeNow(TEST_TOTP_SECRET) })).status, 204);
-  assert.equal(await canModerate(laptop), 200);
-  assert.equal(await canModerate(phone), 403);
+  const code = codeNow(TEST_TOTP_SECRET);
+  const results = await Promise.all([laptop, phone].map((cookie) => post('/api/mfa/verify', cookie, { code })));
+  assert.deepEqual(results.map((result) => result.status).sort(), [204, 401]);
+  const winner = results.findIndex((result) => result.status === 204);
+  assert.equal(await canModerate(cookieFrom(results[winner])), 200);
+  assert.equal(await canModerate([laptop, phone][1 - winner]), 403);
 });
 
 test('any user may turn MFA on, and then their logins are gated too', async () => {
   const sipper = await t.makeUser('sipper');
   assert.equal((await me(sipper.cookie)).mfaRequired, false);
   const { body: { secret } } = await post('/api/mfa/enrol', sipper.cookie);
-  assert.equal((await post('/api/mfa/enrol/confirm', sipper.cookie, { code: codeNow(secret) })).status, 204);
+  const time = Date.now();
+  assert.equal((await post('/api/mfa/enrol/confirm', sipper.cookie, { code: codeNow(secret, time - 30_000) })).status, 200);
 
   const login = await newLogin(sipper.id);
   assert.equal(await canReact(login), 403);
-  assert.equal((await post('/api/mfa/verify', login, { code: codeNow(secret) })).status, 204);
-  assert.equal(await canReact(login), 200);
+  const verified = await post('/api/mfa/verify', login, { code: codeNow(secret, time) });
+  assert.equal(verified.status, 204);
+  assert.equal(await canReact(cookieFrom(verified)), 200);
 });
 
 test('verify is refused without MFA on, and every MFA route needs a login', async () => {
@@ -186,4 +202,31 @@ test('wrong codes are rate limited: after 5 in a row even the right code gets 42
   assert.equal(blocked.status, 429);
   assert.ok(Number(blocked.headers.get('retry-after')) > 0);
   assert.equal(await canModerate(login), 403);
+});
+
+test('recovery codes are issued after fresh TOTP, stored as hashes and consumed once', async () => {
+  await t.db.exec('DELETE FROM rate_limits');
+  const mod = await t.makeUser('moderator');
+  const path = '/api/mfa/recovery-codes';
+  assert.equal((await post(path, mod.cookie)).status, 403);
+  const code = codeNow(TEST_TOTP_SECRET);
+  const issued = await t.call(path, { method: 'POST', cookie: mod.cookie, headers: { 'X-MFA-Code': code } });
+  assert.equal(issued.status, 200);
+  assert.equal(issued.body.codes.length, 8);
+  assert.equal(new Set(issued.body.codes).size, 8);
+
+  const { rows } = await t.db.query('SELECT code_hash FROM recovery_codes WHERE user_id = $1 ORDER BY id', [mod.id]);
+  assert.equal(rows.length, 8);
+  for (const [index, row] of rows.entries()) {
+    assert.match(row.code_hash, /^[a-f0-9]{12}:\$2[aby]\$12\$/);
+    assert.ok(!row.code_hash.includes(issued.body.codes[index]));
+  }
+  assert.ok(await checkPassword(issued.body.codes[0], rows[0].code_hash.split(':')[1]));
+  const recovery = issued.body.codes[0];
+  const cookies = await Promise.all([newLogin(mod.id), newLogin(mod.id)]);
+  const attempts = await Promise.all(cookies.map((cookie) => post('/api/mfa/verify', cookie, { code: recovery })));
+  assert.deepEqual(attempts.map((result) => result.status).sort(), [204, 401]);
+  const signedIn = cookieFrom(attempts.find((result) => result.status === 204));
+  assert.equal(await canModerate(signedIn), 200);
+  assert.equal((await t.call(path, { method: 'POST', cookie: signedIn, headers: { 'X-MFA-Code': recovery } })).status, 403);
 });

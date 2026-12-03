@@ -2,7 +2,7 @@
 // Real app on an in-memory PGlite (backend/testApp.js): never ./.pglite or Neon.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startTestApp, TEST_TOTP_SECRET } from './testApp.js';
+import { startTestApp, testTotp, TEST_TOTP_SECRET } from './testApp.js';
 import { hashToken, startSession, SESSION_COOKIE } from './session.js';
 import { encrypt } from './crypto.js';
 
@@ -12,11 +12,11 @@ let admin, moderator, verifier, spiller, sipper;
 // The Admin signs in with a password, never Google, so makeUser() can't create one (the database's
 // one_way_to_sign_in rule refuses it). Insert the row the seed would, with MFA on, then start a session
 // that has passed the TOTP step (WP 3.1).
-async function makeAdmin() {
+async function makeAdmin(handle = 'test_admin') {
   const { rows: [user] } = await t.db.query(
     `INSERT INTO users (handle, role, password_hash, totp_secret_enc, mfa_enabled)
-     VALUES ('test_admin', 'admin', 'not-a-real-bcrypt-hash', $1, true) RETURNING id`,
-    [encrypt(TEST_TOTP_SECRET)],
+     VALUES ($2, 'admin', 'not-a-real-bcrypt-hash', $1, true) RETURNING id`,
+    [encrypt(TEST_TOTP_SECRET), handle],
   );
   const token = await startSession(user.id);
   await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
@@ -30,7 +30,8 @@ before(async () => {
 });
 after(() => t.stop());
 
-const post = (path, cookie, body = undefined) => t.call(path, { method: 'POST', cookie, body });
+const post = (path, cookie, body = undefined, code = undefined) =>
+  t.call(path, { method: 'POST', cookie, body, headers: code ? { 'X-MFA-Code': code } : {} });
 const roleOf = async (id) => (await t.db.query('SELECT role FROM users WHERE id = $1', [id])).rows[0].role;
 const handleOf = async (id) => (await t.db.query('SELECT handle FROM users WHERE id = $1', [id])).rows[0].handle;
 const auditFor = async (target) =>
@@ -83,7 +84,9 @@ test('the user list shows handle, role, MFA and status, and no personal data', a
 
 test('the Admin changes a role: it is saved, the user is signed out, and it is in the audit log', async () => {
   const target = await t.makeUser('sipper');
-  const res = await post(`/api/users/${target.id}/role`, admin.cookie, { role: 'spiller' });
+  const path = `/api/users/${target.id}/role`;
+  assert.equal((await post(path, admin.cookie, { role: 'spiller' })).status, 403, 'step-up required');
+  const res = await post(path, admin.cookie, { role: 'spiller' }, testTotp());
   assert.equal(res.status, 204);
   assert.equal(await roleOf(target.id), 'spiller');
   assert.equal(await signedIn(target), false, 'old session ended, so the next one has the new role (ASVS-SESS-04)');
@@ -152,7 +155,7 @@ test('Moderator and Verifier actions are recorded with them as the actor; writin
 
 test('a Moderator promoting a Sipper to Witness is recorded', async () => {
   const target = await t.makeUser('sipper');
-  assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle: await handleOf(target.id) })).status, 204);
+  assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle: await handleOf(target.id) }, testTotp())).status, 204);
   assert.deepEqual((await auditFor(`user:${target.id}`)).map((r) => [r.actor_id, r.action]), [[moderator.id, 'role.changed.witness']]);
 });
 
@@ -187,4 +190,21 @@ test('the audit page pages with before and limit, and refuses bad filters with 4
 test('audit rows can\'t be changed or deleted, even straight in SQL (WP 1.10 trigger)', async () => {
   await assert.rejects(t.db.query('DELETE FROM audit_log'));
   await assert.rejects(t.db.query(`UPDATE audit_log SET action = 'cup.serve'`));
+});
+
+test('resetting student MFA requires step-up, revokes sessions and codes, and records an audit event', async () => {
+  const actor = await makeAdmin('reset_admin');
+  const target = await t.makeUser('moderator');
+  const path = `/api/admin/users/${target.id}/mfa-reset`;
+  await t.db.query('INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1, $2)', [target.id, hashToken('test fixture')]);
+  assert.equal((await post(path, actor.cookie)).status, 403);
+  assert.equal((await post(path, moderator.cookie, undefined, testTotp())).status, 403);
+  assert.equal((await post(path, actor.cookie, undefined, testTotp())).status, 204);
+  assert.equal(await signedIn(target), false);
+  const { rows } = await t.db.query(
+    'SELECT mfa_enabled, totp_secret_enc, last_totp_step FROM users WHERE id = $1', [target.id],
+  );
+  assert.deepEqual(rows[0], { mfa_enabled: false, totp_secret_enc: null, last_totp_step: null });
+  assert.equal((await t.db.query('SELECT id FROM recovery_codes WHERE user_id = $1', [target.id])).rows.length, 0);
+  assert.equal((await auditFor(`user:${target.id}`))[0].action, 'mfa.reset');
 });

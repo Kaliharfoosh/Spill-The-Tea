@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 // Covers passwords, session cookies, auth headers, TOTP and recovery codes, keys, and the
 // personal data this app protects (email, student ID, decrypted post content, authorship).
 const REDACT_KEY =
-  /pass|secret|token|cookie|authori[sz]ation|api[-_]?key|session|totp|^otp$|^code$|^pin$|recovery|email|student_?id|^content$|author|reporter/i;
+  /pass|secret|token|cookie|authori[sz]ation|api[-_]?key|session|totp|mfa[-_]code|^otp$|^code$|^pin$|recovery|email|student_?id|^content$|author|reporter/i;
 
 const MAX_STRING = 500; // long values are cut so one request can't flood the log
 const MAX_ITEMS = 20;
