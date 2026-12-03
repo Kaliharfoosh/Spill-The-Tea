@@ -22,11 +22,11 @@ import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { createCup, editCup, idParams, noBody, noQuery, roleTarget, reaction, verdict } from '../schemas.js';
 import { can, requirePerm } from '../permissions.js';
-import { authorTag, reactionTag, reporterTag, safeEqual } from '../crypto.js';
+import { authorTag, encrypt, reactionTag, reporterTag, safeEqual } from '../crypto.js';
 import { endAllSessions } from '../session.js';
 import { logSafe, publicMessage } from '../log.js';
 import { audit } from '../audit.js';
-import { fuzzyTime } from './feed.js';
+import { fuzzyTime, readableCups } from './feed.js';
 
 const router = Router();
 
@@ -65,9 +65,9 @@ router.post('/cups', requirePerm('cups:create'), validate({ query: noQuery, body
   // The author tag needs the cup's id, and the database trigger never lets a tag change after
   // insert, so we take the next id first and insert the cup with its tag in one go.
   const { rows: [{ id }] } = await query(`SELECT nextval(pg_get_serial_sequence('posts', 'id'))::int AS id`);
-  await query('INSERT INTO posts (id, content, author_tag) VALUES ($1, $2, $3)', [
+  await query('INSERT INTO posts (id, content_enc, author_tag) VALUES ($1, $2, $3)', [
     id,
-    req.valid.body.content,
+    encrypt(req.valid.body.content),
     authorTag(req.user.id, id),
   ]);
   logSafe('cup.created', { requestId: req.id, target: `cup:${id}` }); // no actor, ever
@@ -78,11 +78,10 @@ router.post('/cups', requirePerm('cups:create'), validate({ query: noQuery, body
 // a list of whose cups are whose.
 router.get('/cups/mine', requirePerm('cups:edit-own'), validate({ query: noQuery }), async (req, res) => {
   const { rows } = await query(
-    'SELECT id, content, status, verdict, author_tag, created_at FROM posts WHERE author_tag IS NOT NULL ORDER BY id DESC',
+    'SELECT id, content_enc, status, verdict, author_tag, created_at FROM posts WHERE author_tag IS NOT NULL ORDER BY id DESC',
   );
   res.json(
-    rows
-      .filter((cup) => owns(req.user, cup))
+    readableCups(rows.filter((cup) => owns(req.user, cup)), req.id)
       .map(({ author_tag, created_at, ...cup }) => ({ ...cup, when: fuzzyTime(created_at) })),
   );
 });
@@ -97,7 +96,7 @@ router.put(
     const { rows: [cup] } = await query('SELECT id, author_tag FROM posts WHERE id = $1', [id]);
     if (!cup) return notFound(req, res);
     if (!owns(req.user, cup)) return notYours(req, res);
-    await query(`UPDATE posts SET content = $2 WHERE id = $1 AND status = 'brewing'`, [id, req.valid.body.content]);
+    await query(`UPDATE posts SET content_enc = $2 WHERE id = $1 AND status = 'brewing'`, [id, encrypt(req.valid.body.content)]);
     logSafe('cup.edited', { requestId: req.id, target: `cup:${id}` });
     res.status(204).end();
   },
@@ -211,14 +210,16 @@ router.post(
 // Brewing cups waiting for a decision, and served cups with open reports. No author, ever.
 router.get('/queue', requirePerm('queue:read'), validate({ query: noQuery }), async (req, res) => {
   const { rows } = await query(`
-    SELECT p.id, p.content, p.status, p.verdict, p.created_at,
+    SELECT p.id, p.content_enc, p.status, p.verdict, p.created_at,
            count(r.id) FILTER (WHERE NOT r.resolved)::int AS open_reports
     FROM posts p
     LEFT JOIN reports r ON r.post_id = p.id
     WHERE p.status = 'brewing' OR (p.status = 'served' AND r.id IS NOT NULL AND NOT r.resolved)
     GROUP BY p.id
     ORDER BY p.status, p.id`);
-  res.json(rows.map(({ created_at, open_reports, ...cup }) => ({ ...cup, openReports: open_reports, when: fuzzyTime(created_at) })));
+  res.json(readableCups(rows, req.id).map(({ created_at, open_reports, ...cup }) => ({
+    ...cup, openReports: open_reports, when: fuzzyTime(created_at),
+  })));
 });
 
 // Serve (approve) or drain (hide). requirePerm checks the move against the cup's current status,

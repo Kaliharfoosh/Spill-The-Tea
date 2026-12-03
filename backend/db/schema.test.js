@@ -1,10 +1,16 @@
-// Tests for schema v4 (WP 1.3, 1.10, 2.2). Each test gets a fresh in-memory PGlite: real Postgres, no files,
+// Tests for schema v5 (WP 1.3, 1.10, 2.2). Each test gets a fresh in-memory PGlite: real Postgres, no files,
 // never DATABASE_URL, so nothing here can touch Neon.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { SCHEMA, SCHEMA_VERSION, RESET, checkSchemaVersion } from './schema.js';
 import { seed } from './seed.js';
+import { decrypt } from '../crypto.js';
+import { randomBytes } from 'node:crypto';
+import { migrateToV5 } from './migrate-v5.js';
+
+process.env.DATA_KEY = randomBytes(32).toString('base64');
+process.env.PEPPER = randomBytes(32).toString('base64');
 
 async function freshDb() {
   const db = new PGlite(); // in memory
@@ -35,7 +41,7 @@ test('RULE 1: no column anywhere can link a cup to a user', async () => {
     `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'posts'`,
   );
   const columns = rows.map((r) => r.column_name).sort();
-  assert.deepEqual(columns, ['author_tag', 'content', 'created_at', 'id', 'status', 'verdict']);
+  assert.deepEqual(columns, ['author_tag', 'content_enc', 'created_at', 'id', 'status', 'verdict']);
 
   // And no foreign key from posts, reports or reaction marks points at users.
   const { rows: fks } = await db.query(`
@@ -67,6 +73,42 @@ test('the reset drops everything, and the next start rebuilds it', async () => {
   await db.close();
 });
 
+test('the v4 upgrade preserves existing cups and reactions, and can be retried', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(SCHEMA.replace('content_enc TEXT', 'content TEXT').replace('VALUES (5) ON CONFLICT', 'VALUES (4) ON CONFLICT'));
+    const { rows: [cup] } = await db.query(
+      "INSERT INTO posts (content, author_tag) VALUES ('existing cup', 'original-tag') RETURNING id",
+    );
+    await db.query("UPDATE posts SET status = 'served' WHERE id = $1", [cup.id]);
+    await db.query("INSERT INTO reactions (post_id, kind, count) VALUES ($1, 'hot', 2)", [cup.id]);
+
+    const key = process.env.DATA_KEY;
+    delete process.env.DATA_KEY;
+    try {
+      await assert.rejects(migrateToV5(db), /DATA_KEY is not set/);
+    } finally {
+      process.env.DATA_KEY = key;
+    }
+    assert.equal((await db.query('SELECT content FROM posts')).rows[0].content, 'existing cup');
+
+    assert.equal(await migrateToV5(db), true);
+    assert.equal(await checkSchemaVersion(db), false);
+    assert.equal(await migrateToV5(db), false);
+    const { rows: [stored] } = await db.query(
+      'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
+    );
+    assert.equal(stored.id, cup.id);
+    assert.equal(stored.author_tag, 'original-tag');
+    assert.equal(stored.status, 'served');
+    assert.equal(stored.count, 2);
+    assert.equal(stored.content, undefined);
+    assert.equal(decrypt(stored.content_enc), 'existing cup');
+  } finally {
+    await db.close();
+  }
+});
+
 test('seed adds demo cups but no users, and the feed query still works', async () => {
   const db = await freshDb();
   assert.equal(await seed(db), true);
@@ -76,12 +118,12 @@ test('seed adds demo cups but no users, and the feed query still works', async (
 
   // The same query as GET /api/posts in backend/app.js.
   const { rows } = await db.query(`
-    SELECT p.id, p.content, p.verdict, p.created_at,
+    SELECT p.id, p.content_enc, p.verdict, p.created_at,
            COALESCE(json_object_agg(r.kind, r.count) FILTER (WHERE r.kind IS NOT NULL), '{}') AS reactions
     FROM posts p LEFT JOIN reactions r ON r.post_id = p.id
     WHERE p.status = 'served' GROUP BY p.id ORDER BY p.created_at DESC LIMIT 50`);
   assert.equal(rows.length, 5, 'only the five served cups');
-  assert.ok(rows.every((r) => !r.content.includes('should NOT appear')));
+  assert.ok(rows.every((r) => r.content_enc.startsWith('v1:') && !decrypt(r.content_enc).includes('should NOT appear')));
   await db.close();
 });
 
@@ -137,16 +179,16 @@ test('MFA cannot be switched on without a secret', async () => {
 
 test('cups: no verdict while brewing, one author tag per cup', async () => {
   const db = await freshDb();
-  await assert.rejects(db.query(`INSERT INTO posts (content, verdict) VALUES ('tea', 'steeped')`), CHECK_FAILED);
-  await assert.rejects(db.query(`INSERT INTO posts (content, status) VALUES ('tea', 'flagged')`), CHECK_FAILED, 'flagged is not a status yet');
-  await db.query(`INSERT INTO posts (content, author_tag) VALUES ('a', 'tag-1')`);
-  await assert.rejects(db.query(`INSERT INTO posts (content, author_tag) VALUES ('b', 'tag-1')`), DUPLICATE);
+  await assert.rejects(db.query(`INSERT INTO posts (content_enc, verdict) VALUES ('tea', 'steeped')`), CHECK_FAILED);
+  await assert.rejects(db.query(`INSERT INTO posts (content_enc, status) VALUES ('tea', 'flagged')`), CHECK_FAILED, 'flagged is not a status yet');
+  await db.query(`INSERT INTO posts (content_enc, author_tag) VALUES ('a', 'tag-1')`);
+  await assert.rejects(db.query(`INSERT INTO posts (content_enc, author_tag) VALUES ('b', 'tag-1')`), DUPLICATE);
   await db.close();
 });
 
 test('one report and one reaction per user per cup, stored as tags', async () => {
   const db = await freshDb();
-  const { rows: [cup] } = await db.query(`INSERT INTO posts (content) VALUES ('tea') RETURNING id`);
+  const { rows: [cup] } = await db.query(`INSERT INTO posts (content_enc) VALUES ('tea') RETURNING id`);
   await db.query(`INSERT INTO reports (post_id, reporter_tag) VALUES ($1, 'r1')`, [cup.id]);
   await assert.rejects(db.query(`INSERT INTO reports (post_id, reporter_tag) VALUES ($1, 'r1')`, [cup.id]), DUPLICATE);
   await db.query(`INSERT INTO reaction_marks (reaction_tag, post_id, kind) VALUES ('t1', $1, 'hot')`, [cup.id]);
@@ -157,7 +199,7 @@ test('one report and one reaction per user per cup, stored as tags', async () =>
 
 test('v4: a reaction mark records only whether a Witness made it, not who', async () => {
   const db = await freshDb();
-  const { rows: [cup] } = await db.query(`INSERT INTO posts (content) VALUES ('tea') RETURNING id`);
+  const { rows: [cup] } = await db.query(`INSERT INTO posts (content_enc) VALUES ('tea') RETURNING id`);
   await db.query(`INSERT INTO reaction_marks (reaction_tag, post_id, kind) VALUES ('t1', $1, 'hot')`, [cup.id]);
   await db.query(`INSERT INTO reaction_marks (reaction_tag, post_id, kind, witnessed) VALUES ('t2', $1, 'hot', true)`, [cup.id]);
   const { rows } = await db.query('SELECT reaction_tag, witnessed FROM reaction_marks ORDER BY reaction_tag');
@@ -186,25 +228,25 @@ const TRIGGER_REFUSED = (msg) => (err) => err.code === '23514' && msg.test(err.m
 
 test('cup times are stored rounded down to the hour, however they arrive', async () => {
   const db = await freshDb();
-  await db.query(`INSERT INTO posts (content, created_at) VALUES ('a', '2026-12-02 14:37:21.123+00')`);
-  await db.query(`INSERT INTO posts (content) VALUES ('b')`); // default now()
+  await db.query(`INSERT INTO posts (content_enc, created_at) VALUES ('a', '2026-12-02 14:37:21.123+00')`);
+  await db.query(`INSERT INTO posts (content_enc) VALUES ('b')`); // default now()
   const { rows } = await db.query(`SELECT created_at = date_trunc('hour', created_at) AS on_the_hour, created_at FROM posts ORDER BY id`);
   assert.ok(rows.every((r) => r.on_the_hour), 'no minutes or seconds are kept');
   assert.equal(new Date(rows[0].created_at).toISOString(), '2026-12-02T14:00:00.000Z');
-  await assert.rejects(db.query(`UPDATE posts SET created_at = now() WHERE content = 'a'`), TRIGGER_REFUSED(/never change/));
+  await assert.rejects(db.query(`UPDATE posts SET created_at = now() WHERE content_enc = 'a'`), TRIGGER_REFUSED(/never change/));
   await db.close();
 });
 
 test('a new cup must start brewing with no verdict, even through raw SQL', async () => {
   const db = await freshDb();
-  await assert.rejects(db.query(`INSERT INTO posts (content, status) VALUES ('skip', 'served')`), TRIGGER_REFUSED(/start brewing/));
-  await assert.rejects(db.query(`INSERT INTO posts (content, status) VALUES ('skip', 'drained')`), TRIGGER_REFUSED(/start brewing/));
+  await assert.rejects(db.query(`INSERT INTO posts (content_enc, status) VALUES ('skip', 'served')`), TRIGGER_REFUSED(/start brewing/));
+  await assert.rejects(db.query(`INSERT INTO posts (content_enc, status) VALUES ('skip', 'drained')`), TRIGGER_REFUSED(/start brewing/));
   await db.close();
 });
 
 test('only legal status moves pass: a drained cup stays drained, a served cup never goes back', async () => {
   const db = await freshDb();
-  const cup = async () => (await db.query(`INSERT INTO posts (content) VALUES ('tea') RETURNING id`)).rows[0].id;
+  const cup = async () => (await db.query(`INSERT INTO posts (content_enc) VALUES ('tea') RETURNING id`)).rows[0].id;
   const move = (id, status) => db.query('UPDATE posts SET status = $1 WHERE id = $2', [status, id]);
 
   const a = await cup();
@@ -224,7 +266,7 @@ test('only legal status moves pass: a drained cup stays drained, a served cup ne
 
 test('verdicts change only on served cups, and the author tag never changes', async () => {
   const db = await freshDb();
-  const { rows: [{ id }] } = await db.query(`INSERT INTO posts (content, author_tag) VALUES ('tea', 'tag-1') RETURNING id`);
+  const { rows: [{ id }] } = await db.query(`INSERT INTO posts (content_enc, author_tag) VALUES ('tea', 'tag-1') RETURNING id`);
   await assert.rejects(db.query(`UPDATE posts SET verdict = 'weak' WHERE id = $1`, [id]), CHECK_FAILED, 'verdict while brewing');
   await db.query(`UPDATE posts SET status = 'served' WHERE id = $1`, [id]);
   await db.query(`UPDATE posts SET verdict = 'steeped' WHERE id = $1`, [id]);
@@ -257,7 +299,7 @@ test('the restricted app role can use the app but not change the audit log or th
   await db.exec('SET ROLE spill_app');
 
   assert.equal(await checkSchemaVersion(db), false, 'the app sees a current schema and does not build');
-  await db.query(`INSERT INTO posts (content) VALUES ('from the app')`);
+  await db.query(`INSERT INTO posts (content_enc) VALUES ('from the app')`);
   await db.query(`INSERT INTO audit_log (action) VALUES ('cup.served')`);
   const DENIED = (err) => err.code === '42501';
   await assert.rejects(db.query(`UPDATE audit_log SET action = 'x'`), DENIED, 'no UPDATE on audit_log');

@@ -2,6 +2,7 @@
 
 import { hashPassword, passwordProblem } from '../passwords.js';
 import { logSafe } from '../log.js';
+import { encrypt } from '../crypto.js';
 
 const POSTS = [
   { content: 'Whoever keeps microwaving fish in the IT building kitchen at 9am: we know it is you. We just do not know who you are.', status: 'served', verdict: 'steeped', hours: 3, hot: 42, cold: 2, more: 17 },
@@ -25,8 +26,8 @@ export async function seed(db) {
     // Seed cups go through the same moderation steps as real ones, because the posts_guard trigger
     // (WP 1.10) refuses a cup that skips them: insert as brewing, serve it, then give the verdict.
     const { rows: [post] } = await db.query(
-      `INSERT INTO posts (content, created_at) VALUES ($1, now() - make_interval(hours => $2)) RETURNING id`,
-      [p.content, p.hours],
+      `INSERT INTO posts (content_enc, created_at) VALUES ($1, now() - make_interval(hours => $2)) RETURNING id`,
+      [encrypt(p.content), p.hours],
     );
     if (p.status !== 'brewing') await db.query('UPDATE posts SET status = $1 WHERE id = $2', [p.status, post.id]);
     if (p.verdict) await db.query('UPDATE posts SET verdict = $1 WHERE id = $2', [p.verdict, post.id]);

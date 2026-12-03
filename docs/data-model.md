@@ -1,7 +1,7 @@
-# Data model (WP 1.3, 1.10, 2.2, schema v4)
+# Data model (schema v5)
 
 Owner: Habiba. Code: `backend/db/schema.js`. Tests: `backend/db/schema.test.js`.
-Status: **schema v4 done** (v4 adds `reaction_marks.witnessed`, WP 2.2), assets mapped from Moaaz's threat model draft (WP 1.1, `docs/threat-model.md`).
+Status: **schema v5** (v5 encrypts cup content, WP 3.2), assets mapped from Moaaz's threat model draft (WP 1.1, `docs/threat-model.md`).
 
 ## Diagram
 
@@ -37,7 +37,7 @@ erDiagram
     }
     posts {
         int id PK
-        text content "content_enc in WP 3.2"
+        text content_enc "AES-256-GCM"
         text author_tag "HMAC, unique"
         text status "brewing served drained"
         text verdict "steeped weak"
@@ -129,7 +129,7 @@ in the threat model; they are raised in the review for Moaaz. "Now" is schema v3
 | ID | Asset | Where it lives | Protection |
 |---|---|---|---|
 | A1 | Poster identity | Nowhere. `posts.author_tag` = `authorTag()`: HMAC(PEPPER, "author:" + user_id + ":" + post_id) | No `user_id` on `posts`, no foreign key to `users`, no unmask permission; time rounded to the hour; tag can't change |
-| A2 | Cup content | `posts.content` | Now: plain text, shown only when served. Later: `content_enc`, AES-256-GCM (WP 3.2) |
+| A2 | Cup content | `posts.content_enc` | AES-256-GCM with `DATA_KEY`. The public feed reads only served cups. Owners and moderators can read cups that pass their existing access checks. |
 | A3 | Student email | `users.email_enc`, `users.email_hash` | AES-256-GCM (`DATA_KEY`; two keys pending WP 1.11); HMAC blind index for uniqueness |
 | A4 | Student ID | `users.student_id_enc` | AES-256-GCM |
 | A5 | Admin password | `users.password_hash` | bcrypt; Admins only, `one_way_to_sign_in` forbids it for students |
@@ -143,32 +143,26 @@ in the threat model; they are raised in the review for Moaaz. "Now" is schema v3
 | A13 | Audit log | `audit_log` | Append-only triggers, no UPDATE/DELETE grant for the app role; never records authors, reporters, codes or decrypted data |
 | A14 | Client IP addresses | `rate_limits.key` | Only HMAC(PEPPER, "ip:" + ip) is stored (WP 1.9) |
 
-## Changing the schema: reset, don't migrate
+## Upgrade an existing v4 database
 
-Neon holds **demo data only**, so we don't write migrations. Tables use `CREATE TABLE IF NOT EXISTS`,
-which never updates a table that already exists. So when `schema.js` changes, `SCHEMA_VERSION` goes up
-and an older database is **refused at start-up** with a message, rather than half working.
+Use the existing app's `DATA_KEY` and `PEPPER`. For Neon, use the database owner's connection string as
+`DATABASE_URL`. For local PGlite, stop the dev server first and leave `DATABASE_URL` unset.
 
-To reset:
+```powershell
+node --env-file-if-exists=.env scripts/migrate-v5.js --yes
+```
 
-1. Local PGlite: `npm run db:reset -- --yes`, then `npm run dev`. (Deleting the `.pglite` folder works too.)
-2. Neon, once, right after the PR that changes the schema is merged: put the Neon **owner** connection
-   string in `DATABASE_URL` in your `.env`, run `npm run db:reset -- --yes`, then remove it from
-   `.env` again. The reset drops the tables and rebuilds them with the demo cups, and re-applies the
-   restricted app role's grants (`docs/db-roles.md`). Until then the live site refuses to start,
-   because its database is on the old version.
+Coordinate the upgrade with deployment of the v5 app. The migration locks the posts table until it
+commits, encrypts existing bodies in place, and preserves users, posts, reactions, and role grants.
+A failed migration rolls back and can be retried. The table rewrite removes the old plaintext column
+from the active database. Backups and snapshots taken under v4 can still contain plaintext.
 
-The app itself builds tables only in an **empty** database. Once a schema is in place it never runs
-`CREATE`, which is what lets it connect to Neon as a role that can't create or drop anything.
-
-**v4 (WP 2.2) is the last demo-data reset:** Google sign-in is now live code, so reset Neon to v4 *before*
-anyone signs up for real. **Once real students have signed up, never reset Neon.** From then on, schema changes
-need a written migration.
+The app initializes v5 automatically on an empty database. The reset script is for disposable demo
+data only.
 
 ## Still to come
 
 | What | Where |
 |---|---|
-| `posts.content` → `content_enc`, filled through the crypto module | WP 3.2 (needs Mayan's WP 1.4) |
 | `posts.flagged` | after the team decides between a flag and a fourth status |
 | Assets A13–A14 added to the threat model | WP 1.1 review (Moaaz) |

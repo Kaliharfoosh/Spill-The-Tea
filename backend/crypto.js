@@ -69,6 +69,8 @@ export function encrypt(plaintext) {
 // Reverses encrypt(). Throws if the value was changed, was cut short, or was encrypted with
 // another key. The error is deliberately generic: it never says which part was wrong and
 // never includes the payload, so it can't help an attacker or leak data into a log.
+export class DecryptionError extends Error {}
+
 export function decrypt(payload) {
   const key = dataKey(); // a missing key is a setup error and keeps its own clear message
   try {
@@ -85,7 +87,7 @@ export function decrypt(payload) {
     // final() checks the tag and throws if anything was tampered with.
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
   } catch {
-    throw new Error('Decryption failed: the value was changed, is damaged, or used another key');
+    throw new DecryptionError('Decryption failed: the value was changed, is damaged, or used another key');
   }
 }
 

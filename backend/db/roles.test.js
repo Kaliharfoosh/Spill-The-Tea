@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import { randomBytes } from 'node:crypto';
 import { SCHEMA, checkSchemaVersion } from './schema.js';
 import { seed } from './seed.js';
 
@@ -32,6 +33,8 @@ test('on real Postgres, spill_app cannot change the audit log, the rules or the 
   try {
     assert.equal(await checkSchemaVersion(db), true);
     await db.query(SCHEMA); // as the owner, like npm run db:reset
+    process.env.DATA_KEY = randomBytes(32).toString('base64');
+    process.env.PEPPER = randomBytes(32).toString('base64');
     await seed(db);
 
     await db.query('SET ROLE spill_app');

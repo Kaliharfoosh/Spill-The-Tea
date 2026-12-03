@@ -51,6 +51,40 @@ test('no response and no column ever links a cup to its writer', async () => {
   assert.match(rows[0].author_tag, /^[0-9a-f]{64}$/, 'only an HMAC tag is stored');
 });
 
+test('cup creates and edits store ciphertext and a tampered served cup is omitted', async () => {
+  const original = 'First draft of the encryption demo';
+  const edited = 'Edited cup for the encryption demo';
+  const id = await newCup(original);
+  const readStored = async () => (await t.db.query('SELECT content_enc FROM posts WHERE id = $1', [id])).rows[0].content_enc;
+  const originalCiphertext = await readStored();
+  assert.match(originalCiphertext, /^v1:/);
+  assert.ok(!originalCiphertext.includes(original));
+  assert.equal((await t.call(`/api/cups/${id}`, {
+    method: 'PUT', cookie: spiller.cookie, body: { content: edited },
+  })).status, 204);
+  const editedCiphertext = await readStored();
+  assert.match(editedCiphertext, /^v1:/);
+  assert.ok(!editedCiphertext.includes(edited));
+  assert.notEqual(editedCiphertext, originalCiphertext);
+
+  const mine = await t.call('/api/cups/mine', { cookie: spiller.cookie });
+  const queue = await t.call('/api/queue', { cookie: moderator.cookie });
+  assert.equal(mine.body.find((cup) => cup.id === id).content, edited);
+  assert.equal(queue.body.find((cup) => cup.id === id).content, edited);
+  assert.equal((await post(`/api/cups/${id}/serve`, moderator.cookie)).status, 204);
+  const served = (await feed()).find((cup) => cup.id === id);
+  assert.equal(served.content, edited);
+  assert.equal(served.content_enc, undefined);
+
+  const parts = editedCiphertext.split(':');
+  parts[3] = (parts[3][0] === 'A' ? 'B' : 'A') + parts[3].slice(1);
+  await t.db.query('UPDATE posts SET content_enc = $2 WHERE id = $1', [id, parts.join(':')]);
+  const response = await t.call('/api/posts');
+  assert.equal(response.status, 200);
+  assert.ok(response.body.length > 0);
+  assert.ok(!response.body.some((cup) => cup.id === id));
+});
+
 test('a Spiller sees and edits only their own cups, and only while brewing (IDOR / moderation bypass)', async () => {
   const id = await newCup('first draft');
   const mine = (await t.call('/api/cups/mine', { cookie: spiller.cookie })).body;
