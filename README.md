@@ -65,6 +65,7 @@ backend/
   csrf.js                  X-Requested-With header required on every write (CSRF)
   google.js                Google OpenID Connect sign-in (PKCE, state, nonce)
   passwords.js             Admin password rules and bcrypt
+  mfa.js                   TOTP MFA: secrets, QR codes, checking codes (routes in routes/mfa.js)
   audit.js                 Audit log: logAudit()/audit() for Admin, Moderator and Verifier actions (append-only table)
   server.js                Local dev server (npm run dev); Vercel uses api/index.js instead
   log.js                   Safe logging (logSafe), request IDs, generic error replies

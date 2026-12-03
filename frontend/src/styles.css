@@ -203,3 +203,9 @@ h1 {
 .admin-table tr.muted td { color: var(--muted); }
 .admin-table select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 .admin-table code { font-size: 12.5px; }
+
+/* ---------- MFA (WP 3.1) ---------- */
+
+.qr { display: block; width: 200px; height: 200px; border-radius: 8px; background: #fff; padding: 8px; }
+.secret { display: inline-block; margin-top: 6px; font-size: 13px; letter-spacing: .08em; overflow-wrap: anywhere; }
+.notice-inline { margin: 0 0 10px; color: var(--ink); font-size: 14.5px; }

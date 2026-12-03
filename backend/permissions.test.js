@@ -163,7 +163,7 @@ before(async () => {
   app.use(requestId);
   app.use((req, res, next) => {
     const role = req.get('X-Test-Role');
-    if (role) req.user = { role };
+    if (role) req.user = { role, mfaPassed: true }; // as if the TOTP step was passed (WP 3.1)
     next();
   });
   const ok = (req, res) => res.json({ ok: true });
