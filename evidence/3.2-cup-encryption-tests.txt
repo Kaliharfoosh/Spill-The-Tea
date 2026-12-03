@@ -1,0 +1,20 @@
+WP 3.2 - Cup encryption at rest
+Verified 3 December 2026 on a disposable, in-memory PGlite database.
+
+Command: npm.cmd test
+Result: 217 passed, 0 failed, 2 skipped (external PostgreSQL required).
+
+The HTTP integration test created and edited a cup through the API, then
+queried posts.content_enc directly. Both values had the v1: ciphertext
+prefix and neither contained the submitted text. The owner and moderator
+could read the edited text, and the public feed returned it after approval.
+After the test altered the stored ciphertext, the public feed still
+returned 200 with readable cups and omitted the altered row.
+
+The schema tests verified encrypted seed content and upgraded an existing
+v4 cup with a reaction to v5. The test checked rollback on a missing key,
+preservation of the cup ID, status, author tag and reaction, removal of
+the plaintext column, and a safe repeat run.
+
+Command: npm.cmd run build
+Result: passed.
