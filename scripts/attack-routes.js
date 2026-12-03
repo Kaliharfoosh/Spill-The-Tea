@@ -15,6 +15,7 @@
 export const ROUTES = Object.freeze([
   // Everyone. The feed is public on purpose (anyone can read served cups), so it has no 401 check.
   { method: 'GET', path: '/api/posts', perm: 'cups:read', public: true },
+  { method: 'GET', path: '/api/stats', perm: 'cups:read' }, // WP 4.2: logged-in only
   { method: 'POST', path: '/api/cups/:id/reactions', perm: 'cups:react', body: { kind: 'hot' } },
   { method: 'POST', path: '/api/cups/:id/report', perm: 'cups:report', body: {} },
 
@@ -50,7 +51,7 @@ export const ROUTES = Object.freeze([
   { method: 'POST', path: '/api/admin/roles/sipper/revoke-sessions', perm: 'users:manage', body: {} },
   // Not built yet. The paths are proposed until their WP lands.
   { method: 'PUT', path: '/api/admin/settings', perm: 'settings:manage', body: {}, planned: 'no route yet' },
-  { method: 'GET', path: '/api/admin/inspect', perm: 'data:inspect', planned: 'WP 3.4' },
+  { method: 'GET', path: '/api/admin/inspect', perm: 'data:inspect' },
 ]);
 
 // Routes that must never exist, for any role (CLAUDE.md rule 1: no one can unmask a poster).

@@ -7,7 +7,8 @@
 //
 // Sessions come from env vars, one per role: SID_SIPPER, SID_SPILLER, SID_WITNESS, SID_VERIFIER,
 // SID_MODERATOR, SID_ADMIN. Each holds the value of that role's __Host-sid cookie:
-//   - locally, from scripts/test-sessions.js (comes once WP 2.1 lands);
+//   - locally, from scripts/attack-sessions.js (npm run test-sessions), which also prints
+//     SID_<ROLE>_NOMFA and SID_<ROLE>_PENDING for the MFA checks (WP 3.1);
 //   - on the live site, copied from the browser after signing in as that role.
 // A role with no SID_ variable is skipped and listed as SKIP. Cookie values are never printed.
 //
@@ -17,7 +18,7 @@
 // Only forbidden actions are sent, aimed at a cup id that doesn't exist, so nothing real changes.
 // Exit code 1 if anything fails, so CI or a pre-demo check can use it.
 
-import { ROLES, can } from '../backend/permissions.js';
+import { ROLES, PERMISSIONS, can, needsMfa } from '../backend/permissions.js';
 import { ROUTES, FORBIDDEN_ROUTES, LEAKY_KEYS, fillPath } from './attack-routes.js';
 
 const BASE = (process.argv[2] || process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -70,6 +71,41 @@ async function roleChecks() {
       const outcome = res.status === 403 ? 'PASS' : res.status === 404 ? notBuilt : 'FAIL';
       record(label, role, 403, res.status, outcome);
     }
+  }
+}
+
+// 1b. MFA (WP 3.1). Verifier, Moderator and Admin may use their extra powers only after the TOTP step.
+//   _NOMFA   = account with no MFA set up: every extra power -> 403 (requirePerm, 'mfa-required').
+//   _PENDING = MFA is on but this session never typed a code: even the Sipper base -> 403 (requireMfaStep).
+// Control: the same GET with the full SID_<ROLE> session must NOT be 403, which proves the refusals
+// above come from MFA and not from the role. Only GETs are used as controls, so nothing changes.
+async function mfaChecks() {
+  for (const role of ROLES.filter(needsMfa)) {
+    const NAME = role.toUpperCase();
+    const noMfa = process.env[`SID_${NAME}_NOMFA`];
+    const pending = process.env[`SID_${NAME}_PENDING`];
+    const full = sessionFor(role);
+
+    for (const route of ROUTES) {
+      if (route.insideRoute || !can(role, route.perm) || PERMISSIONS.sipper.includes(route.perm)) continue;
+      const path = fillPath(route.path);
+      const label = `MFA: ${route.method} ${route.path}`;
+      const notBuilt = route.planned ? `NOT BUILT (${route.planned})` : 'NOT BUILT';
+
+      if (!noMfa) { record(label, `${role} no MFA`, 403, '-', 'SKIP'); continue; }
+      const res = await send(route.method, path, { sid: noMfa, body: route.body });
+      record(label, `${role} no MFA`, 403, res.status, res.status === 403 ? 'PASS' : res.status === 404 ? notBuilt : 'FAIL');
+
+      if (route.method === 'GET' && full) {
+        const ok = await send('GET', path, { sid: full });
+        record(`${label} (control)`, `${role} with MFA`, 'not 403', ok.status, ok.status === 403 || ok.status === 401 ? 'FAIL' : ok.status === 404 ? notBuilt : 'PASS');
+      }
+    }
+
+    // A base action (report a cup) behind the gate: refused while the TOTP step is pending.
+    if (!pending) { record('MFA: step not done yet', role, 403, '-', 'SKIP'); continue; }
+    const res = await send('POST', fillPath('/api/cups/:id/report'), { sid: pending, body: {} });
+    record('MFA: POST /api/cups/:id/report, step not done', role, 403, res.status, res.status === 403 ? 'PASS' : 'FAIL');
   }
 }
 
@@ -166,12 +202,13 @@ function printTable() {
 
   const count = (o) => results.filter((r) => r.outcome.startsWith(o)).length;
   console.log(`\nPASS ${count('PASS')}  FAIL ${count('FAIL')}  NOT BUILT ${count('NOT BUILT')}  SKIP ${count('SKIP')}`);
-  if (count('SKIP')) console.log('SKIP = no SID_<ROLE> variable for that role.');
+  if (count('SKIP')) console.log('SKIP = no SID_<ROLE> (or SID_<ROLE>_NOMFA / _PENDING) variable. Run: npm run test-sessions');
   if (count('NOT BUILT')) console.log('NOT BUILT = the route answered 404; it lands with WP 2.1 / 2.2 / 2.4, or its path in scripts/attack-routes.js needs updating.');
   return count('FAIL') + count('NOT BUILT');
 }
 
 await roleChecks();
+await mfaChecks();
 await noUnmaskChecks();
 await feedChecks();
 await loginChecks();

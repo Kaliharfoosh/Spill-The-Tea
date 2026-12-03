@@ -219,6 +219,74 @@ function AuditLog({ changes = 0 }) {
   );
 }
 
+// Inspection console (WP 3.4): rows as the database stores them. The server decides what is shown
+// (backend/inspect.js): ciphertext is never decrypted, tags and hashes are shortened, and there are no
+// password hashes or session times. This page only draws the tables.
+const INSPECT_TABLES = [
+  ['users', 'Users'],
+  ['posts', 'Cups (posts)'],
+  ['reports', 'Reports'],
+  ['sessions', 'Sessions'],
+];
+
+function Cell({ value }) {
+  if (value === null || value === undefined) return <span className="hint">null</span>;
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  const text = String(value);
+  return /^v1:|…/.test(text) ? <code>{text}</code> : text;
+}
+
+function RawTable({ rows }) {
+  if (rows.length === 0) return <p className="notice">No rows.</p>;
+  const cols = Object.keys(rows[0]);
+  return (
+    <div className="table-scroll">
+      <table className="admin-table">
+        <thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>{cols.map((c) => <td key={c}><Cell value={row[c]} /></td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Inspect() {
+  const [view, setView] = useState(null);
+  const [error, setError] = useState(null);
+  const load = useCallback(() => {
+    api('/admin/inspect').then((v) => { setView(v); setError(null); }).catch((e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  return (
+    <section className="panel">
+      <h2 className="section-title">Inspect stored data</h2>
+      <p className="hint">
+        The newest rows exactly as the database stores them. Emails, student IDs, birth years, MFA secrets and
+        cup text are AES-256-GCM ciphertext; nothing here is decrypted, not even for the Admin.
+      </p>
+      {error && <p className="error">{error}</p>}
+      {view && (
+        <>
+          <p className={view.check.notEncrypted === 0 ? 'ok' : 'error'}>
+            {view.check.encryptedFields} encrypted fields checked, {view.check.notEncrypted} not in ciphertext form.
+          </p>
+          {INSPECT_TABLES.map(([key, label]) => (
+            <div key={key}>
+              <h3 className="hint">{label}</h3>
+              <RawTable rows={view[key]} />
+            </div>
+          ))}
+          <button className="btn small ghost" onClick={load}>Refresh</button>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function Admin({ can, me }) {
   const [changes, setChanges] = useState(0);
   const onChanged = useCallback(() => setChanges((n) => n + 1), []);
@@ -228,6 +296,7 @@ export default function Admin({ can, me }) {
       {can('users:manage') && <Users me={me} onChanged={onChanged} />}
       {can('users:manage') && <RevokeRole me={me} onChanged={onChanged} />}
       {can('audit:read') && <AuditLog changes={changes} />}
+      {can('data:inspect') && <Inspect />}
     </>
   );
 }
