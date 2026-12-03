@@ -15,6 +15,7 @@ import feedRoutes from './routes/feed.js';
 import cupRoutes from './routes/cups.js';
 import cronRoutes from './routes/cron.js';
 import adminRoutes from './routes/admin.js';
+import statsRoutes from './routes/stats.js';
 import mfaRoutes, { requireMfaStep } from './routes/mfa.js';
 
 const app = express();
@@ -62,6 +63,9 @@ app.use('/api', requireMfaStep);
 
 // Cups, moderation and verdicts: every route checks requirePerm() first (WP 2.2).
 app.use('/api', cupRoutes);
+
+// Campus stats: k-anonymous groups only, for any logged-in student (WP 4.2).
+app.use('/api', statsRoutes);
 
 // Admin console and audit log: Admin only, every route checks requirePerm() first (WP 2.4).
 app.use('/api', adminRoutes);

@@ -7,6 +7,7 @@ import Feed from './views/Feed.jsx';
 import Compose, { MyCups } from './views/Compose.jsx';
 import Queue from './views/Queue.jsx';
 import Admin from './views/Admin.jsx';
+import Stats from './views/Stats.jsx';
 import { MfaCode, MfaEnrol } from './views/Mfa.jsx';
 
 // Who is signed in: undefined while loading, null when signed out, else the /api/me answer.
@@ -49,6 +50,7 @@ export default function App() {
     ['feed', 'Feed', true],
     ['write', 'My cups', can('cups:create')],
     ['queue', 'Reports', can('queue:read')],
+    ['stats', 'Campus stats', can('cups:read')],
     ['admin', 'Admin', can('users:manage') || can('audit:read') || can('data:inspect')],
     ['account', 'Account', true],
   ].filter(([, , show]) => show);
@@ -95,8 +97,10 @@ export default function App() {
         <main className="feed"><MyCups /></main>
       ) : view === 'queue' && can('queue:read') ? (
         <main className="feed"><Queue /></main>
+      ) : view === 'stats' && can('cups:read') ? (
+        <main className="feed"><Stats /></main>
       ) : view === 'admin' && (can('users:manage') || can('audit:read') || can('data:inspect')) ? (
-        <main className="feed"><Admin can={can} /></main>
+        <main className="feed"><Admin can={can} me={me} /></main>
       ) : (
         <main className="feed">
           {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}

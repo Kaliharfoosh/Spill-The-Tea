@@ -12,9 +12,14 @@
 //
 // Keys come only from env vars (DATA_KEY, PEPPER), never the database or the repo.
 // Generate them with: node scripts/gen-keys.js
+//
+// Key versions (WP 5.2, key rotation). Every ciphertext starts with the version of the key that made
+// it ("v1:", "v2:" ...). DATA_KEY_VERSION says which version DATA_KEY is (1 if not set). During a
+// rotation, DATA_KEY_PREVIOUS holds the old key, so values still marked with the previous version
+// can be read while scripts/rotate-data-key.js re-encrypts them. New values always use DATA_KEY.
+// Steps: docs/key-rotation.md.
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
-const VERSION = 'v1'; // which key encrypted a value; lets a future rotation move v1 -> v2
 const ALGORITHM = 'aes-256-gcm';
 const KEY_BYTES = 32; // 256-bit key
 const IV_BYTES = 12; // 96-bit IV: the size GCM is designed for
@@ -52,18 +57,51 @@ function dataKey() {
   return key;
 }
 
+// The version number of DATA_KEY: a plain whole number, 1 when DATA_KEY_VERSION isn't set.
+function keyVersion() {
+  const raw = (process.env.DATA_KEY_VERSION ?? '1').trim() || '1';
+  if (!/^[1-9][0-9]{0,3}$/.test(raw)) throw new Error('DATA_KEY_VERSION must be a whole number such as 1 or 2');
+  return Number(raw);
+}
+
+// The label new values get, e.g. "v2". The rotation script uses it to find values still to re-encrypt.
+export function currentKeyVersion() {
+  return `v${keyVersion()}`;
+}
+
+// The key for a stored value's version: DATA_KEY for the current version, DATA_KEY_PREVIOUS (if set)
+// for the one before it, and nothing for anything else. Older keys are retired for good.
+function keyFor(label) {
+  const current = keyVersion();
+  const match = /^v([1-9][0-9]{0,3})$/.exec(label);
+  if (!match) return null;
+  const version = Number(match[1]);
+  if (version === current) return dataKey();
+  if (version === current - 1) return previousKey();
+  return null;
+}
+
+// The old key during a rotation, or null when DATA_KEY_PREVIOUS isn't set.
+function previousKey() {
+  if (!process.env.DATA_KEY_PREVIOUS) return null;
+  const old = loadKey('DATA_KEY_PREVIOUS');
+  if (old.equals(loadKey('PEPPER'))) throw new Error('DATA_KEY_PREVIOUS and PEPPER must be different keys');
+  return old;
+}
+
 // ---------- encryption at rest ----------
 
 // AES-256-GCM with a fresh random IV every call. Returns one string that fits a TEXT column:
-//   v1:<iv>:<tag>:<ciphertext>   (base64 parts)
+//   v1:<iv>:<tag>:<ciphertext>   (base64 parts; v1 is the key version, see currentKeyVersion)
 // GCM gives confidentiality and integrity: the tag makes decrypt() refuse changed data.
 export function encrypt(plaintext) {
   if (typeof plaintext !== 'string') throw new TypeError('encrypt() takes a string');
   const iv = randomBytes(IV_BYTES); // never reuse an IV with the same key: GCM breaks if you do
+  const version = currentKeyVersion();
   const cipher = createCipheriv(ALGORITHM, dataKey(), iv, { authTagLength: TAG_BYTES });
   const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
-  return [VERSION, iv.toString('base64'), tag.toString('base64'), ciphertext.toString('base64')].join(':');
+  return [version, iv.toString('base64'), tag.toString('base64'), ciphertext.toString('base64')].join(':');
 }
 
 // Reverses encrypt(). Throws if the value was changed, was cut short, or was encrypted with
@@ -72,11 +110,16 @@ export function encrypt(plaintext) {
 export class DecryptionError extends Error {}
 
 export function decrypt(payload) {
-  const key = dataKey(); // a missing key is a setup error and keeps its own clear message
+  // Setup errors (a missing or bad key, a bad version number) keep their own clear message.
+  dataKey();
+  keyVersion();
+  previousKey();
   try {
     if (typeof payload !== 'string') throw new Error('not a string');
     const parts = payload.split(':');
-    if (parts.length !== 4 || parts[0] !== VERSION) throw new Error('bad format');
+    if (parts.length !== 4) throw new Error('bad format');
+    const key = keyFor(parts[0]); // unknown or retired version: refused like any other bad value
+    if (!key) throw new Error('no key for this version');
     const iv = fromBase64(parts[1], 'iv');
     const tag = fromBase64(parts[2], 'tag');
     const ciphertext = fromBase64(parts[3], 'ciphertext');

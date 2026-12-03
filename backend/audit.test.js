@@ -64,6 +64,18 @@ test('a target that is not "user:<id>" or "cup:<id>" is refused', async () => {
   assert.equal(db.calls.length, 0);
 });
 
+test('role-wide runbook actions take a role target, and only a real role (WP 5.2)', async () => {
+  const db = fakeDb();
+  await logAudit({ actorId: 1, action: 'sessions.revoked.role', target: 'role:moderator' }, db);
+  assert.deepEqual(db.calls[0].params, [1, 'sessions.revoked.role', 'role:moderator', null]);
+  for (const target of ['role:unmask', 'role:Admin', 'role:', 'role:moderator;x', 'user:5']) {
+    await assert.rejects(logAudit({ actorId: 1, action: 'sessions.revoked.role', target }, db), TypeError, target);
+  }
+  await assert.rejects(logAudit({ actorId: 1, action: 'sessions.revoked', target: 'role:sipper' }, db), /needs a user target/);
+  await assert.rejects(logAudit({ actorId: 1, action: 'mfa.reset', target: 'role:sipper' }, db), /needs a user target/);
+  assert.equal(db.calls.length, 1);
+});
+
 test('each action only takes its own kind of target', async () => {
   const db = fakeDb();
   await assert.rejects(logAudit({ actorId: 1, action: 'cup.drain', target: 'user:5' }, db), /needs a cup target/);
