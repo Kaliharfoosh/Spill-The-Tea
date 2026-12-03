@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestApp } from './testApp.js';
+import { startSession, SESSION_COOKIE } from './session.js';
 
 let t;
 let spiller, otherSpiller, sipper, witness, verifier, moderator;
@@ -152,7 +153,7 @@ test('each role is refused what it does not have (401 logged out, 403 otherwise)
   }
 });
 
-test('promote: a Moderator can make a Sipper a Witness, and nothing else', async () => {
+test('witness promotion only changes a Sipper to Witness', async () => {
   const target = await t.makeUser('sipper');
   const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
   const { rows: [{ handle: vHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
@@ -165,4 +166,21 @@ test('promote: a Moderator can make a Sipper a Witness, and nothing else', async
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401, 'old session ended on role change');
   const { rows } = await t.db.query('SELECT role FROM users WHERE id = $1', [target.id]);
   assert.equal(rows[0].role, 'witness');
+});
+
+test('a Moderator can grant a Sipper posting access without changing other roles', async () => {
+  const target = await t.makeUser('sipper');
+  const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
+  const { rows: [{ handle: verifierHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
+  const route = '/api/users/grant-posting';
+  const cup = { content: 'A post from the new Spiller.' };
+
+  assert.equal((await post('/api/cups', target.cookie, cup)).status, 403);
+  assert.equal((await post(route, sipper.cookie, { handle })).status, 403);
+  assert.equal((await post(route, moderator.cookie, { handle: verifierHandle })).status, 403);
+  assert.equal((await post(route, moderator.cookie, { handle, role: 'moderator' })).status, 400);
+  assert.equal((await post(route, moderator.cookie, { handle })).status, 204);
+  assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
+  const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;
+  assert.equal((await post('/api/cups', cookie, cup)).status, 201);
 });

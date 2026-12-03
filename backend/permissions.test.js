@@ -23,6 +23,7 @@ const EXPECTED = {
   'cups:moderate':         ['moderator'],
   'reports:resolve':       ['moderator'],
   'users:promote-witness': ['moderator', 'admin'],
+  'users:grant-posting': ['moderator'],
   'users:manage':          ['admin'],
   'audit:read':            ['admin'],
   'settings:manage':       ['admin'],

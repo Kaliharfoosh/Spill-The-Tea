@@ -19,7 +19,7 @@
 import { Router } from 'express';
 import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
-import { createCup, editCup, idParams, noBody, noQuery, promoteWitness, reaction, verdict } from '../schemas.js';
+import { createCup, editCup, idParams, noBody, noQuery, roleTarget, reaction, verdict } from '../schemas.js';
 import { can, requirePerm } from '../permissions.js';
 import { authorTag, reactionTag, reporterTag, safeEqual } from '../crypto.js';
 import { endAllSessions } from '../session.js';
@@ -253,11 +253,11 @@ router.post(
 // Promote a Sipper to Witness. requirePerm checks [current role, new role] against ROLE_CHANGES, so a
 // Moderator can't use this to demote a Verifier or touch an Admin (threat E2).
 function targetHandle(req) {
-  const parsed = promoteWitness.safeParse(req.body ?? {});
+  const parsed = roleTarget.safeParse(req.body ?? {});
   return parsed.success ? parsed.data.handle : null;
 }
 async function roleOf(req) {
-  const handle = targetHandle(req);
+  const handle = req.valid?.body?.handle ?? targetHandle(req);
   if (!handle) return undefined;
   const { rows } = await query('SELECT role FROM users WHERE handle = $1 AND NOT disabled', [handle]);
   return rows[0]?.role;
@@ -266,7 +266,7 @@ async function roleOf(req) {
 router.post(
   '/users/promote-witness',
   requirePerm('users:promote-witness', { roleOf, newRoleOf: () => 'witness' }),
-  validate({ query: noQuery, body: promoteWitness }),
+  validate({ query: noQuery, body: roleTarget }),
   async (req, res) => {
     const { rows: [user] } = await query(
       `UPDATE users SET role = 'witness' WHERE handle = $1 AND role = 'sipper' RETURNING id`,
@@ -277,6 +277,23 @@ router.post(
     // role (ASVS-SESS-01).
     await endAllSessions(user.id);
     logSafe('role.changed', { requestId: req.id, actorId: req.user.id, target: `user:${user.id}`, from: 'sipper', to: 'witness' });
+    res.status(204).end();
+  },
+);
+
+router.post(
+  '/users/grant-posting',
+  validate({ query: noQuery, body: roleTarget }),
+  requirePerm('users:grant-posting', { roleOf, newRoleOf: () => 'spiller' }),
+  async (req, res) => {
+    // Change the role and invalidate old sessions together.
+    const { rows: [user] } = await query(
+      `UPDATE users SET role = 'spiller', session_version = session_version + 1
+       WHERE handle = $1 AND role = 'sipper' AND NOT disabled RETURNING id`,
+      [req.valid.body.handle],
+    );
+    if (!user) return notFound(req, res);
+    logSafe('role.changed', { requestId: req.id, actorId: req.user.id, target: `user:${user.id}`, from: 'sipper', to: 'spiller' });
     res.status(204).end();
   },
 );

@@ -34,16 +34,16 @@ function QueuedCup({ cup, onChange }) {
   );
 }
 
-// Promote a Sipper to Witness by handle. The API refuses anyone who isn't currently a Sipper.
-function Promote() {
+// Promote a Sipper by handle. The API checks the transition.
+function Promote({ path, role, title, button }) {
   const [handle, setHandle] = useState('');
   const [message, setMessage] = useState(null);
 
   async function submit(event) {
     event.preventDefault();
     try {
-      await api('/users/promote-witness', { method: 'POST', body: { handle } });
-      setMessage({ ok: true, text: `${handle} is now a Witness.` });
+      await api(path, { method: 'POST', body: { handle } });
+      setMessage({ ok: true, text: `${handle} is now a ${role}.` });
       setHandle('');
     } catch (e) {
       setMessage({ ok: false, text: e.status === 404 ? 'No Sipper with that handle.' : e.message });
@@ -52,14 +52,14 @@ function Promote() {
 
   return (
     <section className="panel">
-      <h2 className="section-title">Promote a Sipper to Witness</h2>
+      <h2 className="section-title">{title}</h2>
       <form className="form" onSubmit={submit}>
         <label>
           Handle
           <input value={handle} onChange={(e) => setHandle(e.target.value)} required maxLength={32} placeholder="tea_1a2b3c4d5e" />
         </label>
         {message && <p className={message.ok ? 'ok' : 'error'}>{message.text}</p>}
-        <button className="btn">Promote</button>
+        <button className="btn">{button}</button>
       </form>
     </section>
   );
@@ -77,7 +77,8 @@ export default function Queue() {
       <h2 className="section-title">Moderation queue</h2>
       {cups?.length === 0 && <p className="notice">Nothing brewing and no open reports.</p>}
       {cups?.map((cup) => <QueuedCup key={cup.id} cup={cup} onChange={load} />)}
-      <Promote />
+      <Promote path="/users/grant-posting" role="Spiller" title="Grant posting access" button="Grant access" />
+      <Promote path="/users/promote-witness" role="Witness" title="Promote a Sipper to Witness" button="Promote" />
     </>
   );
 }

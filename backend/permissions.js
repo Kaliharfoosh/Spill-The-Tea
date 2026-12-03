@@ -21,7 +21,7 @@ export const PERMISSIONS = Object.freeze({
   spiller: Object.freeze([...BASE, 'cups:create', 'cups:edit-own', 'cups:delete-own']),
   witness: Object.freeze([...BASE, 'reactions:witness']),
   verifier: Object.freeze([...BASE, 'cups:verdict']),
-  moderator: Object.freeze([...BASE, 'queue:read', 'cups:moderate', 'reports:resolve', 'users:promote-witness']),
+  moderator: Object.freeze([...BASE, 'queue:read', 'cups:moderate', 'reports:resolve', 'users:promote-witness', 'users:grant-posting']),
   admin: Object.freeze([
     ...BASE,
     'users:promote-witness',
@@ -60,9 +60,10 @@ export const STATUS_CHANGES = Object.freeze({
 // to turn one into the other. So nobody can be made Admin, or stop being Admin, through the app.
 const STUDENT_ROLES = ROLES.filter((r) => r !== 'admin');
 export const ROLE_CHANGES = Object.freeze({
-  // A Moderator can only promote a Sipper to Witness. Without the "from" check, "promote to Witness"
+  // Moderator promotions start from Sipper. Without the "from" check, "promote to Witness"
   // aimed at a Verifier or a Moderator would quietly demote them (threat E2).
   'users:promote-witness': Object.freeze([['sipper', 'witness']]),
+  'users:grant-posting': Object.freeze([['sipper', 'spiller']]),
   // An Admin can move a student between any two student roles.
   'users:manage': Object.freeze(
     STUDENT_ROLES.flatMap((from) => STUDENT_ROLES.filter((to) => to !== from).map((to) => Object.freeze([from, to]))),
@@ -113,9 +114,10 @@ export function requirePerm(perm, { to, statusOf, roleOf, newRoleOf } = {}) {
   if (to !== undefined && typeof statusOf !== 'function') {
     throw new Error(`requirePerm('${perm}'): a status change needs a statusOf(req) function`);
   }
-  // users:promote-witness does nothing but change a role, so it always needs the role check.
+  // Promotion permissions always need the role check.
   // users:manage also covers non-role actions (disabling an account), so there the route opts in.
-  const roleChange = perm === 'users:promote-witness' || roleOf !== undefined || newRoleOf !== undefined;
+  const isPromotion = perm === 'users:promote-witness' || perm === 'users:grant-posting';
+  const roleChange = isPromotion || roleOf !== undefined || newRoleOf !== undefined;
   if (roleChange && (typeof roleOf !== 'function' || typeof newRoleOf !== 'function')) {
     throw new Error(`requirePerm('${perm}'): a role change needs roleOf(req) and newRoleOf(req) functions`);
   }
