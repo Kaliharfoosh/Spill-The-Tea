@@ -59,12 +59,13 @@ api/index.js               Vercel serverless entry (wraps the Express app); must
 vercel.json                Vercel build, security headers for the page, 10 s function limit
 backend/
   app.js                   Express API: middleware order and route mounting
-  routes/                  feed (public), account + auth + google (sign-in), cups (WP 2.2), cron
+  routes/                  feed (public), account + auth + google (sign-in), cups (WP 2.2), admin (WP 2.4), cron
   permissions.js           The permission matrix and requirePerm() (every access check)
   session.js               __Host-sid sessions: hashed tokens, 30 min idle / 12 h absolute
   csrf.js                  X-Requested-With header required on every write (CSRF)
   google.js                Google OpenID Connect sign-in (PKCE, state, nonce)
   passwords.js             Admin password rules and bcrypt
+  audit.js                 Audit log: logAudit()/audit() for Admin, Moderator and Verifier actions (append-only table)
   server.js                Local dev server (npm run dev); Vercel uses api/index.js instead
   log.js                   Safe logging (logSafe), request IDs, generic error replies
   securityHeaders.js       Security headers for API answers (the page gets the same via vercel.json)
