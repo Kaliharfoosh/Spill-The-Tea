@@ -19,6 +19,7 @@ import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { idParams, noBody, noQuery } from '../schemas.js';
 import { requirePerm } from '../permissions.js';
+import { throttle } from '../rateLimit.js';
 import { authorTag, safeEqual, witnessTag } from '../crypto.js';
 import { logSafe, publicMessage } from '../log.js';
 
@@ -27,6 +28,7 @@ const router = Router();
 router.post(
   '/cups/:id/witness',
   requirePerm('cups:react'),
+  throttle('cups-react'), // shares the reaction budget: both are one-tap marks
   validate({ params: idParams, query: noQuery, body: noBody }),
   async (req, res) => {
     const { id } = req.valid.params;

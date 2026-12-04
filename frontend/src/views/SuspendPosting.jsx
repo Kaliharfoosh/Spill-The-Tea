@@ -6,10 +6,11 @@ export default function SuspendPosting({ handle }) {
   const [result, setResult] = useState(null);
 
   async function suspend() {
-    if (!window.confirm(`Suspend posting for ${handle}?`)) return;
     setBusy(true);
     try {
-      if (!(await apiWithFreshMfa('/users/revoke-posting', { method: 'POST', body: { handle } }))) return;
+      if (!(await apiWithFreshMfa('/users/revoke-posting', { method: 'POST', body: { handle } }, {
+        title: `Suspend posting for ${handle}?`, detail: 'They become a Sipper: they can still read, react and report.', confirmLabel: 'Suspend', danger: true,
+      }))) return;
       setResult({ text: `${handle} is now a Sipper.`, ok: true });
     } catch (err) {
       setResult({ text: err.message, ok: false });

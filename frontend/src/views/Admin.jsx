@@ -17,14 +17,11 @@ function UserRow({ user, me, onChange, setMessage }) {
   const editable = user.role !== 'admin' && !user.disabled;
   const isMe = user.handle === me?.handle;
 
-  async function act(path, body, done, stepUp = false) {
+  // Every account action needs a fresh authenticator code (step-up, checked by the server). The
+  // StepUpDialog shows what is about to happen and asks for the code in one step.
+  async function act(path, body, done, dialog) {
     try {
-      const options = { method: 'POST', body };
-      if (stepUp) {
-        if (!(await apiWithFreshMfa(path, options))) return;
-      } else {
-        await api(path, options);
-      }
+      if (!(await apiWithFreshMfa(path, { method: 'POST', body }, dialog))) return; // cancelled
       setMessage({ ok: true, text: done });
       onChange();
     } catch (e) {
@@ -32,15 +29,39 @@ function UserRow({ user, me, onChange, setMessage }) {
     }
   }
 
-  // Runbook tools (WP 5.2). Both sign the user out everywhere, so each asks first.
-  const resetMfa = () =>
-    window.confirm(`Reset MFA for ${user.handle}? Their authenticator stops working, they are signed out, and they must scan a new QR code.`)
-    && act(`/admin/users/${user.id}/mfa-reset`, undefined, `MFA reset for ${user.handle}. They are signed out.`, true);
-  const revoke = () =>
-    window.confirm(isMe ? 'Sign yourself out on every device, including this one?' : `Sign ${user.handle} out on every device?`)
-    && (isMe
-      ? api(`/admin/users/${user.id}/revoke-sessions`, { method: 'POST' }).finally(() => window.location.reload())
-      : act(`/admin/users/${user.id}/revoke-sessions`, undefined, `${user.handle} is signed out everywhere.`));
+  // Runbook tools (WP 5.2). Both sign the user out everywhere.
+  const resetMfa = () => act(`/admin/users/${user.id}/mfa-reset`, undefined, `MFA reset for ${user.handle}. They are signed out.`, {
+    title: `Reset MFA for ${user.handle}?`,
+    detail: 'Their authenticator stops working, they are signed out, and they must scan a new QR code.',
+    confirmLabel: 'Reset MFA',
+    danger: true,
+  });
+  const revoke = async () => {
+    const path = `/admin/users/${user.id}/revoke-sessions`;
+    const dialog = {
+      title: isMe ? 'Sign yourself out everywhere?' : `Sign ${user.handle} out everywhere?`,
+      detail: isMe ? 'Every session ends, including this one. You will need to sign in again.' : 'Every session on every device ends now.',
+      confirmLabel: 'Sign out',
+      danger: true,
+    };
+    if (!isMe) return act(path, undefined, `${user.handle} is signed out everywhere.`, dialog);
+    try {
+      if (await apiWithFreshMfa(path, { method: 'POST' }, dialog)) window.location.reload();
+    } catch (e) {
+      setMessage({ ok: false, text: e.message });
+    }
+  };
+  const disable = () => act(`/admin/users/${user.id}/disable`, undefined, `${user.handle} is disabled.`, {
+    title: `Disable ${user.handle}?`,
+    detail: "They are signed out and can't sign in again.",
+    confirmLabel: 'Disable account',
+    danger: true,
+  });
+  const changeRole = (role) => act(`/users/${user.id}/role`, { role }, `${user.handle} is now a ${ROLE_NAMES[role]}.`, {
+    title: `Make ${user.handle} a ${ROLE_NAMES[role]}?`,
+    detail: 'They will be signed out and sign in again with the new role.',
+    confirmLabel: 'Change role',
+  });
 
   return (
     <tr className={user.disabled ? 'muted' : undefined}>
@@ -50,12 +71,7 @@ function UserRow({ user, me, onChange, setMessage }) {
           <select
             value={user.role}
             aria-label={`Role for ${user.handle}`}
-            onChange={(e) => {
-              const role = e.target.value;
-              if (window.confirm(`Make ${user.handle} a ${ROLE_NAMES[role]}? They will be signed out.`)) {
-                act(`/users/${user.id}/role`, { role }, `${user.handle} is now a ${ROLE_NAMES[role]}.`, true);
-              }
-            }}
+            onChange={(e) => changeRole(e.target.value)}
           >
             {STUDENT_ROLES.map((role) => <option key={role} value={role}>{ROLE_NAMES[role]}</option>)}
           </select>
@@ -68,8 +84,7 @@ function UserRow({ user, me, onChange, setMessage }) {
         {user.disabled ? 'Disabled' : editable ? (
           <button
             className="btn small ghost"
-            onClick={() => window.confirm(`Disable ${user.handle}? They are signed out and can't sign in again.`)
-              && act(`/admin/users/${user.id}/disable`, undefined, `${user.handle} is disabled.`)}
+            onClick={disable}
           >
             Disable
           </button>
@@ -121,9 +136,15 @@ function RevokeRole({ me, onChanged }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (!window.confirm(`Sign out every ${ROLE_NAMES[role]} on every device?${role === me?.role ? ' This includes you.' : ''}`)) return;
     try {
-      const { signedOut } = await api(`/admin/roles/${role}/revoke-sessions`, { method: 'POST' });
+      const result = await apiWithFreshMfa(`/admin/roles/${role}/revoke-sessions`, { method: 'POST' }, {
+        title: `Sign out every ${ROLE_NAMES[role]}?`,
+        detail: `Everyone with this role is signed out on every device.${role === me?.role ? ' This includes you.' : ''}`,
+        confirmLabel: 'Sign everyone out',
+        danger: true,
+      });
+      if (!result) return; // cancelled
+      const { signedOut } = result;
       if (role === me?.role) return window.location.reload();
       setMessage({ ok: true, text: `${signedOut} ${ROLE_NAMES[role]} account(s) signed out.` });
       onChanged?.();

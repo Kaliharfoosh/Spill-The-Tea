@@ -9,6 +9,7 @@ import Queue from './views/Queue.jsx';
 import Admin from './views/Admin.jsx';
 import Stats from './views/Stats.jsx';
 import { MfaCode, MfaEnrol } from './views/Mfa.jsx';
+import StepUpDialog from './views/StepUpDialog.jsx';
 import { Decor, Hero, Icon, Pic } from './views/Zine.jsx';
 
 // Who is signed in: undefined while loading, null when signed out, else the /api/me answer.
@@ -230,6 +231,7 @@ export default function App() {
       </header>
 
       {screen}
+      <StepUpDialog />
 
       <footer className="foot">
         BUE · Data Privacy 26CSCN26H · a privacy-hardened mini-application

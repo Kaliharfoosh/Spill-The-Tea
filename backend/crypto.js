@@ -178,6 +178,13 @@ export function witnessTag(userId, postId) {
   return tag('witness', idText(userId, 'userId'), idText(postId, 'postId'));
 }
 
+// The key of a write throttle row in rate_limits (backend/rateLimit.js throttle()). An HMAC, not
+// "cups:user:42": a row saying "user 42 posted at 14:05" next to a cup posted at 14:00 would help
+// unmask its writer (threat I2). Without PEPPER the tag can't be linked back to the user.
+export function throttleTag(scope, userId) {
+  return tag('throttle', scope, idText(userId, 'userId'));
+}
+
 // Encrypted emails use a random IV, so the same email encrypts differently every time and the
 // database can't spot a duplicate. This HMAC of the normalised email is stored beside it in a
 // UNIQUE column: equal emails give equal indexes, but the index can't be turned back into an email.

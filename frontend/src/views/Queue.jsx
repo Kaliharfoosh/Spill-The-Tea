@@ -44,7 +44,7 @@ function ChangeRole({ path, role, title, button }) {
   async function submit(event) {
     event.preventDefault();
     try {
-      if (!(await apiWithFreshMfa(path, { method: 'POST', body: { handle } }))) return;
+      if (!(await apiWithFreshMfa(path, { method: 'POST', body: { handle } }, { title: `${title}: ${handle}`, confirmLabel: button }))) return;
       setMessage({ ok: true, text: `${handle} is now a ${role}.` });
       setHandle('');
     } catch (e) {
