@@ -1,0 +1,15 @@
+WP 3.3 — Neon pooler TLS probe, 2026-12-04
+Source: Habiba's Windows PowerShell output. Relevant lines reproduced below.
+OpenSSL arguments included -starttls postgres, -tls1_3, -groups X25519MLKEM768,
+-verify_hostname, -verify_return_error and a CA bundle exported from Node.js.
+
+CONNECTION ESTABLISHED
+Protocol version: TLSv1.3
+Ciphersuite: TLS_AES_256_GCM_SHA384
+Peer certificate: CN=*.c-7.eu-central-1.aws.neon.tech
+Hash used: SHA512
+Signature type: rsa_pss_rsae_sha512
+Verification: OK
+Verified peername: *.c-7.eu-central-1.aws.neon.tech
+Negotiated TLS1.3 group: X25519MLKEM768
+DONE
