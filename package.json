@@ -17,6 +17,7 @@
     "inspect": "node --env-file-if-exists=.env scripts/inspect.js",
     "load-stats": "node --env-file-if-exists=.env scripts/load-stats.js",
     "tls-check": "node --env-file-if-exists=.env scripts/tls-check.js",
+    "pq-bench": "node --env-file-if-exists=.env scripts/pq-bench.js",
     "test-sessions": "node --env-file-if-exists=.env scripts/attack-sessions.js",
     "attack": "node scripts/attack.mjs",
     "test": "node --test"
