@@ -12,10 +12,11 @@ Browser → padlock → certificate. Screenshot saved as `evidence/tls-certifica
 
 | Field | Value |
 |-------|-------|
-| Issued to | *(fill in)* |
-| Issued by | *(fill in)* |
-| Valid until | *(fill in)* |
-| Protocol | *(fill in, e.g. TLS 1.3, from the browser's Security panel)* |
+| Issued to | `*.vercel.app` (wildcard, covers `spill-the-tea-jet.vercel.app`) |
+| Issued by | WR1, Google Trust Services |
+| Valid until | 29 Jan 2027 (issued 31 Oct 2026; Vercel renews it automatically) |
+| Protocol | TLS 1.3 |
+| Key exchange | `X25519MLKEM768` (hybrid post-quantum), shown in Chrome DevTools → Security → Connection (`evidence/3.3-browser-pqc.png`) and by `npm run tls-check` (section 7) |
 
 ## 2. HTTP is redirected to HTTPS
 
@@ -73,7 +74,9 @@ The local handshake check used the effective node-postgres settings. It verified
 
 After deployment, open `/api/health` and record the `200` response with `{"ok":true,"database":"neon"}` and the `db.tls.hybrid-verified` entry from the same deployment's runtime logs. The app applies the same database TLS policy in Preview and Production. Use an isolated database for Preview if running the app there.
 
-Preview result (4 Dec 2026, deployment `dpl_2D2QGNL1919GJV1WiV3VnFSaDBQn`, branch `habiba`, Node 24 in `fra1`): `/api/health` returned `200` with `{"ok":true,"database":"neon"}`, and the runtime log for that request shows `db.tls.hybrid-verified` with `TLSv1.3` and `X25519MLKEM768`. Preview currently shares the Neon database with Production; the health check only connects and checks the schema. See `evidence/3.3-preview-hybrid-tls.txt`. The Production check is still to be recorded after the merge.
+Preview result (4 Dec 2026, deployment `dpl_2D2QGNL1919GJV1WiV3VnFSaDBQn`, branch `habiba`, Node 24 in `fra1`): `/api/health` returned `200` with `{"ok":true,"database":"neon"}`, and the runtime log for that request shows `db.tls.hybrid-verified` with `TLSv1.3` and `X25519MLKEM768`. Preview currently shares the Neon database with Production; the health check only connects and checks the schema. See `evidence/3.3-preview-hybrid-tls.txt`.
+
+Production result (4 Dec 2026, deployment `dpl_2FsxfAxW8v8xnAfFvFgvCLFWR78F`, `main` at `dea7bef` after PR #36, Node 24): `/api/health` on `spill-the-tea-jet.vercel.app` returned `200` with `{"ok":true,"database":"neon"}`, and its runtime log shows `db.tls.hybrid-verified` with `TLSv1.3` and `X25519MLKEM768`. Feed requests (`/api/posts`) on the same deployment logged the same event. See `evidence/3.3-production-hybrid-tls.txt`.
 
 Node.js version on Vercel (project `spill-the-tea`, 4 Dec 2026): the dashboard setting was **26.x** and was changed to **24.x** to match `engines.node` (`24.x`) in `package.json` and CI. The production deployment that was live at the time was built on 26.x; the next deployment builds on 24.x. Node 24 and 26 both ship OpenSSL 3.5+, so both support `X25519MLKEM768`.
 
@@ -84,6 +87,32 @@ Browser → developer tools → **Application → Cookies**: `__Host-sid` must b
 *(Result: fill in once login exists)*
 
 ---
+
+## 7. Post-quantum hybrid key exchange (X25519MLKEM768)
+
+**Threat:** harvest now, decrypt later (threat model I10). Someone records encrypted traffic today and decrypts it once a quantum computer can break X25519.
+
+**Control:** in the TLS 1.3 handshake both sides run X25519 and ML-KEM-768 (FIPS 203) and combine the two secrets, so an attacker has to break both. The TLS group is `X25519MLKEM768`.
+
+| Hop | Who sets TLS | Result |
+|-----|--------------|--------|
+| Browser → Vercel | Vercel (on by default) | TLS 1.3, `X25519MLKEM768` |
+| App → Neon | Us, `backend/tlsPolicy.js` | TLS 1.3 only, `X25519MLKEM768` is the only group offered, certificate checked; logs `db.tls.hybrid-verified` (section 5) |
+| App → Google sign-in | Google | TLS 1.3, `X25519MLKEM768` |
+
+Re-run the probe any time (also live in the demo):
+
+```
+npm run tls-check
+```
+
+It offers only the hybrid group, so a successful handshake proves the server used it (Node can't report the group directly). The Neon line runs only when `DATABASE_URL` is set, uses the app's own `poolOptions()`, and prints only the end of the host name. Output from 4 Dec 2026 is in `evidence/3.3-tls-check.txt`.
+
+**Speed:** measured from this PC, the hybrid handshake took the same time as classical X25519 (within noise). Opening a database connection costs about 6 round trips; reusing one costs none, so the pool keeps idle connections for 60 s instead of 10 s (`IDLE_TIMEOUT_MS` in `backend/db/connection.js`).
+
+**Limitations:**
+- Vercel still accepts TLS 1.2 and classical X25519 for old browsers, and we can't turn that off. Those visitors get classical key exchange (threat model RR9).
+- Certificates are still classical (RSA). That is acceptable: forging a signature later can't decrypt a recording. Post-quantum certificates are not yet usable in browsers.
 
 ## Known limitation
 

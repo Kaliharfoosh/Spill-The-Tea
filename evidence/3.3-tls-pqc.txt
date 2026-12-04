@@ -11,3 +11,8 @@ PASS: TLS handshake rejected a classical-only server
 The live Neon pooler evidence is in 3.3-neon-pqc-openssl.txt. The Node.js
 TLS-only probe to Neon could not resolve the endpoint in the local sandbox.
 The deployed application's database connection has not been verified.
+
+Update 2026-12-04: the deployed application's database connection has since been
+verified on Preview and Production. See 3.3-preview-hybrid-tls.txt and
+3.3-production-hybrid-tls.txt. The Node.js probe to Neon now passes from this PC
+(npm run tls-check, see 3.3-tls-check.txt).
