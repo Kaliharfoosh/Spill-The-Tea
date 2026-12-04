@@ -92,7 +92,8 @@ T1 is the attacker the design is built against. T5 is limited to the three of us
 | I2 | **Timing correlation:** match a cup's exact time with who was logged in | T1 | A1 | 2 | 3 | **6** | `created_at` stored rounded to the hour; fuzzy labels to clients; inspect view hides session times | 1.3, 3.4 |
 | I3 | Audit or server logs reveal the author, reporter or secrets | T1, T5 | A1, A7 | 2 | 3 | **6** | Cup events carry no actor; report events no reporter; `logSafe` drops secrets; safe errors | 1.5, 2.6 |
 | I4 | Database thief reads emails, IDs, content, "About you" data | T3 | A2–A4, A6, A12 | 2 | 3 | **6** | AES-256-GCM at rest, keys only in env vars, separate identity and content keys | 1.4, 1.11, 3.2 |
-| I5 | Sniffer reads traffic | T4 | All | 1 | 3 | 3 | HTTPS + HSTS (2 years), TLS 1.2+, Neon TLS with certificate check | 3.3 |
+| I5 | Sniffer reads traffic | T4 | All | 1 | 3 | 3 | HTTPS + HSTS (2 years); browser → Vercel TLS 1.3 (Vercel still allows 1.2 for old browsers); app → Neon TLS 1.3 only, certificate and hostname checked (`backend/tlsPolicy.js`) | 3.3 |
+| I10 | **Harvest now, decrypt later:** traffic recorded today is decrypted years later by a quantum computer that breaks X25519 | T4 (well-funded, patient) | A1–A4, A9 | 1 | 3 | 3 | Hybrid post-quantum key exchange `X25519MLKEM768` (X25519 + ML-KEM-768, FIPS 203). Browser → Vercel: on by default (Vercel). App → Neon: the **only** group our client offers, so a classical fallback fails instead of connecting; each connection logs `db.tls.hybrid-verified`. Verified on Preview and Production, 4 Dec 2026 (`evidence/3.3-*-hybrid-tls.txt`). Certificates stay classical; that is fine, because forging a signature later can't decrypt a recording | 3.3 |
 | I6 | Find out who reported or reacted to a cup | T1 | A7 | 2 | 2 | 4 | Reporter and reaction tags are HMACs, never ids | 1.4, 3.2 |
 | I7 | Re-identify a real student from campus stats and learn their role (e.g. that they are a Spiller) | T1, T7 | A10, A12 | 2 | 3 | **6** | Role is the sensitive value; post counts are never exported, since that would link posts to people. Attributes opt-in and encrypted; only the anonymised table leaves the database; k ≥ 5, loader refuses files that fail, homogeneity check, one export per hour | 4.1, 4.2, 4.4 |
 | I7b | "About you" data kept without consent, or not erased when consent is withdrawn | Us | A12 | 1 | 3 | 3 | The schema refuses faculty, year and gender without consent; withdrawing consent erases them (Law 151/2020) | 1.3, 4.2 |
@@ -141,6 +142,7 @@ Score 6 or more: **E1 (9)**, then S1, T-4, I1, I2, I3, I4, I7, E2, E5, E6 (each 
 | RR6 | Photo metadata (EXIF) | Controlled by **not having uploads**, unless the stretch goal is built |
 | RR7 | Too few students opt in for k = 5, so most rows get suppressed | Listed as a delivery risk in the plan; the transform suppresses rather than publishes small groups |
 | RR8 | Student authentication depends on Google | Google's account security is out of our control; TOTP still protects every privileged role |
+| RR9 | A browser that only speaks TLS 1.2, or has no ML-KEM support, still gets classical key exchange from Vercel, so its traffic is not protected against I10 | Vercel controls the edge and keeps 1.2 for old clients; current Chrome, Firefox, Edge and Safari all offer the hybrid group. Our own hop (app → Neon) is hybrid-only |
 
 ---
 
