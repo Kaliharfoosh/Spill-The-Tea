@@ -15,9 +15,11 @@
 export const ROUTES = Object.freeze([
   // Everyone. The feed is public on purpose (anyone can read served cups), so it has no 401 check.
   { method: 'GET', path: '/api/posts', perm: 'cups:read', public: true },
-  { method: 'GET', path: '/api/stats', perm: 'cups:read' }, // WP 4.2: logged-in only
   { method: 'POST', path: '/api/cups/:id/reactions', perm: 'cups:react', body: { kind: 'hot' } },
   { method: 'POST', path: '/api/cups/:id/report', perm: 'cups:report', body: {} },
+
+  // Admin and Moderator
+  { method: 'GET', path: '/api/stats', perm: 'stats:read' },
 
   // Spiller
   { method: 'POST', path: '/api/cups', perm: 'cups:create', body: { content: 'attack suite test cup' } },

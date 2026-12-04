@@ -21,12 +21,13 @@ export const PERMISSIONS = Object.freeze({
   spiller: Object.freeze([...BASE, 'cups:create', 'cups:edit-own', 'cups:delete-own']),
   witness: Object.freeze([...BASE, 'reactions:witness']),
   verifier: Object.freeze([...BASE, 'cups:verdict']),
-  moderator: Object.freeze([...BASE, 'queue:read', 'cups:moderate', 'reports:resolve', 'users:promote-witness', 'users:grant-posting', 'users:revoke-posting']),
+  moderator: Object.freeze([...BASE, 'queue:read', 'stats:read', 'cups:moderate', 'reports:resolve', 'users:promote-witness', 'users:grant-posting', 'users:revoke-posting']),
   admin: Object.freeze([
     ...BASE,
     'users:promote-witness',
     'users:manage', // change roles, disable accounts
     'audit:read',
+    'stats:read',
     'settings:manage',
     'data:inspect', // see raw (encrypted) rows to prove encryption at rest
   ]),

@@ -1,0 +1,14 @@
+Campus Stats access checks, 4 December 2026
+
+GET /api/stats
+200  Admin and Moderator sessions after MFA
+403  Admin and Moderator sessions before MFA, Sipper, Spiller, Witness and Verifier
+401  Signed out
+
+The allowed response still contains only grouped statistics. The API tests also
+checked that groups below k are suppressed and unexpected query fields get 400.
+
+71 targeted stats, permission-matrix and RBAC tests passed with the Express API
+running on in-memory PGlite. HTTP requests used an in-process transport because
+the local sandbox refuses loopback TCP connections. The production build passed.
+The standard full suite was blocked by the same loopback restriction.

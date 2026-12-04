@@ -2,7 +2,9 @@
 // API shows only generalised groups. Real app on an in-memory PGlite (backend/testApp.js).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startTestApp } from './testApp.js';
+import { startTestApp, TEST_TOTP_SECRET } from './testApp.js';
+import { encrypt } from './crypto.js';
+import { hashToken, startSession, SESSION_COOKIE } from './session.js';
 import { parseStatsCsv, checkK, aggregate, homogeneousGroups, loadStats, StatsFileError } from './stats.js';
 
 const HEADER = 'age,faculty,year,gender,role';
@@ -93,9 +95,31 @@ test('a good file replaces the table in one go; a later bad file leaves the old 
 
 // ---------- the API ----------
 
-test('GET /api/stats needs a login, and gives generalised groups with their role mix', async () => {
+test('GET /api/stats allows only Admins and Moderators with MFA', async () => {
   assert.equal((await t.call('/api/stats')).status, 401);
-  const user = await t.makeUser('sipper');
+  for (const role of ['sipper', 'spiller', 'witness', 'verifier']) {
+    const { cookie } = await t.makeUser(role);
+    assert.equal((await t.call('/api/stats', { cookie })).status, 403, role);
+  }
+
+  const moderator = await t.makeUser('moderator', { mfa: false });
+  assert.equal((await t.call('/api/stats', { cookie: moderator.cookie })).status, 403);
+
+  const { rows: [admin] } = await t.db.query(
+    `INSERT INTO users (handle, role, password_hash, totp_secret_enc, mfa_enabled)
+     VALUES ('stats_admin', 'admin', 'not-a-real-bcrypt-hash', $1, true) RETURNING id`,
+    [encrypt(TEST_TOTP_SECRET)],
+  );
+  const token = await startSession(admin.id);
+  const cookie = `${SESSION_COOKIE}=${token}`;
+  assert.equal((await t.call('/api/stats', { cookie })).status, 403);
+
+  await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
+  assert.equal((await t.call('/api/stats', { cookie })).status, 200);
+});
+
+test('GET /api/stats gives generalised groups with their role mix', async () => {
+  const user = await t.makeUser('moderator');
   const res = await t.call('/api/stats', { cookie: user.cookie });
   assert.equal(res.status, 200);
   assert.equal(res.body.k, 5);
@@ -108,13 +132,13 @@ test('GET /api/stats needs a login, and gives generalised groups with their role
 
 test('a group under k that reached the table some other way is still not shown', async () => {
   await t.db.query(`INSERT INTO campus_stats VALUES ('24+', 'law', 'Y5+', 'male', 'moderator', 1)`);
-  const user = await t.makeUser('spiller');
+  const user = await t.makeUser('moderator');
   const res = await t.call('/api/stats', { cookie: user.cookie });
   assert.ok(!res.body.groups.some((g) => g.age === '24+' && g.gender === 'male'));
   assert.equal(res.body.students, 10);
 });
 
 test('unexpected query fields are refused', async () => {
-  const user = await t.makeUser('sipper');
+  const user = await t.makeUser('moderator');
   assert.equal((await t.call('/api/stats?raw=1', { cookie: user.cookie })).status, 400);
 });
