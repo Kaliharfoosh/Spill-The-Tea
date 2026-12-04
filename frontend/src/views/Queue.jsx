@@ -23,7 +23,7 @@ function QueuedCup({ cup, onChange }) {
         <span className="dot">·</span>
         <span className="when">{cup.when}</span>
       </header>
-      <p className="cup-body">{cup.content}</p>
+      <p className="cup-body" dir="auto">{cup.content}</p>
       <div className="cup-tools">
         <button className="btn small" onClick={() => act(`/cups/${cup.id}/drain`)}>Drain</button>
         {cup.authorHandle && <SuspendPosting handle={cup.authorHandle} />}

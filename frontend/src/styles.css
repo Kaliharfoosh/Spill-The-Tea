@@ -73,7 +73,8 @@
 
 :root {
   --f-head: 'Fraunces', Georgia, 'Times New Roman', serif;
-  --f-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* DM Sans has no Arabic letters; the browser takes those from the next font that has them. */
+  --f-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Tahoma, 'Geeza Pro', 'Noto Sans Arabic', sans-serif;
   --f-hand: 'Kalam', 'Segoe Print', 'Comic Sans MS', cursive;
   --content: 1320px;
   --gutter: clamp(14px, 3vw, 40px);
@@ -315,6 +316,9 @@ h1, h2, h3 { text-wrap: balance; }
 .stamp-steeped { background: var(--ok-soft); color: var(--ok); }
 .stamp-weak { background: var(--warn-soft); color: var(--warn); }
 .cup-body { margin: 6px 0 12px; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Arabic and English in one cup: with dir="auto", each line (paragraph) takes the direction of its own
+   first letter, so an Arabic line reads right-to-left and is right-aligned, an English line the opposite. */
+.cup-body, .form textarea { text-align: start; unicode-bidi: plaintext; }
 .status { font-weight: 700; color: var(--ink); }
 .status-served::before, .status-brewing::before, .status-drained::before {
   content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px;

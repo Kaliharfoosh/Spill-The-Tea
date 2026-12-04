@@ -37,7 +37,7 @@ function Cup({ post, can, onChange }) {
         <span className="dot">·</span>
         <span className="when">{post.when}</span>
       </header>
-      <p className="cup-body">{post.content}</p>
+      <p className="cup-body" dir="auto">{post.content}</p>
       <footer className="reactions">
         {REACTIONS.map((r) => (
           <button

@@ -19,14 +19,23 @@ const MAX_ID = 2147483647;
 // in campus tea and are a common way to hide text or break logs and terminals.
 const BAD_CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
-// Text a person writes. Trimmed, at least one real character, at most `max` characters.
+// Invisible direction OVERRIDES and isolates (U+202A-202E, U+2066-2069). Arabic and mixed
+// Arabic/English text never needs them: the browser lays out each line by itself (dir="auto" in the
+// app). They can make a cup SHOW different words from what is stored, e.g. reversed letters to slip a
+// name or slur past a Moderator ("Trojan Source" style spoofing). The ordinary marks a keyboard may add
+// (U+200E LRM, U+200F RLM, U+061C ALM) are allowed.
+const BIDI_OVERRIDES = /[‪-‮⁦-⁩]/;
+
+// Text a person writes. Trimmed, at least one real character, at most `max` characters. Any script
+// is fine (Arabic, English, emoji ...).
 const text = (max) =>
   z
     .string()
     .trim()
     .min(1)
     .max(max)
-    .refine((value) => !BAD_CONTROL_CHARS.test(value), { message: 'Contains control characters' });
+    .refine((value) => !BAD_CONTROL_CHARS.test(value), { message: 'Contains control characters' })
+    .refine((value) => !BIDI_OVERRIDES.test(value), { message: 'Contains hidden direction characters' });
 
 // An id in a URL, like /api/cups/42. URL parts are always strings, so we accept only plain digits
 // (no "0x10", "1e3", "-1" or " 7") and then turn them into a number.
