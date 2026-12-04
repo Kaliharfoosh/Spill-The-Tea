@@ -348,6 +348,8 @@ h1, h2, h3 { text-wrap: balance; }
 }
 .link .icon { color: var(--accent); }
 .link:hover { color: var(--accent); }
+.link.reported, .link.reported:hover { color: var(--muted); text-decoration: none; cursor: default; }
+.link.reported .icon { color: var(--muted); }
 .cup-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 @media (max-width: 480px) {
   .cup { padding: 14px 14px 10px; }

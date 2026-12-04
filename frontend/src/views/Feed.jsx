@@ -65,10 +65,17 @@ function Cup({ post, can, onChange }) {
           <span className="count">{post.witnesses ?? 0}</span>
           <span className="saw-label">saw it</span>
         </button>
+        {/* reportedByMe comes from the API (only YOUR report, by reporter tag), so it survives a reload.
+            Reporting again would do nothing new, so the button turns into a disabled "Reported". */}
         {can('cups:report') && (
-          <button className="link" onClick={report}>
+          <button
+            className={post.reportedByMe ? 'link reported' : 'link'}
+            onClick={report}
+            disabled={post.reportedByMe}
+            title={post.reportedByMe ? 'You reported this cup. Nobody can see who.' : 'Report this cup'}
+          >
             <Icon name="flag" size={16} />
-            Report
+            {post.reportedByMe ? 'Reported' : 'Report'}
           </button>
         )}
       </footer>
