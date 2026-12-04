@@ -21,10 +21,9 @@ import { Router } from 'express';
 import { requireFreshMfa } from './mfa.js';
 import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
-import { createCup, editCup, idParams, noBody, noQuery, roleTarget, reaction, verdict } from '../schemas.js';
-import { can, requirePerm } from '../permissions.js';
+import { createCup, editCup, idParams, noBody, noQuery, roleTarget, reaction } from '../schemas.js';
+import { requirePerm } from '../permissions.js';
 import { authorTag, encrypt, reactionTag, reporterTag, safeEqual } from '../crypto.js';
-import { endAllSessions } from '../session.js';
 import { logSafe, publicMessage } from '../log.js';
 import { audit } from '../audit.js';
 import { fuzzyTime, readableCups } from './feed.js';
@@ -148,11 +147,10 @@ router.post(
     const { rows: [old] } = await query('SELECT kind FROM reaction_marks WHERE reaction_tag = $1', [tag]);
     let myReaction = kind;
     if (!old) {
-      const witnessed = can(req.user.role, 'reactions:witness');
       const { rows: added } = await query(
-        `INSERT INTO reaction_marks (reaction_tag, post_id, kind, witnessed) VALUES ($1, $2, $3, $4)
+        `INSERT INTO reaction_marks (reaction_tag, post_id, kind) VALUES ($1, $2, $3)
          ON CONFLICT DO NOTHING RETURNING kind`,
-        [tag, id, kind, witnessed],
+        [tag, id, kind],
       );
       if (added.length) await add(kind);
     } else if (old.kind === kind) {
@@ -188,21 +186,6 @@ router.post(
       reporterTag(req.user.id, id),
     ]);
     logSafe('cup.reported', { requestId: req.id, target: `cup:${id}` }); // no reporter (rule 8)
-    res.status(204).end();
-  },
-);
-
-// ---------- Verifier ----------
-
-router.post(
-  '/cups/:id/verdict',
-  requirePerm('cups:verdict', { to: 'served', statusOf }),
-  validate({ params: idParams, query: noQuery, body: verdict }),
-  async (req, res) => {
-    const { id } = req.valid.params;
-    await query(`UPDATE posts SET verdict = $2 WHERE id = $1 AND status = 'served'`, [id, req.valid.body.verdict]);
-    logSafe('cup.verdict', { requestId: req.id, actorId: req.user.id, target: `cup:${id}`, verdict: req.valid.body.verdict });
-    await audit(req, `cup.verdict.${req.valid.body.verdict}`, `cup:${id}`);
     res.status(204).end();
   },
 );
@@ -253,8 +236,7 @@ router.post(
   },
 );
 
-// Promote a Sipper to Witness. requirePerm checks [current role, new role] against ROLE_CHANGES, so a
-// Moderator can't use this to demote a Verifier or touch an Admin (threat E2).
+// Look up the current role before granting or revoking posting access.
 function targetHandle(req) {
   const parsed = roleTarget.safeParse(req.body ?? {});
   return parsed.success ? parsed.data.handle : null;
@@ -265,26 +247,6 @@ async function roleOf(req) {
   const { rows } = await query('SELECT role FROM users WHERE handle = $1 AND NOT disabled', [handle]);
   return rows[0]?.role;
 }
-
-router.post(
-  '/users/promote-witness',
-  requirePerm('users:promote-witness', { roleOf, newRoleOf: () => 'witness' }),
-  validate({ query: noQuery, body: roleTarget }),
-  requireFreshMfa,
-  async (req, res) => {
-    const { rows: [user] } = await query(
-      `UPDATE users SET role = 'witness' WHERE handle = $1 AND role = 'sipper' RETURNING id`,
-      [req.valid.body.handle],
-    );
-    if (!user) return notFound(req, res);
-    // A role change ends the user's sessions, so their next request starts a fresh one with the new
-    // role (ASVS-SESS-01).
-    await endAllSessions(user.id);
-    logSafe('role.changed', { requestId: req.id, actorId: req.user.id, target: `user:${user.id}`, from: 'sipper', to: 'witness' });
-    await audit(req, 'role.changed.witness', `user:${user.id}`);
-    res.status(204).end();
-  },
-);
 
 // Account actions take the public pseudonym used on cups.
 for (const [action, from, to] of [

@@ -6,7 +6,7 @@ import { HandleCard } from './Compose.jsx';
 import { CardTitle, Checks, Icon } from './Zine.jsx';
 
 const ROLE_NAMES = {
-  sipper: 'Sipper', spiller: 'Spiller', witness: 'Witness', verifier: 'Verifier', moderator: 'Moderator', admin: 'Admin',
+  sipper: 'Sipper', spiller: 'Spiller', moderator: 'Moderator', admin: 'Admin',
 };
 
 // Students: join or leave the anonymised stats (withdrawing erases faculty, year and gender).

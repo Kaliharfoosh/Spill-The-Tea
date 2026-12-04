@@ -35,7 +35,7 @@ export async function startTestApp() {
   // A student with this role who has finished "About you", plus a logged-in session for them.
   // Students sign in with Google, so a test can't log them in through HTTP; it writes the rows the
   // Google callback would write. Returns the user id and a ready Cookie header.
-  // Verifier, Moderator and Admin need MFA (WP 3.1): by default they get a TOTP secret and a session
+  // Moderator and Admin need MFA (WP 3.1): by default they get a TOTP secret and a session
   // that has passed the TOTP step. { mfa: false } gives one that hasn't set MFA up.
   let next = 0;
   async function makeUser(role = 'sipper', { profile = true, mfa = true } = {}) {

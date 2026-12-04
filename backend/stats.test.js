@@ -88,7 +88,7 @@ test('a good file replaces the table in one go; a later bad file leaves the old 
   await assert.rejects(loadStats(csv(row('19', 'law', 'Y1-2', 'male', 'sipper')), { k: 5, db: t.db }));
   assert.equal(await count(), 10, 'old stats still there');
 
-  await loadStats(csv(...times(6, row('24+', 'law', 'Y5+', 'female', 'witness'))), { k: 5, db: t.db });
+  await loadStats(csv(...times(6, row('24+', 'law', 'Y5+', 'female', 'sipper'))), { k: 5, db: t.db });
   assert.equal(await count(), 6, 'replaced, not added to');
   await loadStats(GOOD, { k: 5, db: t.db });
 });
@@ -97,7 +97,7 @@ test('a good file replaces the table in one go; a later bad file leaves the old 
 
 test('GET /api/stats allows only Admins and Moderators with MFA', async () => {
   assert.equal((await t.call('/api/stats')).status, 401);
-  for (const role of ['sipper', 'spiller', 'witness', 'verifier']) {
+  for (const role of ['sipper', 'spiller']) {
     const { cookie } = await t.makeUser(role);
     assert.equal((await t.call('/api/stats', { cookie })).status, 403, role);
   }

@@ -45,7 +45,7 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
    (`report:`, `reaction:`) so they never match the author tag.
 2. **Access control is enforced in the API**, via the permission matrix in `backend/permissions.js`
    and a `requirePerm()` middleware on every route. Hiding a button in React is never the check.
-3. Roles: sipper, spiller, witness, verifier, moderator, admin. No role has an `unmask` permission.
+3. Roles: sipper, spiller, moderator, admin. No role has an `unmask` permission.
 4. Sensitive fields (user email/student ID, post content, TOTP secrets) are AES-256-GCM encrypted
    at rest; keys come from env vars, never from the database or the repo.
 5. Passwords: bcrypt, cost factor >= 12, minimum length 12. MFA: TOTP (speakeasy + qrcode), with

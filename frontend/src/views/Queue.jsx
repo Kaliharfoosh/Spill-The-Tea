@@ -88,7 +88,6 @@ export default function Queue() {
       <div className="cards-3">
         <ChangeRole path="/users/revoke-posting" role="Sipper" title="Suspend posting" button="Suspend access" />
         <ChangeRole path="/users/grant-posting" role="Spiller" title="Restore posting" button="Restore access" />
-        <ChangeRole path="/users/promote-witness" role="Witness" title="Promote to Witness" button="Promote" />
       </div>
     </>
   );

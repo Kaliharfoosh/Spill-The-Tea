@@ -23,7 +23,7 @@ const YEAR_BANDS = new Set(['Y1-2', 'Y3-4', 'Y5+']);
 // so they are checked as short plain words, not against one list. Anything that looks like an email,
 // a number or free text is refused: those columns must only ever hold a category.
 const CATEGORY = /^[A-Za-z][A-Za-z &'-]{0,39}$/;
-const STUDENT_ROLES = new Set(['sipper', 'spiller', 'witness', 'verifier', 'moderator']); // never admin
+const STUDENT_ROLES = new Set(['sipper', 'spiller', 'moderator']); // never admin
 const MAX_ROWS = 100_000;
 
 export class StatsFileError extends Error {}

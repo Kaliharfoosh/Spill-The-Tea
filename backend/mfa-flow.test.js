@@ -3,10 +3,10 @@
 // node:crypto straight from RFC 6238, the way a phone authenticator app does.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { startTestApp, TEST_TOTP_SECRET } from './testApp.js';
 import { startSession, SESSION_COOKIE } from './session.js';
-import { checkPassword } from './passwords.js';
+import { checkPassword, hashPassword } from './passwords.js';
 import { requirePerm } from './permissions.js';
 
 let t;
@@ -72,9 +72,9 @@ test('requirePerm refuses an MFA role\'s extra powers unless the session passed 
     await requirePerm(perm)({ id: 'x', method: 'GET', path: '/x', user }, res, () => {});
     return status;
   };
-  for (const role of ['verifier', 'moderator', 'admin']) {
+  for (const role of ['moderator', 'admin']) {
     for (const mfaPassed of [false, undefined, 'yes', 1]) {
-      const extra = { verifier: 'cups:verdict', moderator: 'queue:read', admin: 'audit:read' }[role];
+      const extra = { moderator: 'queue:read', admin: 'audit:read' }[role];
       assert.equal(await run({ role, mfaPassed }, extra), 403, `${role} with mfaPassed=${mfaPassed}`);
       assert.equal(await run({ role, mfaPassed }, 'cups:read'), 'next');
     }
@@ -229,4 +229,45 @@ test('recovery codes are issued after fresh TOTP, stored as hashes and consumed 
   const signedIn = cookieFrom(attempts.find((result) => result.status === 204));
   assert.equal(await canModerate(signedIn), 200);
   assert.equal((await t.call(path, { method: 'POST', cookie: signedIn, headers: { 'X-MFA-Code': recovery } })).status, 403);
+});
+
+test('live HTTP rehearsal: admin password, enrolment, logout, TOTP login, lost-device recovery and replay', async () => {
+  const password = randomBytes(24).toString('hex');
+  const username = 'demo_rehearsal';
+  await t.db.query("INSERT INTO users(handle,role,password_hash) VALUES ($1,'admin',$2)",
+    [username, await hashPassword(password)]);
+  async function login() {
+    const result = await post('/api/auth/admin/login', undefined, { username, password });
+    assert.equal(result.status, 204);
+    return cookieFrom(result);
+  }
+  const audit = async (cookie) => (await t.call('/api/admin/audit', { cookie })).status;
+  const verify = (cookie, code) => post('/api/mfa/verify', cookie, { code });
+  const first = await login();
+  assert.equal(await audit(first), 403);
+  const setup = await post('/api/mfa/enrol', first);
+  assert.equal(setup.status, 200);
+  const secret = setup.body.secret;
+  const confirmed = await post('/api/mfa/enrol/confirm', first, { code: codeNow(secret, Date.now() - 30_000) });
+  assert.equal(confirmed.status, 200);
+  assert.equal(await audit(first), 401);
+  const enrolled = cookieFrom(confirmed);
+  assert.equal(await audit(enrolled), 200);
+  assert.equal((await post('/api/auth/logout', enrolled)).status, 204);
+  const pending = await login();
+  assert.equal(await audit(pending), 403);
+  const verified = await verify(pending, codeNow(secret, Date.now()));
+  assert.equal(verified.status, 204);
+  const oldDevice = cookieFrom(verified);
+  assert.equal(await audit(oldDevice), 200);
+  const lostPhone = await login();
+  const recovery = confirmed.body.codes[0];
+  const recovered = await verify(lostPhone, recovery);
+  assert.equal(recovered.status, 204);
+  assert.equal(await audit(cookieFrom(recovered)), 200);
+  assert.equal(await audit(lostPhone), 401);
+  assert.equal(await audit(oldDevice), 401);
+  const replay = await login();
+  assert.equal((await verify(replay, recovery)).status, 401);
+  assert.equal(await audit(replay), 403);
 });

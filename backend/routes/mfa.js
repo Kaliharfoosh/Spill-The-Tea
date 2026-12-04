@@ -9,7 +9,7 @@
 // 1. Password (Admin) or Google (students) as before. That gives a session whose TOTP step is not done.
 // 2. If MFA is on for the account, every route after requireMfaStep (cups, moderation, admin) answers
 //    403 until POST /api/mfa/verify gets a right code. /api/me says mfaPending, so the app asks for it.
-// 3. Verifier, Moderator and Admin MUST have MFA: requirePerm() refuses their extra powers in any
+// 3. Moderator and Admin MUST have MFA: requirePerm() refuses their extra powers in any
 //    session that hasn't passed the TOTP step (backend/permissions.js). Their Sipper base stays open,
 //    so they can still sign in and set MFA up.
 //
@@ -134,12 +134,17 @@ async function saveRecoveryCodes(db, userId, hashes) {
 // Consume the proof and rotate the session together. A revoked session cannot burn a code.
 const SESSION_REVOKED = new Error('MFA session was revoked');
 
-async function finishMfa(req, res, prove) {
+async function finishMfa(req, res, prove, { recovery = false } = {}) {
   try {
     const token = await transaction(async (db) => {
       if (!(await prove(db))) return null;
       const rotated = await rotateMfaSession(db, req.sessionHash);
       if (!rotated) throw SESSION_REVOKED;
+      if (recovery) {
+        // Recovery may follow a lost device. Only the newly recovered session survives.
+        await db.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2',
+          [req.user.id, hashToken(rotated)]);
+      }
       return rotated;
     });
     if (!token) return false;
@@ -179,7 +184,13 @@ router.post('/mfa/enrol', validate({ query: noQuery, body: noBody }), async (req
 
   const { secret, otpauthUrl } = newSecret(req.user.handle);
   // Saved now, switched on only after the first right code. Starting again replaces it.
-  await query('UPDATE users SET totp_secret_enc = $2 WHERE id = $1 AND NOT mfa_enabled', [req.user.id, sealSecret(secret)]);
+  const { rows } = await query(
+    `UPDATE users SET totp_secret_enc = $2 WHERE id = $1 AND NOT mfa_enabled AND NOT disabled
+      AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = $3 AND user_id = users.id
+        AND session_version = users.session_version) RETURNING id`,
+    [req.user.id, sealSecret(secret), req.sessionHash],
+  );
+  if (!rows.length) return reply(req, res, 403);
   logSafe('mfa.enrol-started', { requestId: req.id, actorId: req.user.id });
   // The secret goes to this browser once, to show as a QR code (and as text, for typing it in by hand).
   // API replies are Cache-Control: no-store, so it isn't kept in any cache.
@@ -227,14 +238,15 @@ router.post(
 
     const { code } = req.valid.body;
     const accepted = await finishMfa(req, res, async (db) =>
-      code.length === 6 ? (await consumeTotp(db, req, code)) !== null : consumeRecovery(db, req, code));
+      code.length === 6 ? (await consumeTotp(db, req, code)) !== null : consumeRecovery(db, req, code),
+      { recovery: code.length !== 6 });
     if (!accepted) {
       await req.rateLimit.fail();
       logSafe('auth.mfa', { requestId: req.id, actorId: req.user.id, outcome: 'failure' }, 'warn');
       return reply(req, res, 401);
     }
     await req.rateLimit.succeed();
-    logSafe('auth.mfa', { requestId: req.id, actorId: req.user.id, outcome: 'success' });
+    logSafe('auth.mfa', { requestId: req.id, actorId: req.user.id, outcome: 'success', method: code.length === 6 ? 'totp' : 'recovery' });
     res.status(204).end();
   },
 );

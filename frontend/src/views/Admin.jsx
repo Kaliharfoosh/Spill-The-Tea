@@ -8,10 +8,10 @@ import { api, apiWithFreshMfa } from '../api.js';
 // none of it, because the Admin doesn't need it.
 
 const ROLE_NAMES = {
-  sipper: 'Sipper', spiller: 'Spiller', witness: 'Witness', verifier: 'Verifier', moderator: 'Moderator', admin: 'Admin',
+  sipper: 'Sipper', spiller: 'Spiller', moderator: 'Moderator', admin: 'Admin',
 };
 // An Admin can move a student between these. Nobody can be made Admin in the app.
-const STUDENT_ROLES = ['sipper', 'spiller', 'witness', 'verifier', 'moderator'];
+const STUDENT_ROLES = ['sipper', 'spiller', 'moderator'];
 
 function UserRow({ user, me, onChange, setMessage }) {
   const editable = user.role !== 'admin' && !user.disabled;

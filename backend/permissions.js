@@ -10,7 +10,7 @@
 
 import { logSafe, publicMessage } from './log.js';
 
-export const ROLES = Object.freeze(['sipper', 'spiller', 'witness', 'verifier', 'moderator', 'admin']);
+export const ROLES = Object.freeze(['sipper', 'spiller', 'moderator', 'admin']);
 
 // What every logged-in user can do.
 const BASE = ['cups:read', 'cups:react', 'cups:report'];
@@ -19,16 +19,12 @@ const BASE = ['cups:read', 'cups:react', 'cups:report'];
 export const PERMISSIONS = Object.freeze({
   sipper: Object.freeze([...BASE]),
   spiller: Object.freeze([...BASE, 'cups:create', 'cups:edit-own', 'cups:delete-own']),
-  witness: Object.freeze([...BASE, 'reactions:witness']),
-  verifier: Object.freeze([...BASE, 'cups:verdict']),
-  moderator: Object.freeze([...BASE, 'queue:read', 'stats:read', 'cups:moderate', 'reports:resolve', 'users:promote-witness', 'users:grant-posting', 'users:revoke-posting']),
+  moderator: Object.freeze([...BASE, 'queue:read', 'stats:read', 'cups:moderate', 'reports:resolve', 'users:grant-posting', 'users:revoke-posting']),
   admin: Object.freeze([
     ...BASE,
-    'users:promote-witness',
     'users:manage', // change roles, disable accounts
     'audit:read',
     'stats:read',
-    'settings:manage',
     'data:inspect', // see raw (encrypted) rows to prove encryption at rest
   ]),
 });
@@ -37,7 +33,7 @@ export const PERMISSIONS = Object.freeze({
 export const ALL_PERMISSIONS = Object.freeze([...new Set(Object.values(PERMISSIONS).flat())]);
 
 // Roles that must pass TOTP MFA before they can use their extra powers (enforced by the MFA step, WP 3.1).
-export const MFA_ROLES = Object.freeze(['verifier', 'moderator', 'admin']);
+export const MFA_ROLES = Object.freeze(['moderator', 'admin']);
 
 // Which cup status changes a permission may make, as [from, to] pairs. Anything not listed is refused,
 // so a drained cup can never be served again. The current status always comes from the database,
@@ -47,7 +43,6 @@ export const STATUS_CHANGES = Object.freeze({
   'cups:moderate': Object.freeze([
     ['served', 'drained'],
   ]),
-  'cups:verdict': Object.freeze([['served', 'served']]),
   // A Spiller may edit a cup only while it is still brewing. Editing a served cup would let new
   // text go live without a Moderator ever seeing it (moderation bypass, threat T-2).
   'cups:edit-own': Object.freeze([['brewing', 'brewing']]),
@@ -59,9 +54,7 @@ export const STATUS_CHANGES = Object.freeze({
 // to turn one into the other. So nobody can be made Admin, or stop being Admin, through the app.
 const STUDENT_ROLES = ROLES.filter((r) => r !== 'admin');
 export const ROLE_CHANGES = Object.freeze({
-  // Moderator promotions start from Sipper. Without the "from" check, "promote to Witness"
-  // aimed at a Verifier or a Moderator would quietly demote them (threat E2).
-  'users:promote-witness': Object.freeze([['sipper', 'witness']]),
+  // Moderators can only grant or revoke posting.
   'users:grant-posting': Object.freeze([['sipper', 'spiller']]),
   'users:revoke-posting': Object.freeze([['spiller', 'sipper']]),
   // An Admin can move a student between any two student roles.
@@ -127,7 +120,7 @@ export function requirePerm(perm, { to, statusOf, roleOf, newRoleOf } = {}) {
     if (!role) return deny(req, res, 401, perm, 'not-logged-in');
     if (!ALL_PERMISSIONS.includes(perm)) return deny(req, res, 403, perm, 'unknown-permission', role);
     if (!can(role, perm)) return deny(req, res, 403, perm, 'role-lacks-permission', role);
-    // WP 3.1: Verifier, Moderator and Admin may use their extra powers only in a session that passed
+    // WP 3.1: Moderator and Admin may use their extra powers only in a session that passed
     // the TOTP step. Reading, reacting and reporting (the Sipper base) stay open. Anything but an
     // explicit true is "no", so a session without the flag is refused (fail closed).
     if (needsMfa(role) && !PERMISSIONS.sipper.includes(perm) && req.user.mfaPassed !== true) {

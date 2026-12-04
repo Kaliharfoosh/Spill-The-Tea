@@ -8,7 +8,7 @@ import { encrypt } from './crypto.js';
 import { inspectRows, looksEncrypted, shorten } from './inspect.js';
 
 let t;
-let admin, moderator, verifier, witness, spiller, sipper;
+let admin, moderator, spiller, sipper;
 const CANARY = 'INSPECT-CANARY-plaintext-must-never-show';
 const FAKE_BCRYPT = 'not-a-real-bcrypt-hash-for-inspect';
 
@@ -27,8 +27,8 @@ async function makeAdmin() {
 before(async () => {
   t = await startTestApp();
   admin = await makeAdmin();
-  [moderator, verifier, witness, spiller, sipper] = await Promise.all(
-    ['moderator', 'verifier', 'witness', 'spiller', 'sipper'].map((role) => t.makeUser(role)),
+  [moderator, spiller, sipper] = await Promise.all(
+    ['moderator', 'spiller', 'sipper'].map((role) => t.makeUser(role)),
   );
   // A cup and an email with known plaintext, so we can prove neither comes back.
   const res = await t.call('/api/cups', { method: 'POST', cookie: spiller.cookie, body: { content: CANARY } });
@@ -40,7 +40,7 @@ after(() => t.stop());
 
 test('only the Admin can open the inspection console: 401 without a session, 403 for every other role', async () => {
   assert.equal((await t.call('/api/admin/inspect')).status, 401);
-  for (const user of [moderator, verifier, witness, spiller, sipper]) {
+  for (const user of [moderator, spiller, sipper]) {
     assert.equal((await t.call('/api/admin/inspect', { cookie: user.cookie })).status, 403);
   }
   assert.equal((await t.call('/api/admin/inspect', { cookie: admin.cookie })).status, 200);
@@ -84,12 +84,12 @@ test('the view shows ciphertext only: no plaintext, no password hash, no full ta
 
 test('the check catches a field that was stored without encryption', async () => {
   const before = await inspectRows({ db: t.db });
-  await t.db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [witness.id, '1999']);
+  await t.db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [spiller.id, '1999']);
   try {
     const after = await inspectRows({ db: t.db });
     assert.equal(after.check.notEncrypted, before.check.notEncrypted + 1);
   } finally {
-    await t.db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [witness.id, encrypt('2000')]);
+    await t.db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [spiller.id, encrypt('2000')]);
   }
 });
 

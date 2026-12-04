@@ -37,7 +37,7 @@ test('the request ID is optional', async () => {
 
 test('the actions use the same names as the logSafe events in the routes', () => {
   for (const action of ['cup.serve', 'cup.drain', 'reports.resolved', 'cup.verdict.steeped', 'cup.verdict.weak',
-    'role.changed.witness', 'role.changed.moderator', 'user.disabled', 'mfa.reset']) {
+    'role.changed.spiller', 'role.changed.moderator', 'user.disabled', 'mfa.reset']) {
     assert.ok(Object.hasOwn(AUDIT_ACTIONS, action), action);
   }
   assert.ok(Object.isFrozen(AUDIT_ACTIONS));
@@ -79,7 +79,7 @@ test('role-wide runbook actions take a role target, and only a real role (WP 5.2
 test('each action only takes its own kind of target', async () => {
   const db = fakeDb();
   await assert.rejects(logAudit({ actorId: 1, action: 'cup.drain', target: 'user:5' }, db), /needs a cup target/);
-  await assert.rejects(logAudit({ actorId: 1, action: 'role.changed.witness', target: 'cup:5' }, db), /needs a user target/);
+  await assert.rejects(logAudit({ actorId: 1, action: 'role.changed.spiller', target: 'cup:5' }, db), /needs a user target/);
   assert.equal(db.calls.length, 0);
 });
 
@@ -103,7 +103,7 @@ test('audit(req) refuses a request with nobody logged in', async () => {
 // ---------- filters and listAudit ----------
 
 test('filters are exact actions or their families, nothing else', () => {
-  for (const f of ['cup.serve', 'cup.verdict', 'cup', 'role.changed', 'role.changed.witness', 'user.disabled', 'user']) assert.ok(isAuditFilter(f), f);
+  for (const f of ['cup.serve', 'cup.verdict', 'cup', 'role.changed', 'role.changed.spiller', 'user.disabled', 'user']) assert.ok(isAuditFilter(f), f);
   for (const f of ['role.%', "x' OR '1'='1", 'role.changed.admin', 'cup.created', '', null, 'constructor']) assert.ok(!isAuditFilter(f), String(f));
 });
 
@@ -133,13 +133,13 @@ async function freshDb() {
 test('on Postgres: rows are saved and listed newest first, with handles, filtered by action or family', async () => {
   const db = await freshDb();
   const requestId = randomUUID();
-  await logAudit({ actorId: 1, action: 'role.changed.witness', target: 'user:2', requestId }, db);
+  await logAudit({ actorId: 1, action: 'role.changed.spiller', target: 'user:2', requestId }, db);
   await logAudit({ actorId: 1, action: 'cup.serve', target: 'cup:7' }, db);
   await logAudit({ actorId: 1, action: 'cup.drain', target: 'cup:7' }, db);
   await logAudit({ actorId: 1, action: 'cup.verdict.weak', target: 'cup:8' }, db);
 
   const all = await listAudit({}, db);
-  assert.deepEqual(all.map((r) => r.action), ['cup.verdict.weak', 'cup.drain', 'cup.serve', 'role.changed.witness']);
+  assert.deepEqual(all.map((r) => r.action), ['cup.verdict.weak', 'cup.drain', 'cup.serve', 'role.changed.spiller']);
   const promotion = all[3];
   assert.equal(promotion.request_id, requestId);
   assert.equal(promotion.actor_handle, 'mod_one');
