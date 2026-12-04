@@ -31,18 +31,26 @@ export async function api(path, { method = 'GET', body, mfaCode } = {}) {
   return data;
 }
 
-// Step-up (sensitive changes need a fresh TOTP code, checked on the server by requireFreshMfa).
-// Returns the code, or null if the person pressed Cancel.
-export function askFreshMfaCode() {
-  const code = window.prompt('Enter a new 6-digit code from your authenticator app.');
-  if (code === null) return null;
-  if (!/^[0-9]{6}$/.test(code.trim())) throw new Error('Enter a 6-digit authenticator code.');
-  return code.trim();
+// Step-up: sensitive changes need a fresh TOTP code in X-MFA-Code, checked on the server by
+// requireFreshMfa. The code is typed into the StepUpDialog (views/StepUpDialog.jsx), which runs the
+// request itself so a wrong code can be retried in place.
+//
+//   const result = await apiWithFreshMfa(path, { method: 'POST' }, { title: 'Disable tea_1a2b?' });
+//   if (!result) return;   // false = cancelled, nothing was sent
+//
+// Returns false if cancelled, otherwise the response body (or true for a 204 with no body).
+let openStepUp = null;
+export function setStepUpOpener(fn) {
+  openStepUp = fn;
 }
 
-export async function apiWithFreshMfa(path, options) {
-  const code = askFreshMfaCode();
+export async function apiWithFreshMfa(path, options = {}, { title = 'Confirm this change', detail, confirmLabel, danger = false } = {}) {
+  const run = async (mfaCode) => (await api(path, { ...options, mfaCode })) ?? true;
+  if (openStepUp) return openStepUp({ title, detail, confirmLabel, danger, run });
+
+  // Fallback if the dialog isn't on the page (it always is in App.jsx).
+  const code = window.prompt('Enter a new 6-digit code from your authenticator app.');
   if (code === null) return false;
-  await api(path, { ...options, mfaCode: code });
-  return true;
+  if (!/^[0-9]{6}$/.test(code.trim())) throw new Error('Enter a 6-digit authenticator code.');
+  return run(code.trim());
 }

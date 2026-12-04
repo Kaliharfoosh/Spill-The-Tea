@@ -697,3 +697,46 @@ h1, h2, h3 { text-wrap: balance; }
 .check-line { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* ---------- step-up dialog (views/StepUpDialog.jsx) ---------- */
+
+.stepup {
+  width: min(440px, calc(100vw - 32px));
+  padding: 22px 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--f-body);
+  box-shadow: var(--card-shadow), 0 30px 60px -20px rgba(0, 0, 0, 0.7);
+}
+.stepup::backdrop { background: rgba(10, 6, 5, 0.62); backdrop-filter: blur(3px); }
+.stepup[open] { animation: stepup-in 160ms ease-out; }
+@keyframes stepup-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .stepup[open] { animation: none; } }
+.stepup .form { margin: 0; gap: 14px; }
+
+.stepup-head { display: flex; gap: 14px; align-items: flex-start; }
+.stepup-head h2 { font-family: var(--f-head); font-weight: 800; font-size: 21px; line-height: 1.2; margin: 0 0 4px; overflow-wrap: anywhere; }
+.stepup-icon {
+  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.stepup-icon.danger { background: var(--warn-soft); color: var(--warn); }
+.stepup-detail {
+  margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+  background: var(--surface-2, var(--accent-soft)); border: 1px dashed var(--line);
+}
+
+.stepup .stepup-code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 28px; font-weight: 700; letter-spacing: 0.45em; text-align: center;
+  padding: 10px 0 10px 0.45em;
+}
+.stepup-code[aria-invalid='true'] { border-color: var(--accent); }
+
+.stepup-timer { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); margin-top: -4px; }
+.stepup-bar { flex: 1; height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.stepup-bar > span { display: block; height: 100%; background: var(--teal); transition: width 0.5s linear; }
+
+.stepup-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }

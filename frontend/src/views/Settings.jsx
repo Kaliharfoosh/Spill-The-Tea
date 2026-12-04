@@ -72,7 +72,9 @@ function ChangePassword() {
   async function submit(event) {
     event.preventDefault();
     try {
-      if (!(await apiWithFreshMfa('/auth/password', { method: 'POST', body: { currentPassword, newPassword } }))) return;
+      if (!(await apiWithFreshMfa('/auth/password', { method: 'POST', body: { currentPassword, newPassword } }, {
+        title: 'Change your password?', detail: 'Every other session is signed out.', confirmLabel: 'Change password',
+      }))) return;
       setCurrent('');
       setNew('');
       setMessage({ ok: true, text: 'Password changed. Other sessions were signed out.' });
