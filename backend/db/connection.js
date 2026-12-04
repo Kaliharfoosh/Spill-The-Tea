@@ -4,6 +4,9 @@
 //   stored in ./.pglite, so teammates can run the app with zero setup.
 // Both expose the same query(sql, params) -> { rows } shape.
 
+import { readFileSync } from 'node:fs';
+import { logSafe } from '../log.js';
+import { databaseTlsOptions, MIN_TLS_VERSION, PQ_GROUP } from '../tlsPolicy.js';
 import { SCHEMA, checkSchemaVersion } from './schema.js';
 import { seed, seedAdmin } from './seed.js';
 
@@ -17,9 +20,31 @@ export const STATEMENT_TIMEOUT_MS = 5000;
 export const CONNECT_TIMEOUT_MS = 5000;
 
 export function poolOptions(connectionString) {
+  let url;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL');
+  }
+
+  const ssl = databaseTlsOptions();
+
+  // pg replaces the entire ssl object when the URL carries SSL options.
+  // Keep any configured certificate files while enforcing the app's TLS policy.
+  for (const [parameter, option] of [['sslcert', 'cert'], ['sslkey', 'key'], ['sslrootcert', 'ca']]) {
+    const path = url.searchParams.getAll(parameter).at(-1);
+    if (path) ssl[option] = readFileSync(path);
+    url.searchParams.delete(parameter);
+  }
+  url.searchParams.delete('ssl');
+  url.searchParams.delete('sslmode');
+  const sslnegotiation = url.searchParams.getAll('sslnegotiation').at(-1);
+  url.searchParams.delete('sslnegotiation');
+
   return {
-    connectionString,
-    ssl: { rejectUnauthorized: true }, // TLS in transit: app server -> database
+    connectionString: url.toString(),
+    ssl,
+    sslnegotiation,
     max: 3,
     statement_timeout: STATEMENT_TIMEOUT_MS, // Postgres cancels any query running longer
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS, // give up if the database can't be reached
@@ -42,6 +67,8 @@ async function connect() {
       await seed(client);
       await seedAdmin(client);
       await client.query('COMMIT');
+      // The client offers exactly one group, so a successful connection used it.
+      logSafe('db.tls.hybrid-verified', { protocol: MIN_TLS_VERSION, group: PQ_GROUP });
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
