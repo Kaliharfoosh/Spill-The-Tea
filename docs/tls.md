@@ -73,6 +73,8 @@ The local handshake check used the effective node-postgres settings. It verified
 
 After deployment, open `/api/health` and record the `200` response with `{"ok":true,"database":"neon"}` and the `db.tls.hybrid-verified` entry from the same deployment's runtime logs. The app applies the same database TLS policy in Preview and Production. Use an isolated database for Preview if running the app there.
 
+Preview result (4 Dec 2026, deployment `dpl_2D2QGNL1919GJV1WiV3VnFSaDBQn`, branch `habiba`, Node 24 in `fra1`): `/api/health` returned `200` with `{"ok":true,"database":"neon"}`, and the runtime log for that request shows `db.tls.hybrid-verified` with `TLSv1.3` and `X25519MLKEM768`. Preview currently shares the Neon database with Production; the health check only connects and checks the schema. See `evidence/3.3-preview-hybrid-tls.txt`. The Production check is still to be recorded after the merge.
+
 Node.js version on Vercel (project `spill-the-tea`, 4 Dec 2026): the dashboard setting was **26.x** and was changed to **24.x** to match `engines.node` (`24.x`) in `package.json` and CI. The production deployment that was live at the time was built on 26.x; the next deployment builds on 24.x. Node 24 and 26 both ship OpenSSL 3.5+, so both support `X25519MLKEM768`.
 
 ## 6. Session cookie flags (after WP 2.1)
