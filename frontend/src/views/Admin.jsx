@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Icon } from './Zine.jsx';
 import { api, apiWithFreshMfa } from '../api.js';
 
 // Admin console (WP 2.4): accounts and the audit log. Hiding this tab from other roles is only for
@@ -96,8 +97,8 @@ function Users({ me, onChanged }) {
   useEffect(load, [load]);
 
   return (
-    <section className="panel">
-      <h2 className="section-title">Accounts</h2>
+    <section className="panel admin-section" id="admin-accounts">
+      <SectionHead icon="users" title="Accounts" />
       <p className="hint">Changing a role or disabling an account signs that person out everywhere. Both are written to the audit log.</p>
       {message && <p className={message.ok ? 'ok' : 'error'}>{message.text}</p>}
       <div className="table-scroll">
@@ -132,8 +133,8 @@ function RevokeRole({ me, onChanged }) {
   }
 
   return (
-    <section className="panel">
-      <h2 className="section-title">Sign out a whole role</h2>
+    <section className="panel admin-section" id="admin-revoke">
+      <SectionHead icon="door" title="Sign out a whole role" />
       <p className="hint">For an incident: everyone with this role must sign in again. Written to the audit log.</p>
       <form className="form" onSubmit={submit}>
         <label>
@@ -189,8 +190,8 @@ function AuditLog({ changes = 0 }) {
   useEffect(() => load(filter), [load, filter, changes]);
 
   return (
-    <section className="panel">
-      <h2 className="section-title">Audit log</h2>
+    <section className="panel admin-section" id="admin-audit">
+      <SectionHead icon="clipboard" title="Audit log" />
       <div className="form">
         <label>
           Show
@@ -228,10 +229,10 @@ function AuditLog({ changes = 0 }) {
 // (backend/inspect.js): ciphertext is never decrypted, tags and hashes are shortened, and there are no
 // password hashes or session times. This page only draws the tables.
 const INSPECT_TABLES = [
-  ['users', 'Users'],
-  ['posts', 'Cups (posts)'],
-  ['reports', 'Reports'],
-  ['sessions', 'Sessions'],
+  ['users', 'Users', 'users', 'Emails, student IDs, birth years and MFA secrets stay ciphertext; Google ids and emails only as hashes.'],
+  ['posts', 'Cups (posts)', 'inbox', 'Cup text is ciphertext. The author is a tag plus the public handle, never a user id.'],
+  ['reports', 'Reports', 'flag', 'Who reported is a tag, never a user id.'],
+  ['sessions', 'Sessions', 'lock', 'Only a hash of each session token; no session times.'],
 ];
 
 function Cell({ value }) {
@@ -267,37 +268,71 @@ function Inspect() {
   useEffect(load, [load]);
 
   return (
-    <section className="panel">
-      <h2 className="section-title">Inspect stored data</h2>
-      <p className="hint">
-        The newest rows exactly as the database stores them. Emails, student IDs, birth years, MFA secrets and
-        cup text are AES-256-GCM ciphertext; nothing here is decrypted, not even for the Admin.
-      </p>
+    <section className="admin-group" id="admin-inspect" aria-labelledby="inspect-title">
+      <div className="group-head">
+        <div>
+          <h2 id="inspect-title">Inspect stored data</h2>
+          <p className="hint">
+            The newest rows exactly as the database stores them. Emails, student IDs, birth years, MFA secrets and
+            cup text are AES-256-GCM ciphertext; nothing here is decrypted, not even for the Admin.
+          </p>
+        </div>
+        <button className="btn small ghost" onClick={load}>Refresh</button>
+      </div>
       {error && <p className="error">{error}</p>}
       {view && (
         <>
-          <p className={view.check.notEncrypted === 0 ? 'ok' : 'error'}>
+          <p className={`check-line ${view.check.notEncrypted === 0 ? 'ok' : 'error'}`}>
+            <Icon name={view.check.notEncrypted === 0 ? 'check' : 'flag'} size={18} />
             {view.check.encryptedFields} encrypted fields checked, {view.check.notEncrypted} not in ciphertext form.
           </p>
-          {INSPECT_TABLES.map(([key, label]) => (
-            <div key={key}>
-              <h3 className="hint">{label}</h3>
+          <nav className="section-nav sub" aria-label="Stored tables">
+            {INSPECT_TABLES.map(([key, label]) => <a key={key} href={`#inspect-${key}`}>{label}</a>)}
+          </nav>
+          {INSPECT_TABLES.map(([key, label, icon, about]) => (
+            <section key={key} className="panel admin-section" id={`inspect-${key}`}>
+              <SectionHead icon={icon} title={label} level={3} count={view[key].length} />
+              <p className="hint">{about}</p>
               <RawTable rows={view[key]} />
-            </div>
+            </section>
           ))}
-          <button className="btn small ghost" onClick={load}>Refresh</button>
         </>
       )}
     </section>
   );
 }
 
+// The title row of an Admin section: icon, title and (for tables) how many rows are shown.
+function SectionHead({ icon, title, level = 2, count }) {
+  const H = level === 3 ? 'h3' : 'h2';
+  return (
+    <div className="section-head">
+      <span className="section-icon"><Icon name={icon} size={20} /></span>
+      <H>{title}</H>
+      {count !== undefined && <span className="row-count">{count} {count === 1 ? 'row' : 'rows'}</span>}
+    </div>
+  );
+}
+
 export default function Admin({ can, me }) {
   const [changes, setChanges] = useState(0);
   const onChanged = useCallback(() => setChanges((n) => n + 1), []);
+  const sections = [
+    ['admin-accounts', 'Accounts', can('users:manage')],
+    ['admin-revoke', 'Sign out a role', can('users:manage')],
+    ['admin-audit', 'Audit log', can('audit:read')],
+    ['admin-inspect', 'Inspect stored data', can('data:inspect')],
+  ].filter(([, , ok]) => ok);
   return (
     <>
-      <h2 className="section-title">Admin</h2>
+      <div className="page-title">
+        <Icon name="users" size={30} />
+        <h2>Admin</h2>
+        <p className="hint">Accounts, incident tools, the audit log and raw data. Every action here is recorded.</p>
+      </div>
+      <nav className="section-nav" aria-label="Admin sections">
+        {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
+      </nav>
       {can('users:manage') && <Users me={me} onChanged={onChanged} />}
       {can('users:manage') && <RevokeRole me={me} onChanged={onChanged} />}
       {can('audit:read') && <AuditLog changes={changes} />}
