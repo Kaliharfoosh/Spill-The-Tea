@@ -20,6 +20,7 @@ const EXPECTED = {
   'reactions:witness':     ['witness'],
   'cups:verdict':          ['verifier'],
   'queue:read':            ['moderator'],
+  'stats:read':            ['moderator', 'admin'],
   'cups:moderate':         ['moderator'],
   'reports:resolve':       ['moderator'],
   'users:promote-witness': ['moderator', 'admin'],

@@ -68,7 +68,7 @@ app.use('/api', cupRoutes);
 // "I saw this" witness marks on cups (behind the same gates as the cup routes).
 app.use('/api', witnessRoutes);
 
-// Campus stats: k-anonymous groups only, for any logged-in student (WP 4.2).
+// Campus stats: k-anonymous groups for Admins and Moderators (WP 4.2).
 app.use('/api', statsRoutes);
 
 // Admin console and audit log: Admin only, every route checks requirePerm() first (WP 2.4).

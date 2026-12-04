@@ -112,7 +112,7 @@ export default function App() {
     ['feed', 'Feed', true],
     ['write', 'My cups', can('cups:create')],
     ['queue', 'Reports', can('queue:read')],
-    ['stats', 'Campus stats', can('cups:read')],
+    ['stats', 'Campus stats', can('stats:read')],
     ['admin', 'Admin', can('users:manage') || can('audit:read') || can('data:inspect')],
     ['account', 'Account', true],
   ].filter(([, , show]) => show);
@@ -171,7 +171,7 @@ export default function App() {
         <MyCups handle={me.handle} onWrite={() => setView('feed')} />
       </>
     );
-  } else if (view === 'stats' && can('cups:read')) {
+  } else if (view === 'stats' && can('stats:read')) {
     zine = true;
     screen = (
       <>

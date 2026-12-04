@@ -12,6 +12,7 @@ verdicts checked against the database, never the request body), ASVS-LOG-01 (eve
 
 | Capability | Permission name | Sipper | Spiller | Witness | Verifier | Moderator | Admin |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| View Campus Stats | `stats:read` | - | - | - | - | ✓ | ✓ |
 | Read served cups | `cups:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | React to a cup, and mark it "I saw this" (not your own cup) | `cups:react` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Report a cup | `cups:report` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
