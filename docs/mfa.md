@@ -70,3 +70,26 @@ Why it is still safe:
 
 Tests: `backend/stepup-grace.test.js`.
 
+## Setting MFA up at sign-in, with 3 skips (schema v10)
+
+Every account without MFA sees a **Two-step sign-in** screen after signing in (students see it after
+"About you"). It offers **Set up MFA** and **Skip for now**.
+
+- **Skip works for 3 sign-ins per account.** The screen says how many are left. After the third, Skip is
+  gone and the app is blocked until MFA is on. The public feed, `/api/me`, logout and the MFA setup
+  routes stay open, so they can always finish setting it up or sign out.
+- **Skipping again in the same sign-in costs nothing.** The "skipped" mark is on the session
+  (`sessions.mfa_setup_skipped`); a new sign-in shows the screen again.
+- **The count is on the server** (`users.mfa_skips`, CHECK 0 to 3 in the database), so clearing the
+  browser or using another device doesn't reset it. One `UPDATE ... WHERE mfa_skips < 3` checks and
+  spends a skip, so two tabs at once can't both get the last one.
+- **Moderator and Admin powers are unchanged.** They may skip the screen, but `requirePerm` still refuses
+  their extra powers until MFA is on (fail closed). Skipping only means they can read, react and report.
+- **After an Admin's Reset MFA there is no Skip.** The reset sets `mfa_skips` to 3, so the person must set
+  up the new authenticator at the next sign-in (runbook scenario B).
+- Existing accounts start with 3 skips when the database is upgraded to v10.
+
+Server: `POST /api/mfa/skip` and the `requireMfaSetup` gate in `backend/routes/mfa.js`; `/api/me` gives
+`mfaSetupPrompt` and `mfaSkipsLeft`. Screen: `MfaSetupPrompt` in `frontend/src/views/Mfa.jsx`.
+Tests: `backend/mfa-skip.test.js`.
+

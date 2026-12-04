@@ -82,6 +82,9 @@ async function upsertUser(handle, role, { mfa }) {
 async function session(userId, { passedMfa }) {
   const token = await startSession(userId);
   if (passedMfa) await db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
+  // Accounts without MFA: this sign-in has skipped the MFA setup screen (v10), so the attack suite
+  // tests the permission matrix, not the setup screen.
+  else await db.query('UPDATE sessions SET mfa_setup_skipped = true WHERE token_hash = $1', [hashToken(token)]);
   return token;
 }
 

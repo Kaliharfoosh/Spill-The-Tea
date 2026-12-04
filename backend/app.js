@@ -17,7 +17,7 @@ import witnessRoutes from './routes/witness.js';
 import cronRoutes from './routes/cron.js';
 import adminRoutes from './routes/admin.js';
 import statsRoutes from './routes/stats.js';
-import mfaRoutes, { requireMfaStep } from './routes/mfa.js';
+import mfaRoutes, { requireMfaSetup, requireMfaStep } from './routes/mfa.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -61,6 +61,8 @@ app.use('/api', requireProfile);
 // everything below needs a session that passed the TOTP step.
 app.use('/api', mfaRoutes);
 app.use('/api', requireMfaStep);
+// No MFA yet: set it up, or press "Skip for now" (3 sign-ins per account), before going further.
+app.use('/api', requireMfaSetup);
 
 // Cups, moderation and verdicts: every route checks requirePerm() first (WP 2.2).
 app.use('/api', cupRoutes);

@@ -38,7 +38,15 @@ export async function startTestApp() {
   // Moderator and Admin need MFA (WP 3.1): by default they get a TOTP secret and a session
   // that has passed the TOTP step. { mfa: false } gives one that hasn't set MFA up.
   let next = 0;
-  async function makeUser(role = 'sipper', { profile = true, mfa = true } = {}) {
+  // Mark a session as having skipped the MFA setup screen (the account keeps its skip count).
+  async function skipSetup(token) {
+    await db.query(
+      "UPDATE sessions SET mfa_setup_skipped = true WHERE token_hash = $1",
+      [hashToken(token)],
+    );
+  }
+
+  async function makeUser(role = 'sipper', { profile = true, mfa = true, setupSkipped = true } = {}) {
     next += 1;
     const { rows: [user] } = await db.query(
       `INSERT INTO users (handle, role, google_sub_hash, birth_year_enc) VALUES ($1, $2, $3, $4) RETURNING id`,
@@ -51,6 +59,9 @@ export async function startTestApp() {
     const token = await startSession(user.id);
     // Passed MFA at login an hour ago: past the 5-minute step-up grace, so step-up routes need a code.
     if (withMfa) await db.query(`UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE token_hash = $1`, [hashToken(token)]);
+    // Without MFA: this sign-in pressed "Skip for now" on the setup screen (v10), like a real student
+    // who hasn't set MFA up. { setupSkipped: false } gives a session still on the setup screen.
+    else if (setupSkipped) await skipSetup(token);
     return { id: user.id, cookie: `${SESSION_COOKIE}=${token}` };
   }
 

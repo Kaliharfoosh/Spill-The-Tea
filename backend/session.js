@@ -24,6 +24,9 @@ export const ABSOLUTE_HOURS = 12;
 // Step-up grace ("sudo mode", as on GitHub): after a code is typed in this session, account actions
 // need no new code for this many minutes. Fixed from the code, never extended by the actions themselves.
 export const STEP_UP_GRACE_MINUTES = 5;
+// MFA setup can be skipped at sign-in this many times per account (routes/mfa.js POST /mfa/skip).
+// The database's CHECK on users.mfa_skips holds the same limit.
+export const MFA_SKIPS = 3;
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -97,7 +100,7 @@ export async function loadSession(req, res, next) {
 
   const tokenHash = hashToken(token);
   const { rows } = await query(
-    `SELECT u.id, u.handle, u.role, u.mfa_enabled, u.stats_consent,
+    `SELECT u.id, u.handle, u.role, u.mfa_enabled, u.stats_consent, u.mfa_skips, s.mfa_setup_skipped,
             u.password_hash IS NOT NULL AS has_password,
             u.birth_year_enc IS NULL AS no_birth_year,
             s.mfa_at IS NOT NULL AS mfa_passed,
@@ -141,6 +144,9 @@ export async function loadSession(req, res, next) {
     // How many seconds this session may still do step-up actions without a new code (0 = none).
     stepUpSecondsLeft: row.mfa_passed === true ? Number(row.step_up_left) || 0 : 0,
     statsConsent: row.stats_consent,
+    // MFA setup at sign-in (v10): skips left for this account, and whether THIS sign-in skipped.
+    mfaSkipsLeft: Math.max(0, MFA_SKIPS - Number(row.mfa_skips)),
+    mfaSetupSkipped: row.mfa_setup_skipped === true,
     signIn: row.has_password ? 'password' : 'google',
     // Students must fill in "About you" (birth year, 18+) before they can do anything else (WP 2.1).
     needsProfile: !row.has_password && row.no_birth_year,

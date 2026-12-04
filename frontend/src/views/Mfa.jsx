@@ -40,7 +40,7 @@ function RecoveryCodes({ codes, onSaved }) {
 
 // Set MFA up: show the QR code, then confirm one code. `required` is for Verifier, Moderator and
 // Admin, who can't use their extra powers until this is done.
-export function MfaEnrol({ required = false, onDone }) {
+export function MfaEnrol({ required = false, onDone, intro, children }) {
   const [recoveryCodes, setRecoveryCodes] = useState([]);
   const [setup, setSetup] = useState(null); // { qr, secret } once started
   const [code, setCode] = useState('');
@@ -84,11 +84,11 @@ export function MfaEnrol({ required = false, onDone }) {
   return (
     <section className="panel">
       <CardTitle icon="lock" tone="teal">Two-step sign-in</CardTitle>
-      {required ? (
+      {intro ?? (required ? (
         <p className="notice-inline">Your role needs MFA. Set it up to use your moderation or admin tools.</p>
       ) : (
         <p className="hint">Optional for you: after this, signing in also needs a code from your phone.</p>
-      )}
+      ))}
       {!setup ? (
         <button className="btn primary" onClick={start}>Set up MFA</button>
       ) : (
@@ -106,7 +106,59 @@ export function MfaEnrol({ required = false, onDone }) {
         </form>
       )}
       {error && !setup && <p className="error">{error}</p>}
+      {children}
     </section>
+  );
+}
+
+// After signing in (and "About you"), an account without MFA gets this screen (schema v10). It can be
+// skipped for 3 sign-ins; then Skip is gone and MFA must be set up to go on. The server keeps the
+// count and blocks everything else until one of the two happens (requireMfaSetup), so this screen is
+// only the friendly face of that rule.
+export function MfaSetupPrompt({ me, onDone, onLogout }) {
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const left = me.mfaSkipsLeft;
+
+  async function skip() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/mfa/skip', { method: 'POST' });
+      onDone();
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+
+  const intro = left > 0 ? (
+    <p className="hint">
+      Protect your account with a code from your phone. It takes a minute, and keeps your handle safe
+      even if someone learns your Google password.
+    </p>
+  ) : (
+    <p className="notice-inline">MFA is needed now: there are no skips left on this account. Set it up to continue.</p>
+  );
+
+  return (
+    <main className="feed">
+      <MfaEnrol required={me.mfaRequired} onDone={onDone} intro={intro}>
+        <div className="skip-row">
+          {left > 0 && (
+            <button type="button" className="btn ghost" onClick={skip} disabled={busy}>Skip for now</button>
+          )}
+          <span className="hint">
+            {left > 0
+              ? `You can skip ${left} more time${left === 1 ? '' : 's'}. After that, MFA is required.`
+              : 'No skips left.'}
+            {me.mfaRequired && left > 0 && ' Your moderation or admin tools stay locked until MFA is on.'}
+          </span>
+          <button type="button" className="btn small ghost skip-signout" onClick={onLogout}>Sign out</button>
+        </div>
+        {error && <p className="error">{error}</p>}
+      </MfaEnrol>
+    </main>
   );
 }
 

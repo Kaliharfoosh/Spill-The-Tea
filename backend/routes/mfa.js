@@ -29,7 +29,7 @@ import { validate } from '../validate.js';
 import { mfaCode, mfaLoginCode, noBody, noQuery } from '../schemas.js';
 import { rateLimit } from '../rateLimit.js';
 import { checkCode, newSecret, openSecret, qrDataUrl, sealSecret } from '../mfa.js';
-import { STEP_UP_GRACE_MINUTES, hashToken, rotateMfaSession, setSessionCookie, setStepUpWindow } from '../session.js';
+import { MFA_SKIPS, STEP_UP_GRACE_MINUTES, hashToken, rotateMfaSession, setSessionCookie, setStepUpWindow } from '../session.js';
 import { checkPassword, hashPassword } from '../passwords.js';
 import { logSafe, publicMessage } from '../log.js';
 
@@ -295,6 +295,49 @@ router.post(
     res.status(204).end();
   },
 );
+
+// ---------- setting MFA up at sign-in, with up to 3 skips ----------
+//
+// Every account without MFA sees the setup screen after signing in (after "About you" for students).
+// "Skip for now" works for 3 sign-ins per account; after that there is no Skip and the app is blocked
+// (requireMfaSetup below) until MFA is on. Moderator and Admin powers still need MFA from the start:
+// skipping only hides the screen, requirePerm keeps refusing their extra powers (fail closed).
+//
+// Why on the server: a counter in the browser could be reset by clearing storage or using another
+// browser. Here the count lives in users.mfa_skips (CHECK 0..3 in the database), and the "skipped"
+// mark lives on this session only, so a new sign-in shows the screen again.
+router.post('/mfa/skip', validate({ query: noQuery, body: noBody }), async (req, res) => {
+  if (!req.user) return reply(req, res, 401);
+  if (req.user.mfaEnabled) return reply(req, res, 403); // nothing to skip
+  if (req.user.mfaSetupSkipped) return res.json({ skipsLeft: req.user.mfaSkipsLeft }); // already, this sign-in
+
+  const skipsLeft = await transaction(async (db) => {
+    // One statement checks and spends a skip, so two tabs clicking at once can't both get one free.
+    const { rows } = await db.query(
+      `UPDATE users SET mfa_skips = mfa_skips + 1
+       WHERE id = $1 AND NOT mfa_enabled AND NOT disabled AND mfa_skips < $2
+       RETURNING mfa_skips`,
+      [req.user.id, MFA_SKIPS],
+    );
+    if (!rows.length) return null;
+    await db.query('UPDATE sessions SET mfa_setup_skipped = true WHERE token_hash = $1', [req.sessionHash]);
+    return MFA_SKIPS - rows[0].mfa_skips;
+  });
+  if (skipsLeft === null) {
+    return res.status(403).json({ error: 'No skips left: set up MFA to continue.', requestId: req.id });
+  }
+  logSafe('mfa.setup-skipped', { requestId: req.id, actorId: req.user.id, skipsLeft });
+  res.json({ skipsLeft });
+});
+
+// Gate, mounted in app.js after the MFA routes: an account without MFA must set it up, or skip for
+// this sign-in, before using the app. The public feed, /me, logout and the MFA routes stay open.
+export function requireMfaSetup(req, res, next) {
+  if (req.user && !req.user.mfaEnabled && !req.user.mfaSetupSkipped) {
+    return res.status(403).json({ error: 'Set up MFA, or skip it for now, to continue.', requestId: req.id });
+  }
+  next();
+}
 
 // Gate, mounted in app.js before the cup and admin routes: once MFA is on for an account, a session
 // that hasn't passed the TOTP step can't use them (403). Like requireProfile for "About you".

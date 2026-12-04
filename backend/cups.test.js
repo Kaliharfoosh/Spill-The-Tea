@@ -161,6 +161,7 @@ test('a Moderator can grant a Sipper posting access without changing other roles
   assert.equal((await post(route, moderator.cookie, { handle }, testTotp())).status, 204);
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
   const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;
+  assert.equal((await post('/api/mfa/skip', cookie)).status, 200, 'a new sign-in skips the MFA setup screen');
   assert.equal((await post('/api/cups', cookie, cup)).status, 201);
 });
 
@@ -183,6 +184,7 @@ test('a Moderator can suspend a Spiller by handle and still receive their anonym
   assert.equal((await post(route, moderator.cookie, { handle: reportedHandle }, testTotp())).status, 204);
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
   const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;
+  assert.equal((await post('/api/mfa/skip', cookie)).status, 200, 'a new sign-in skips the MFA setup screen');
   assert.equal((await t.call('/api/me', { cookie })).body.role, 'sipper');
   assert.equal((await post('/api/cups', cookie, { content: 'Blocked draft' })).status, 403);
 

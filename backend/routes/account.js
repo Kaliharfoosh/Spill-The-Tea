@@ -17,12 +17,14 @@ const router = Router();
 // No email, no Google data and no id: the app doesn't need them, so the API doesn't send them.
 router.get('/me', validate({ query: noQuery }), (req, res) => {
   if (!req.user) return res.status(401).json({ error: publicMessage(401), requestId: req.id });
-  const { handle, role, signIn, needsProfile, statsConsent, mfaEnabled, mfaPassed, stepUpSecondsLeft } = req.user;
+  const { handle, role, signIn, needsProfile, statsConsent, mfaEnabled, mfaPassed, stepUpSecondsLeft, mfaSkipsLeft, mfaSetupSkipped } = req.user;
   // WP 3.1: waiting for the TOTP code of this login, so nothing else is allowed yet.
   const mfaPending = mfaEnabled && !mfaPassed;
+  // No MFA and this sign-in hasn't skipped the setup screen yet (v10): show it, nothing else allowed.
+  const mfaSetupPrompt = !needsProfile && !mfaEnabled && !mfaSetupSkipped;
   // Moderator and Admin get only the Sipper base until this session passes MFA (requirePerm
   // refuses the rest anyway; this just keeps the buttons in step).
-  const permissions = needsProfile || mfaPending ? [] : needsMfa(role) && !mfaPassed ? PERMISSIONS.sipper : PERMISSIONS[role];
+  const permissions = needsProfile || mfaPending || mfaSetupPrompt ? [] : needsMfa(role) && !mfaPassed ? PERMISSIONS.sipper : PERMISSIONS[role];
   res.json({
     handle,
     role,
@@ -35,6 +37,8 @@ router.get('/me', validate({ query: noQuery }), (req, res) => {
     permissions,
     // Seconds left in which account actions need no new code (step-up grace, routes/mfa.js).
     stepUpSecondsLeft: mfaPending ? 0 : stepUpSecondsLeft,
+    mfaSetupPrompt,
+    mfaSkipsLeft: mfaEnabled ? 0 : mfaSkipsLeft,
   });
 });
 

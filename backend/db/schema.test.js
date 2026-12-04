@@ -12,6 +12,7 @@ import { MIGRATE_V6 } from './migrate-v6.js';
 import { MIGRATE_V7 } from './migrate-v7.js';
 import { MIGRATE_V9 } from './migrate-v9.js';
 import { MIGRATE_V8 } from './migrate-v8.js';
+import { MIGRATE_V10 } from './migrate-v10.js';
 
 process.env.DATA_KEY = randomBytes(32).toString('base64');
 process.env.PEPPER = randomBytes(32).toString('base64');
@@ -104,6 +105,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     await db.query(MIGRATE_V7);
     await db.query(MIGRATE_V8); // v8: witness marks
     await db.query(MIGRATE_V9);
+    await db.query(MIGRATE_V10);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [stored] } = await db.query(
       'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
@@ -139,6 +141,7 @@ test('v6 grants legacy students posting access while preserving restrictions and
     await db.query(MIGRATE_V7);
     await db.query(MIGRATE_V8); // v8: witness marks
     await db.query(MIGRATE_V9);
+    await db.query(MIGRATE_V10);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows } = await db.query('SELECT handle, role, session_version FROM users ORDER BY handle');
     assert.deepEqual(rows, [
@@ -378,3 +381,26 @@ test('v9 retires legacy roles, invalidates their sessions and keeps aggregate to
     await db.close();
   }
 });
+
+test('v10 adds the MFA skip counter and the per-session skip flag, keeps data, and is safe to run twice', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(SCHEMA);
+    // Make it look like a v9 database: no skip columns yet.
+    await db.exec(`ALTER TABLE users DROP COLUMN mfa_skips;
+      ALTER TABLE sessions DROP COLUMN mfa_setup_skipped;
+      UPDATE schema_version SET version = 9;
+      INSERT INTO users (handle, google_sub_hash, role) VALUES ('old_student', 's', 'spiller');`);
+    await assert.rejects(checkSchemaVersion(db), /schema v9 but the code needs v10/);
+
+    await db.query(MIGRATE_V10);
+    await db.query(MIGRATE_V10);
+    assert.equal(await checkSchemaVersion(db), false);
+    assert.deepEqual((await db.query(`SELECT mfa_skips FROM users WHERE handle = 'old_student'`)).rows, [{ mfa_skips: 0 }],
+      'existing accounts start with all 3 skips');
+    await assert.rejects(db.query(`UPDATE users SET mfa_skips = 4 WHERE handle = 'old_student'`), CHECK_FAILED, 'never more than 3');
+  } finally {
+    await db.close();
+  }
+});
+

@@ -79,6 +79,14 @@ test('a first sign-in creates a Spiller who can post after "About you"; Google i
     method: 'POST', cookie, body: { birthYear: new Date().getUTCFullYear() - 20, statsConsent: false },
   });
   assert.equal(profile.status, 204);
+  // Next the MFA setup screen (v10): nothing else works until they set it up or skip it.
+  const prompt = (await t.call('/api/me', { cookie })).body;
+  assert.equal(prompt.mfaSetupPrompt, true);
+  assert.equal(prompt.mfaSkipsLeft, 3);
+  assert.equal((await t.call('/api/cups', { method: 'POST', cookie, body: { content: 'Too early' } })).status, 403);
+  const skipped = await t.call('/api/mfa/skip', { method: 'POST', cookie });
+  assert.equal(skipped.status, 200);
+  assert.deepEqual(skipped.body, { skipsLeft: 2 });
   const cup = await t.call('/api/cups', { method: 'POST', cookie, body: { content: 'My first cup' } });
   assert.equal(cup.status, 201);
 });

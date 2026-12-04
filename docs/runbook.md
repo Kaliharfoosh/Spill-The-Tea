@@ -112,7 +112,8 @@ lost). Matters most for Verifier, Moderator and Admin, the roles that need MFA.*
    confirm → enter a fresh authenticator code. Any attacker session ends now.
 2. **Reset their MFA.** Same row → **Reset MFA** → confirm and enter a fresh authenticator code. This deletes the secret (and any recovery
    codes), ends their sessions, and writes **mfa.reset** to the audit log. Until they scan a new QR code
-   they keep only the Sipper base: no moderation, no verdicts.
+   they keep only the Sipper base: no moderation, no verdicts. A reset also uses up their MFA skips, so
+   at the next sign-in there is no "Skip for now": they must set up the new authenticator to get in.
 3. If their Google account may be compromised too, **Disable** the account (Accounts table, fresh code
    again) until they
    have secured it with Google. Students have no password with us.
