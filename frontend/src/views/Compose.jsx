@@ -40,14 +40,14 @@ function MyCup({ cup, onChange }) {
       </header>
       {editing ? (
         <div className="form">
-          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} />
+          <textarea dir="auto" value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} />
           <div className="cup-tools">
             <button className="btn small primary" onClick={save}>Save</button>
             <button className="btn small ghost" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </div>
       ) : (
-        <p className="cup-body">{cup.content}</p>
+        <p className="cup-body" dir="auto">{cup.content}</p>
       )}
       <div className="cup-tools">
         {cup.status === 'brewing' && !editing && <button className="btn small" onClick={() => setEditing(true)}>Edit</button>}
@@ -173,7 +173,7 @@ export default function Compose({ handle, onPosted }) {
       <CardTitle icon="megaphone" tone="orange" tape="No real names">Spill some tea</CardTitle>
       <form className="form" onSubmit={submit}>
         <label className="sr-only" htmlFor="compose">Your cup</label>
-        <textarea id="compose" value={content} onChange={(e) => setContent(e.target.value)} maxLength={MAX} required
+        <textarea id="compose" dir="auto" value={content} onChange={(e) => setContent(e.target.value)} maxLength={MAX} required
           placeholder="The campus needs to know…" />
         {message && <p className={message.ok ? 'ok' : 'error'}>{message.text}</p>}
         <div className="compose-meta">

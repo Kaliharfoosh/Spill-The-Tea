@@ -30,6 +30,15 @@ test('a cup is just its text: trimmed, 1 to 1000 characters, no control characte
   assert.equal(createCup.safeParse({}).success, false);
 });
 
+test('Arabic cups are welcome, but hidden direction overrides are refused (Trojan Source / spoofing)', () => {
+  assert.ok(createCup.safeParse({ content: 'الشاي ساخن اليوم في الكافيتريا' }).success, 'Arabic');
+  assert.ok(createCup.safeParse({ content: 'مين شاف الـ Data Privacy lecture النهارده؟' }).success, 'mixed Arabic and English');
+  assert.ok(createCup.safeParse({ content: 'room 5‏ الدور التاني' }).success, 'RLM/LRM marks are harmless and allowed');
+  for (const bad of ['‮evil', 'a‫b', 'x⁧y⁩', '⁦hidden']) {
+    assert.equal(createCup.safeParse({ content: bad }).success, false, JSON.stringify(bad));
+  }
+});
+
 test('mass assignment: extra fields are refused, never silently dropped', () => {
   for (const extra of [{ status: 'served' }, { verdict: 'steeped' }, { author_tag: 'x' }, { created_at: '2020-01-01' }]) {
     assert.equal(createCup.safeParse({ content: 'tea', ...extra }).success, false, Object.keys(extra)[0]);
