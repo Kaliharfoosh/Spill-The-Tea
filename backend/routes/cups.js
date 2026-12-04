@@ -23,6 +23,7 @@ import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { createCup, editCup, idParams, noBody, noQuery, roleTarget, reaction } from '../schemas.js';
 import { requirePerm } from '../permissions.js';
+import { throttle } from '../rateLimit.js';
 import { authorTag, encrypt, reactionTag, reporterTag, safeEqual } from '../crypto.js';
 import { logSafe, publicMessage } from '../log.js';
 import { audit } from '../audit.js';
@@ -61,7 +62,7 @@ function notYours(req, res) {
 
 // ---------- Spiller: own cups ----------
 
-router.post('/cups', requirePerm('cups:create'), validate({ query: noQuery, body: createCup }), async (req, res) => {
+router.post('/cups', requirePerm('cups:create'), throttle('cups-create'), validate({ query: noQuery, body: createCup }), async (req, res) => {
   // The author tag needs the cup's id, and the database trigger never lets a tag change after
   // insert, so we take the next id first and insert the cup with its tag in one go.
   const { rows: [{ id }] } = await query(`SELECT nextval(pg_get_serial_sequence('posts', 'id'))::int AS id`);
@@ -129,6 +130,7 @@ async function isServed(id) {
 router.post(
   '/cups/:id/reactions',
   requirePerm('cups:react'),
+  throttle('cups-react'),
   validate({ params: idParams, query: noQuery, body: reaction }),
   async (req, res) => {
     const { id } = req.valid.params;
@@ -177,6 +179,7 @@ router.post(
 router.post(
   '/cups/:id/report',
   requirePerm('cups:report'),
+  throttle('cups-report'),
   validate({ params: idParams, query: noQuery, body: noBody }),
   async (req, res) => {
     const { id } = req.valid.params;

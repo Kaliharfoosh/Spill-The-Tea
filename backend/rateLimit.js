@@ -18,7 +18,7 @@
 //   });
 
 import { query } from './db/connection.js';
-import { ipTag } from './crypto.js';
+import { ipTag, throttleTag } from './crypto.js';
 import { logSafe, publicMessage } from './log.js';
 
 export const FREE_FAILURES = 5;
@@ -113,6 +113,53 @@ export function rateLimit(scope, { accountOf } = {}) {
       fail: () => Promise.all(keys.map(recordFailure)),
       succeed: () => Promise.all(keys.map(recordSuccess)),
     };
+    next();
+  };
+}
+
+// ---------- write throttle (ASVS-API-03) ----------
+//
+// rateLimit() above only counts FAILURES, so it can't stop someone who keeps succeeding: a Spiller
+// posting 500 cups, or one account sending a flood of reports. throttle() counts EVERY request a
+// logged-in user makes to a write route, in a fixed window: `max` requests per `windowSeconds`, then
+// 429 with Retry-After until the window ends.
+//
+// It reuses the rate_limits table (no schema change): `failures` holds the count for this window and
+// `updated_at` the moment the window started, so the daily prune removes old rows as before.
+// The key is throttleTag(scope, user) = HMAC(PEPPER, ...), never "cups-create:user:42": a row saying
+// when user 42 last posted would sit right next to the cup's own time (threat I2, CLAUDE.md rule 1).
+//
+// Mounted AFTER requirePerm, so req.user is always set and someone without the right still gets
+// 401/403 rather than a count.
+export const THROTTLES = Object.freeze({
+  'cups-create': { max: 10, windowSeconds: 60 * 60 }, // 10 new cups an hour
+  'cups-report': { max: 20, windowSeconds: 60 * 60 }, // 20 reports an hour
+  'cups-react': { max: 60, windowSeconds: 60 }, // 60 reactions / witness taps a minute
+});
+
+export function throttle(scope) {
+  if (!Object.hasOwn(THROTTLES, scope)) throw new Error(`throttle: unknown scope "${scope}"`);
+  const { max, windowSeconds } = THROTTLES[scope];
+
+  return async function limitWrites(req, res, next) {
+    if (!req.user) return res.status(401).json({ error: publicMessage(401), requestId: req.id });
+    // One statement, so two requests at the same moment can't both read the old count.
+    // The window restarts once it is older than windowSeconds.
+    const { rows: [row] } = await run(
+      `INSERT INTO rate_limits AS r (key, failures, updated_at) VALUES ($1, 1, now())
+       ON CONFLICT (key) DO UPDATE SET
+         failures = CASE WHEN r.updated_at <= now() - make_interval(secs => $2) THEN 1 ELSE r.failures + 1 END,
+         updated_at = CASE WHEN r.updated_at <= now() - make_interval(secs => $2) THEN now() ELSE r.updated_at END
+       RETURNING failures AS count,
+         GREATEST(1, ceil(extract(epoch FROM r.updated_at + make_interval(secs => $2) - now())))::int AS wait`,
+      [throttleTag(scope, req.user.id), windowSeconds],
+    );
+    if (row.count > max) {
+      // Logged without the user: only which limit was hit (rule 6).
+      logSafe('ratelimit.blocked', { requestId: req.id, route: req.path, scope, retryAfter: row.wait }, 'warn');
+      res.set('Retry-After', String(row.wait));
+      return res.status(429).json({ error: publicMessage(429), requestId: req.id });
+    }
     next();
   };
 }
