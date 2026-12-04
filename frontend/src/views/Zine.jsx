@@ -149,7 +149,6 @@ export function Hero({ lines, sub, subStrip = false, notes }) {
           ))}
           {sub && subStrip && <span className="strip strip-sub">{sub}</span>}
         </h1>
-        <Doodle kind="burst" className="hero-burst" />
         <Scribble kind="double" className="hero-scribble" />
       </div>
       {sub && !subStrip && <p className="hero-sub">{sub}</p>}

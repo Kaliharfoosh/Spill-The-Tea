@@ -246,6 +246,7 @@ h1, h2, h3 { text-wrap: balance; }
 @media (min-width: 860px) { .cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .cards-3 .panel { margin: 0; height: 100%; }
 .feed { display: grid; gap: 14px; min-width: 0; }
+.feed > * { min-width: 0; }
 .plain { max-width: 1040px; margin: 10px auto 0; }
 
 /* ---------- cards ---------- */
@@ -612,3 +613,87 @@ h1, h2, h3 { text-wrap: balance; }
   .bars li { grid-template-columns: minmax(70px, 7em) minmax(0, 1fr) auto; gap: 8px; }
   .note-tape { width: 90px; }
 }
+
+/* ---------- plain staff pages (Moderator and Admin Account) ---------- */
+
+.plain.wide { max-width: 1180px; }
+
+/* ---------- the Feed scrolls in its own box on laptops; the rest of the page stays put ---------- */
+
+@media (min-width: 960px) {
+  .feed-scroll {
+    max-height: calc(100vh - 96px);
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 2px 8px 2px 2px; margin-right: -8px;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    border-radius: var(--radius);
+  }
+  .feed-scroll::-webkit-scrollbar { width: 8px; }
+  .feed-scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+  .feed-scroll:focus-visible { outline-offset: 4px; }
+}
+
+/* ---------- sign-in card ---------- */
+
+.signin {
+  display: grid; gap: 22px; padding: 24px; margin: 0 0 22px;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+@media (min-width: 860px) { .signin { grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: 34px; padding: 30px 34px; } }
+.signin-intro { position: relative; min-width: 0; }
+.signin-pic { width: 64px; transform: rotate(-8deg); filter: var(--pic-shadow); margin-bottom: 6px; }
+.signin-kicker { margin: 0; font-family: var(--f-hand); font-weight: 700; font-size: 18px; color: var(--accent); transform: rotate(-2deg); }
+.signin-intro h2 {
+  margin: 2px 0 8px; font-family: var(--f-head); font-weight: 900; font-variation-settings: 'opsz' 96;
+  font-size: clamp(28px, 3.4vw, 40px); line-height: 1.05; letter-spacing: -0.02em;
+}
+.signin-lead { margin: 0 0 16px; font-size: 16.5px; color: var(--ink); }
+.signin-box {
+  display: grid; gap: 12px; align-content: start; min-width: 0;
+  padding: 22px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line);
+}
+.signin-box h3 { margin: 0; font-family: var(--f-head); font-style: italic; font-weight: 800; font-size: 24px; }
+.btn-google {
+  display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 50px;
+  padding: 10px 18px; border-radius: 12px; text-decoration: none;
+  background: #ffffff; color: #1f1f1f; border: 1px solid #dadce0;
+  font: 600 16px/1.2 var(--f-body); box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .6);
+  transition: box-shadow .15s, transform .15s;
+}
+.btn-google:hover { box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .55); transform: translateY(-1px); }
+.btn-google:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.signin-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.signin-or::before, .signin-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.staff-login { border: 1px dashed var(--line); border-radius: 12px; padding: 4px 14px; }
+.staff-login summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px 0; font-weight: 700; font-size: 14.5px; }
+.staff-login summary .icon { color: var(--muted); }
+.staff-login[open] { padding-bottom: 12px; }
+.staff-login .form { margin-top: 4px; }
+
+/* ---------- Admin: jump menu and one card per section ---------- */
+
+.section-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 18px; }
+.section-nav a {
+  padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card);
+  color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600;
+}
+.section-nav a:hover { border-color: var(--accent); color: var(--accent); }
+.section-nav.sub { margin: 0 0 14px; }
+.section-nav.sub a { background: var(--surface-2); font-size: 13px; padding: 4px 12px; }
+.admin-section { margin-bottom: 18px; scroll-margin-top: 16px; }
+.section-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.section-head h2, .section-head h3 { margin: 0; font-family: var(--f-head); font-weight: 800; font-variation-settings: 'opsz' 48; letter-spacing: -0.01em; }
+.section-head h2 { font-size: 24px; }
+.section-head h3 { font-size: 21px; }
+.section-icon { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); flex: none; }
+.row-count { margin-left: auto; font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.admin-group { margin-top: 30px; scroll-margin-top: 16px; }
+.group-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 0 0 12px; margin-bottom: 14px; border-bottom: 2px solid var(--line);
+}
+.group-head h2 { margin: 0 0 6px; font-family: var(--f-head); font-weight: 900; font-variation-settings: 'opsz' 96; font-size: clamp(26px, 3vw, 34px); letter-spacing: -0.02em; }
+.group-head .hint { max-width: 75ch; }
+.check-line { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

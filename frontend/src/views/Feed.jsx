@@ -147,7 +147,8 @@ export default function Feed({ posts, error, can, onChange }) {
       {error && <p className="notice">Couldn't pour the tea: {error}</p>}
       {!posts && !error && <p className="notice">Brewing…</p>}
       {posts?.length === 0 && <section className="panel empty"><p className="notice">The pot is empty. No tea yet.</p></section>}
-      <div className="cups">
+      {/* On laptops the cups scroll inside this box, so the rest of the page stays put. */}
+      <div className="cups feed-scroll" tabIndex={0} role="region" aria-label="Cups on the feed">
         {posts?.map((p) => <Cup key={p.id} post={p} can={can} onChange={onChange} />)}
       </div>
     </>
