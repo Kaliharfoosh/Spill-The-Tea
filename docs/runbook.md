@@ -57,11 +57,15 @@ gives Sipper `cups:moderate`.*
   **Show: Cups drained** has an actor who isn't a Moderator), **or**
 - a teammate or user reports it.
 
+> **Every account action asks for a fresh authenticator code** (step-up): Sign out, Sign out a whole
+> role, Disable, Reset MFA and role changes. Each 30-second code works **once**, so for two actions in a
+> row wait for the next code on the phone. A refused code changes nothing; just try again.
+
 ### Contain (T+10–25)
 1. **Roll back the deploy.** Vercel → project → **Deployments** → the last good deployment → **⋯ → Instant
    Rollback**. Takes seconds, needs no new build. Write the bad deployment's commit hash in the log.
 2. **Sign out the whole role.** **Admin** tab → **Sign out a whole role** → choose the role → **Sign
-   everyone out** → confirm. Everyone with that role must log in again and gets the rolled-back
+   everyone out** → confirm → enter a fresh authenticator code. Everyone with that role must log in again and gets the rolled-back
    permissions (`POST /api/admin/roles/:role/revoke-sessions` bumps `session_version`). The page shows how
    many accounts were signed out; write the number in the log.
 3. If the bad permission let someone change roles (`users:manage` or a Moderator's posting controls),
@@ -103,11 +107,12 @@ lost). Matters most for Verifier, Moderator and Admin, the roles that need MFA.*
 
 ### Contain (T+10–25): a Verifier or Moderator
 1. **Sign them out everywhere.** **Admin** tab → Accounts → their row → **Incident tools → Sign out** →
-   confirm. Any attacker session ends now.
+   confirm → enter a fresh authenticator code. Any attacker session ends now.
 2. **Reset their MFA.** Same row → **Reset MFA** → confirm and enter a fresh authenticator code. This deletes the secret (and any recovery
    codes), ends their sessions, and writes **mfa.reset** to the audit log. Until they scan a new QR code
    they keep only the Sipper base: no moderation, no verdicts.
-3. If their Google account may be compromised too, **Disable** the account (Accounts table) until they
+3. If their Google account may be compromised too, **Disable** the account (Accounts table, fresh code
+   again) until they
    have secured it with Google. Students have no password with us.
 
 ### Contain (T+10–25): an Admin

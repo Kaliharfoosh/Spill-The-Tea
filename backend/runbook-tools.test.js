@@ -47,6 +47,11 @@ function codeNow(secret) {
 const post = (path, cookie, body = undefined, code = undefined) =>
   t.call(path, { method: 'POST', cookie, body, headers: code ? { 'X-MFA-Code': code } : {} });
 const signedIn = async (cookie) => (await t.call('/api/me', { cookie })).status === 200;
+// A fresh step-up code for this Admin (each TOTP time step is accepted once, so clear the last one).
+async function fresh(user) {
+  await t.db.query('UPDATE users SET last_totp_step = NULL WHERE id = $1', [user.id]);
+  return codeNow(TEST_TOTP_SECRET);
+}
 const newLogin = async (userId) => `${SESSION_COOKIE}=${await startSession(userId)}`;
 const canModerate = async (cookie) => (await t.call('/api/queue', { cookie })).status;
 const auditFor = async (target) =>
@@ -109,25 +114,25 @@ test('Revoke sessions signs one user out on every device, and only them', async 
   const otherDevice = await newLogin(spiller.id);
   const bystander = await t.makeUser('spiller');
 
-  assert.equal((await post(`/api/admin/users/${spiller.id}/revoke-sessions`, admin.cookie)).status, 204);
+  assert.equal((await post(`/api/admin/users/${spiller.id}/revoke-sessions`, admin.cookie, undefined, await fresh(admin))).status, 204);
   assert.equal(await signedIn(spiller.cookie), false);
   assert.equal(await signedIn(otherDevice), false);
   assert.ok(await signedIn(bystander.cookie));
   assert.ok(await signedIn(await newLogin(spiller.id)), 'they can sign in again');
   assert.deepEqual(await auditFor(`user:${spiller.id}`), [[admin.id, 'sessions.revoked']]);
 
-  assert.equal((await post('/api/admin/users/999999/revoke-sessions', admin.cookie)).status, 404);
+  assert.equal((await post('/api/admin/users/999999/revoke-sessions', admin.cookie, undefined, await fresh(admin))).status, 404);
   const mod = await t.makeUser('moderator');
   assert.equal((await post(`/api/admin/users/${bystander.id}/revoke-sessions`, mod.cookie)).status, 403);
 });
 
 test('an Admin account can be signed out too (a stolen Admin session), including your own', async () => {
   const second = await makeAdmin();
-  assert.equal((await post(`/api/admin/users/${second.id}/revoke-sessions`, admin.cookie)).status, 204);
+  assert.equal((await post(`/api/admin/users/${second.id}/revoke-sessions`, admin.cookie, undefined, await fresh(admin))).status, 204);
   assert.equal(await signedIn(second.cookie), false);
 
   const me = await makeAdmin();
-  assert.equal((await post(`/api/admin/users/${me.id}/revoke-sessions`, me.cookie)).status, 204);
+  assert.equal((await post(`/api/admin/users/${me.id}/revoke-sessions`, me.cookie, undefined, await fresh(me))).status, 204);
   assert.equal(await signedIn(me.cookie), false);
   assert.ok(await signedIn(admin.cookie));
 });
@@ -136,7 +141,7 @@ test('an Admin account can be signed out too (a stolen Admin session), including
 
 test('Revoke a role signs out everyone with that role, and nobody else', async () => {
   const [v1, v2, mod, spiller] = await Promise.all(['sipper', 'sipper', 'moderator', 'spiller'].map((r) => t.makeUser(r)));
-  const res = await post('/api/admin/roles/sipper/revoke-sessions', admin.cookie);
+  const res = await post('/api/admin/roles/sipper/revoke-sessions', admin.cookie, undefined, await fresh(admin));
   assert.equal(res.status, 200);
   assert.ok(res.body.signedOut >= 2);
   assert.deepEqual(Object.keys(res.body), ['signedOut'], 'a count, never a list of who');
@@ -146,6 +151,17 @@ test('Revoke a role signs out everyone with that role, and nobody else', async (
   assert.ok(await signedIn(mod.cookie));
   assert.ok(await signedIn(spiller.cookie));
   assert.deepEqual(await auditFor('role:sipper'), [[admin.id, 'sessions.revoked.role']]);
+});
+
+test('Revoke sessions (one user or a whole role) needs a fresh authenticator code, or nobody is signed out', async () => {
+  const spiller = await t.makeUser('spiller');
+  const sipper = await t.makeUser('sipper');
+  assert.equal((await post(`/api/admin/users/${spiller.id}/revoke-sessions`, admin.cookie)).status, 403, 'no code');
+  assert.equal((await post('/api/admin/roles/sipper/revoke-sessions', admin.cookie, undefined, '12345')).status, 403, 'bad code');
+  assert.ok(await signedIn(spiller.cookie));
+  assert.ok(await signedIn(sipper.cookie));
+  assert.ok(await signedIn(admin.cookie), 'the Admin who forgot the code is still signed in');
+  assert.deepEqual(await auditFor(`user:${spiller.id}`), []);
 });
 
 test('Revoke a role: unknown roles are 400, and only the Admin may use it', async () => {

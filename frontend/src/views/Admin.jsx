@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './Zine.jsx';
-import { api, apiWithFreshMfa } from '../api.js';
+import { api, apiWithFreshMfa, askFreshMfaCode } from '../api.js';
 
 // Admin console (WP 2.4): accounts and the audit log. Hiding this tab from other roles is only for
 // convenience; every request is checked by requirePerm() on the server (backend/routes/admin.js).
@@ -32,15 +32,18 @@ function UserRow({ user, me, onChange, setMessage }) {
     }
   }
 
-  // Runbook tools (WP 5.2). Both sign the user out everywhere, so each asks first.
+  // Runbook tools (WP 5.2). Both sign the user out everywhere, so each asks first, then asks for a
+  // fresh authenticator code (step-up, checked by the server).
   const resetMfa = () =>
     window.confirm(`Reset MFA for ${user.handle}? Their authenticator stops working, they are signed out, and they must scan a new QR code.`)
     && act(`/admin/users/${user.id}/mfa-reset`, undefined, `MFA reset for ${user.handle}. They are signed out.`, true);
   const revoke = () =>
     window.confirm(isMe ? 'Sign yourself out on every device, including this one?' : `Sign ${user.handle} out on every device?`)
     && (isMe
-      ? api(`/admin/users/${user.id}/revoke-sessions`, { method: 'POST' }).finally(() => window.location.reload())
-      : act(`/admin/users/${user.id}/revoke-sessions`, undefined, `${user.handle} is signed out everywhere.`));
+      ? apiWithFreshMfa(`/admin/users/${user.id}/revoke-sessions`, { method: 'POST' })
+        .then((done) => done && window.location.reload())
+        .catch((e) => setMessage({ ok: false, text: e.message }))
+      : act(`/admin/users/${user.id}/revoke-sessions`, undefined, `${user.handle} is signed out everywhere.`, true));
 
   return (
     <tr className={user.disabled ? 'muted' : undefined}>
@@ -69,7 +72,7 @@ function UserRow({ user, me, onChange, setMessage }) {
           <button
             className="btn small ghost"
             onClick={() => window.confirm(`Disable ${user.handle}? They are signed out and can't sign in again.`)
-              && act(`/admin/users/${user.id}/disable`, undefined, `${user.handle} is disabled.`)}
+              && act(`/admin/users/${user.id}/disable`, undefined, `${user.handle} is disabled.`, true)}
           >
             Disable
           </button>
@@ -123,7 +126,9 @@ function RevokeRole({ me, onChanged }) {
     event.preventDefault();
     if (!window.confirm(`Sign out every ${ROLE_NAMES[role]} on every device?${role === me?.role ? ' This includes you.' : ''}`)) return;
     try {
-      const { signedOut } = await api(`/admin/roles/${role}/revoke-sessions`, { method: 'POST' });
+      const code = askFreshMfaCode();
+      if (code === null) return;
+      const { signedOut } = await api(`/admin/roles/${role}/revoke-sessions`, { method: 'POST', mfaCode: code });
       if (role === me?.role) return window.location.reload();
       setMessage({ ok: true, text: `${signedOut} ${ROLE_NAMES[role]} account(s) signed out.` });
       onChanged?.();

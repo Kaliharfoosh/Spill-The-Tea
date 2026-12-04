@@ -31,10 +31,18 @@ export async function api(path, { method = 'GET', body, mfaCode } = {}) {
   return data;
 }
 
-export async function apiWithFreshMfa(path, options) {
+// Step-up (sensitive changes need a fresh TOTP code, checked on the server by requireFreshMfa).
+// Returns the code, or null if the person pressed Cancel.
+export function askFreshMfaCode() {
   const code = window.prompt('Enter a new 6-digit code from your authenticator app.');
-  if (code === null) return false;
+  if (code === null) return null;
   if (!/^[0-9]{6}$/.test(code.trim())) throw new Error('Enter a 6-digit authenticator code.');
-  await api(path, { ...options, mfaCode: code.trim() });
+  return code.trim();
+}
+
+export async function apiWithFreshMfa(path, options) {
+  const code = askFreshMfaCode();
+  if (code === null) return false;
+  await api(path, { ...options, mfaCode: code });
   return true;
 }

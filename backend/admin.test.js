@@ -37,6 +37,12 @@ const handleOf = async (id) => (await t.db.query('SELECT handle FROM users WHERE
 const auditFor = async (target) =>
   (await t.db.query('SELECT actor_id, action, request_id FROM audit_log WHERE target = $1 ORDER BY id', [target])).rows;
 const signedIn = async (user) => (await t.call('/api/me', { cookie: user.cookie })).status === 200;
+// A fresh step-up code for this user. Each TOTP time step is accepted once (replay protection), so a
+// test that steps up twice in the same 30 seconds clears the last used step first.
+async function fresh(user) {
+  await t.db.query('UPDATE users SET last_totp_step = NULL WHERE id = $1', [user.id]);
+  return testTotp();
+}
 
 // ---------- who may use the admin routes ----------
 
@@ -118,19 +124,19 @@ test('refused role changes: make Admin, change the Admin, same role, bad body, n
 
 test('the Admin disables an account: signed out, can\'t be changed, recorded once', async () => {
   const target = await t.makeUser('spiller');
-  assert.equal((await post(`/api/admin/users/${target.id}/disable`, admin.cookie)).status, 204);
+  assert.equal((await post(`/api/admin/users/${target.id}/disable`, admin.cookie, undefined, await fresh(admin))).status, 204);
   assert.equal(await signedIn(target), false);
   assert.equal((await t.db.query('SELECT disabled FROM users WHERE id = $1', [target.id])).rows[0].disabled, true);
 
-  assert.equal((await post(`/api/admin/users/${target.id}/disable`, admin.cookie)).status, 204, 'twice is fine');
-  assert.equal((await post(`/api/users/${target.id}/role`, admin.cookie, { role: 'sipper' })).status, 404);
+  assert.equal((await post(`/api/admin/users/${target.id}/disable`, admin.cookie, undefined, await fresh(admin))).status, 204, 'twice is fine');
+  assert.equal((await post(`/api/users/${target.id}/role`, admin.cookie, { role: 'sipper' }, await fresh(admin))).status, 404);
   assert.deepEqual((await auditFor(`user:${target.id}`)).map((r) => [r.actor_id, r.action]), [[admin.id, 'user.disabled']]);
 });
 
 test('an Admin can\'t be disabled, and an unknown id is 404', async () => {
-  assert.equal((await post(`/api/admin/users/${admin.id}/disable`, admin.cookie)).status, 403);
+  assert.equal((await post(`/api/admin/users/${admin.id}/disable`, admin.cookie, undefined, await fresh(admin))).status, 403);
   assert.ok(await signedIn(admin));
-  assert.equal((await post('/api/admin/users/999999/disable', admin.cookie)).status, 404);
+  assert.equal((await post('/api/admin/users/999999/disable', admin.cookie, undefined, await fresh(admin))).status, 404);
   assert.equal((await post(`/api/admin/users/${admin.id}/disable`, admin.cookie, { force: true })).status, 400);
 });
 
