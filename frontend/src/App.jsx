@@ -9,7 +9,7 @@ import Queue from './views/Queue.jsx';
 import Admin from './views/Admin.jsx';
 import Stats from './views/Stats.jsx';
 import { MfaCode, MfaEnrol } from './views/Mfa.jsx';
-import { Decor, Doodle, Hero, Icon, Pic } from './views/Zine.jsx';
+import { Decor, Hero, Icon, Pic } from './views/Zine.jsx';
 
 // Who is signed in: undefined while loading, null when signed out, else the /api/me answer.
 // The role in it only decides which screens to SHOW; the API checks every action itself.
@@ -54,6 +54,9 @@ function useTheme() {
     : theme;
   return [showing, setTheme];
 }
+
+// Staff roles get plain screens (Account included): their pages hold sensitive controls.
+const STAFF = ['moderator', 'admin'];
 
 // The headline and side notes of each zine page (Feed, My cups, Campus stats, Account).
 const HEROES = {
@@ -140,6 +143,18 @@ export default function App() {
     screen = <main className="plain feed"><Queue /></main>;
   } else if (view === 'admin' && (can('users:manage') || can('audit:read') || can('data:inspect'))) {
     screen = <main className="plain feed"><Admin can={can} me={me} /></main>;
+  } else if (view === 'account' && me && STAFF.includes(me.role)) {
+    // Moderators and the Admin get a plain Account page: no headline or collage around their controls.
+    screen = (
+      <main className="plain wide">
+        <div className="page-title">
+          <Icon name="key" size={30} />
+          <h2>Account</h2>
+          <p className="hint">Your handle, privacy, sign-in security and how the app looks.</p>
+        </div>
+        <Settings me={me} onChanged={onAccountChange} theme={theme} setTheme={setTheme} />
+      </main>
+    );
   } else if (view === 'account' && me) {
     zine = true;
     screen = (
@@ -169,9 +184,9 @@ export default function App() {
     screen = (
       <>
         <Hero {...HEROES.feed} />
+        {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
         <div className="grid">
           <main className="grid-main">
-            {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
             {mfaSetupNeeded && <MfaEnrol required onDone={reloadMe} />}
             {can('cups:create') && <Compose handle={me.handle} onPosted={loadPosts} />}
             <Feed posts={posts} error={error} can={can} onChange={loadPosts} />
@@ -194,7 +209,7 @@ export default function App() {
           <Pic name="icon-cup" className="pot" eager />
           <div>
             <h1>Spill The Tea</h1>
-            <p className="tagline">The campus tea corner</p>
+            <p className="tagline">Campus gossip, no names attached</p>
           </div>
         </div>
         {signedInFully && (
@@ -211,7 +226,6 @@ export default function App() {
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
-          <Doodle kind="lines" />
         </div>
       </header>
 
