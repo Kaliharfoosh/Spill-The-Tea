@@ -7,6 +7,7 @@ import { startTestApp } from './testApp.js';
 import { reactionTag, witnessTag } from './crypto.js';
 import { SCHEMA, SCHEMA_VERSION, checkSchemaVersion } from './db/schema.js';
 import { MIGRATE_V9 } from './db/migrate-v9.js';
+import { MIGRATE_V10 } from './db/migrate-v10.js';
 import { MIGRATE_V8 } from './db/migrate-v8.js';
 
 let t;
@@ -103,22 +104,23 @@ test('a deleted cup takes its witness marks with it', async () => {
 // ---------- migration v7 -> v8 ----------
 
 test('MIGRATE_V8 turns a v7 database into v8, keeps its data, and is safe to run twice', async () => {
-  assert.equal(SCHEMA_VERSION, 9);
+  assert.equal(SCHEMA_VERSION, 10);
   const db = new PGlite();
   await db.exec(SCHEMA);
   // Make it look like a v7 database: no witness_marks yet, version 7.
   await db.exec('DROP TABLE witness_marks; UPDATE schema_version SET version = 7;');
-  await assert.rejects(checkSchemaVersion(db), /schema v7 but the code needs v9/, 'the app refuses a v7 database');
+  await assert.rejects(checkSchemaVersion(db), /schema v7 but the code needs v10/, 'the app refuses a v7 database');
 
   await db.query(MIGRATE_V8);
   const { rows: [{ version }] } = await db.query('SELECT max(version) AS version FROM schema_version');
   assert.equal(version, 8);
   await db.query(`SELECT witness_tag, post_id FROM witness_marks`);
   await db.query(MIGRATE_V9);
+  await db.query(MIGRATE_V10);
   await checkSchemaVersion(db);
 
-  await db.query(MIGRATE_V9); // idempotent at the current version
+  await db.query(MIGRATE_V10); // idempotent at the current version
   const { rows: versions } = await db.query('SELECT version FROM schema_version ORDER BY version');
-  assert.deepEqual(versions.map((r) => r.version), [7, 8, 9]);
+  assert.deepEqual(versions.map((r) => r.version), [7, 8, 9, 10]);
   await db.close();
 });

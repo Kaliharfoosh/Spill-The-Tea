@@ -3,6 +3,10 @@
 Owner: Habiba. Code: `backend/db/schema.js`. Tests: `backend/db/schema.test.js`.
 Status: **schema v7** adds public pseudonyms for immediately published cups. Ownership continues to use an HMAC.
 
+Later versions: v8 adds `witness_marks`, v9 retires the Witness and Verifier roles, and **v10** adds
+`users.mfa_skips` (how many sign-ins skipped the MFA setup screen, 0 to 3) and `sessions.mfa_setup_skipped`
+(this sign-in skipped it). Upgrade an existing database with `node --env-file-if-exists=.env scripts/migrate-db.js --yes`.
+
 ## Diagram
 
 GitHub draws this diagram automatically. Note the gap: **no line joins `users` to `posts`,

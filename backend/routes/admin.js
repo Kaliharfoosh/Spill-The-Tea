@@ -31,7 +31,7 @@ import { query, transaction } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { auditQuery, idParams, noBody, noQuery, roleChange, roleParams } from '../schemas.js';
 import { requirePerm } from '../permissions.js';
-import { endAllSessions } from '../session.js';
+import { MFA_SKIPS, endAllSessions } from '../session.js';
 import { audit, isAuditFilter, listAudit } from '../audit.js';
 import { logSafe, publicMessage } from '../log.js';
 import { inspectRows } from '../inspect.js';
@@ -142,10 +142,11 @@ router.post(
     const reset = await transaction(async (db) => {
       const { rows } = await db.query(
         `UPDATE users SET mfa_enabled = false, totp_secret_enc = NULL, last_totp_step = NULL,
+           mfa_skips = $2, -- no Skip after a reset: they must set up a new authenticator at next sign-in
            session_version = session_version + 1
          WHERE id = $1 AND role <> 'admin'
          RETURNING id`,
-        [id],
+        [id, MFA_SKIPS],
       );
       if (!rows.length) return false;
       await db.query('DELETE FROM recovery_codes WHERE user_id = $1', [id]);

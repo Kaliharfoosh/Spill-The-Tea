@@ -758,3 +758,8 @@ html { scroll-behavior: smooth; }
   border: 1px solid var(--line); background: var(--card); color: var(--ink);
 }
 .verified-chip button:hover { border-color: var(--accent); color: var(--accent); }
+
+/* MFA setup at sign-in: Skip for now (views/Mfa.jsx MfaSetupPrompt) */
+.skip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.skip-row .hint { flex: 1 1 220px; }
+.skip-signout { margin-left: auto; }

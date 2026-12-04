@@ -24,7 +24,8 @@
 // v3: cup times rounded to the hour; status-change and append-only triggers; app role grants.
 // v4: reaction_marks.witnessed, so a Witness's reaction counts as "I saw this happen" (WP 2.2).
 // v8: witness_marks, so any logged-in user can mark a cup "I saw this" (migration: migrate-v8.js).
-export const SCHEMA_VERSION = 9;
+// v10: users.mfa_skips and sessions.mfa_setup_skipped: MFA setup can be skipped at sign-in 3 times.
+export const SCHEMA_VERSION = 10;
 
 // Shared by SCHEMA (new databases) and MIGRATE_V8 (existing ones), so both build the same table.
 export const WITNESS_MARKS = `
@@ -101,6 +102,8 @@ CREATE TABLE IF NOT EXISTS users (
   totp_secret_enc     TEXT,
   mfa_enabled         BOOLEAN NOT NULL DEFAULT false,
   last_totp_step      BIGINT,                 -- replay protection: a code's time step is accepted once
+  -- How many sign-ins skipped the MFA setup screen (v10). At 3 there is no Skip button: set it up to go on.
+  mfa_skips           SMALLINT NOT NULL DEFAULT 0 CHECK (mfa_skips BETWEEN 0 AND 3),
 
   session_version     INTEGER NOT NULL DEFAULT 0,  -- bump to sign a user out everywhere
   disabled            BOOLEAN NOT NULL DEFAULT false,
@@ -174,6 +177,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   session_version  INTEGER NOT NULL,          -- must match users.session_version to be valid
   mfa_at           TIMESTAMPTZ,               -- last TOTP check, for step-up (WP 3.5)
+  mfa_setup_skipped BOOLEAN NOT NULL DEFAULT false, -- this sign-in pressed "Skip for now" (v10)
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),  -- 12-hour absolute timeout
   last_seen_at     TIMESTAMPTZ NOT NULL DEFAULT now()   -- 30-minute idle timeout
 );
@@ -280,7 +284,7 @@ export async function checkSchemaVersion(db) {
     version = result.rows[0].version ?? 1;
   }
   if (version !== SCHEMA_VERSION) {
-    const upgrade = [4, 5, 6, 7, 8].includes(version)
+    const upgrade = [4, 5, 6, 7, 8, 9].includes(version)
       ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-db.js --yes'
       : 'For disposable demo data only: npm run db:reset -- --yes';
     throw new Error(

@@ -8,7 +8,7 @@ import Compose, { MyCups } from './views/Compose.jsx';
 import Queue from './views/Queue.jsx';
 import Admin from './views/Admin.jsx';
 import Stats from './views/Stats.jsx';
-import { MfaCode, MfaEnrol } from './views/Mfa.jsx';
+import { MfaCode, MfaEnrol, MfaSetupPrompt } from './views/Mfa.jsx';
 import StepUpDialog, { VerifiedChip } from './views/StepUpDialog.jsx';
 import { Decor, Hero, Icon, Pic } from './views/Zine.jsx';
 
@@ -133,7 +133,7 @@ export default function App() {
 
   // MFA (WP 3.1): Moderator and Admin are asked to set it up until they do.
   const mfaSetupNeeded = me && !me.needsProfile && !me.mfaPending && me.mfaRequired && !me.mfaEnabled;
-  const signedInFully = me && !me.needsProfile && !me.mfaPending;
+  const signedInFully = me && !me.needsProfile && !me.mfaPending && !me.mfaSetupPrompt;
 
   // Which screen. Moderator and Admin tools, sign-in steps and MFA get a clean layout; the student
   // pages get the zine headline, sidebar and edge decorations.
@@ -143,6 +143,9 @@ export default function App() {
     screen = <div className="plain"><AboutYou onDone={reloadMe} /></div>;
   } else if (me?.mfaPending) {
     screen = <div className="plain"><MfaCode onDone={reloadMe} onLogout={logout} /></div>;
+  } else if (me?.mfaSetupPrompt) {
+    // No MFA yet: set it up or skip for this sign-in (3 skips per account, counted by the server).
+    screen = <div className="plain"><MfaSetupPrompt me={me} onDone={reloadMe} onLogout={logout} /></div>;
   } else if (view === 'queue' && can('queue:read')) {
     screen = <main className="plain feed"><Queue /></main>;
   } else if (view === 'admin' && (can('users:manage') || can('audit:read') || can('data:inspect'))) {
