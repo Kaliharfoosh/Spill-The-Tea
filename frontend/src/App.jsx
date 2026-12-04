@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
+import { CampusBackdrop, CupMark, Hero, Rules } from './Campus.jsx';
 import SignIn from './views/SignIn.jsx';
 import AboutYou from './views/AboutYou.jsx';
 import Settings from './views/Settings.jsx';
@@ -24,6 +25,17 @@ function useMe() {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('tea-theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch { /* Storage can be disabled. */ }
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('tea-theme', theme); } catch { /* Keep the in-memory preference. */ }
+  }, [theme]);
   const [me, reloadMe] = useMe();
   const [view, setView] = useState('feed');
   const [posts, setPosts] = useState(null);
@@ -70,21 +82,25 @@ export default function App() {
 
   return (
     <div className="page">
+      <CampusBackdrop />
       <header className="masthead">
         <div className="brand">
-          <span className="pot" aria-hidden="true">🫖</span>
+          <CupMark />
           <div>
             <h1>Spill The Tea</h1>
-            <p className="tagline">Campus tea under a name the app gives you.</p>
+            <p className="tagline">The Campus Tea Corner</p>
           </div>
         </div>
         {me && !me.needsProfile && !me.mfaPending && (
-          <nav className="tabs">
+          <nav className="tabs" aria-label="Main navigation">
             {tabs.map(([id, label]) => (
-              <button key={id} className={view === id ? 'tab active' : 'tab'} onClick={() => setView(id)}>{label}</button>
+              <button key={id} aria-current={view === id ? "page" : undefined} className={view === id ? 'tab active' : 'tab'} onClick={() => setView(id)}>{label}</button>
             ))}
           </nav>
         )}
+        <button className="theme-switch" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
+          <span aria-hidden="true">{theme === 'dark' ? '☾' : '☀'}</span> {theme === 'dark' ? 'Dark' : 'Light'}
+        </button>
       </header>
 
       {me?.needsProfile ? (
@@ -92,7 +108,7 @@ export default function App() {
       ) : me?.mfaPending ? (
         <MfaCode onDone={reloadMe} onLogout={logout} />
       ) : view === 'account' && me ? (
-        <Settings me={me} onChanged={onAccountChange} />
+        <main><Hero account /><Settings me={me} onChanged={reloadMe} onLogout={logout} theme={theme} setTheme={setTheme} /></main>
       ) : view === 'write' && can('cups:create') ? (
         <main className="feed"><MyCups /></main>
       ) : view === 'queue' && can('queue:read') ? (
@@ -103,9 +119,13 @@ export default function App() {
         <main className="feed"><Admin can={can} me={me} /></main>
       ) : (
         <main className="feed">
-          {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
+          <Hero />
           {mfaSetupNeeded && <MfaEnrol required onDone={reloadMe} />}
-          {can('cups:create') && <Compose handle={me.handle} onPosted={loadPosts} />}
+          <div className="board-grid">
+            {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
+            {can('cups:create') && <Compose handle={me.handle} onPosted={loadPosts} />}
+            <Rules />
+          </div>
           <Feed posts={posts} error={error} can={can} onChange={loadPosts} />
         </main>
       )}
