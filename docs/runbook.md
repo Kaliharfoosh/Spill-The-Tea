@@ -57,9 +57,11 @@ gives Sipper `cups:moderate`.*
   **Show: Cups drained** has an actor who isn't a Moderator), **or**
 - a teammate or user reports it.
 
-> **Every account action asks for a fresh authenticator code** (step-up): Sign out, Sign out a whole
-> role, Disable, Reset MFA and role changes. Each 30-second code works **once**, so for two actions in a
-> row wait for the next code on the phone. A refused code changes nothing; just try again.
+> **Account actions ask for an authenticator code** (step-up): Sign out, Sign out a whole role, Disable,
+> Reset MFA and role changes. After one code, keep "Don't ask again for 5 minutes" ticked and the next
+> actions in the following 5 minutes go straight through (the **Verified** chip in the top bar shows the
+> time left). Press **Lock** on the chip when you finish. A refused code changes nothing; each code works
+> once, so wait for the next one on the phone.
 
 ### Contain (T+10–25)
 1. **Roll back the deploy.** Vercel → project → **Deployments** → the last good deployment → **⋯ → Instant

@@ -21,7 +21,7 @@ async function makeAdmin() {
     [`runbook_admin_${admins}`, encrypt(TEST_TOTP_SECRET)],
   );
   const token = await startSession(user.id);
-  await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
+  await t.db.query(`UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE token_hash = $1`, [hashToken(token)]);
   return { id: user.id, cookie: `${SESSION_COOKIE}=${token}` };
 }
 
@@ -156,6 +156,8 @@ test('Revoke a role signs out everyone with that role, and nobody else', async (
 test('Revoke sessions (one user or a whole role) needs a fresh authenticator code, or nobody is signed out', async () => {
   const spiller = await t.makeUser('spiller');
   const sipper = await t.makeUser('sipper');
+  // End the 5-minute grace window left by the earlier tests' codes (step-up "Lock now").
+  assert.equal((await post('/api/mfa/lock', admin.cookie)).status, 204);
   assert.equal((await post(`/api/admin/users/${spiller.id}/revoke-sessions`, admin.cookie)).status, 403, 'no code');
   assert.equal((await post('/api/admin/roles/sipper/revoke-sessions', admin.cookie, undefined, '12345')).status, 403, 'bad code');
   assert.ok(await signedIn(spiller.cookie));

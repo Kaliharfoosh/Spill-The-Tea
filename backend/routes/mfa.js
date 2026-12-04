@@ -29,7 +29,7 @@ import { validate } from '../validate.js';
 import { mfaCode, mfaLoginCode, noBody, noQuery } from '../schemas.js';
 import { rateLimit } from '../rateLimit.js';
 import { checkCode, newSecret, openSecret, qrDataUrl, sealSecret } from '../mfa.js';
-import { hashToken, rotateMfaSession, setSessionCookie } from '../session.js';
+import { STEP_UP_GRACE_MINUTES, hashToken, rotateMfaSession, setSessionCookie, setStepUpWindow } from '../session.js';
 import { checkPassword, hashPassword } from '../passwords.js';
 import { logSafe, publicMessage } from '../log.js';
 
@@ -63,26 +63,71 @@ function withMfaLimit() {
   return rateLimit('mfa', { accountOf: (req) => req.user?.id });
 }
 
-async function checkStepUp(req, res, next) {
-  if (!req.user) return reply(req, res, 401);
-  if (!req.user.mfaEnabled || !req.user.mfaPassed) {
-    return res.status(403).json({ error: 'Complete MFA before continuing.', requestId: req.id });
-  }
-  const code = req.get('X-MFA-Code');
-  if (!/^[0-9]{6}$/.test(code ?? '')) {
-    return res.status(403).json({ error: 'Enter a fresh authenticator code.', requestId: req.id });
-  }
-  const step = await consumeTotp({ query }, req, code);
-  if (step === null) {
-    await req.rateLimit.fail();
-    return res.status(403).json({ error: 'Use a fresh authenticator code and try again.', requestId: req.id });
-  }
-  await req.rateLimit.succeed();
-  req.freshMfaStep = step;
-  next();
+// Step-up for sensitive changes (CLAUDE.md rule 5, spec 2.2). Two strengths:
+//
+//   requireFreshMfa   ALWAYS a new code in X-MFA-Code. For credential changes (password, new recovery
+//                     codes): OWASP asks for re-authentication on every credential change.
+//   requireRecentMfa  a new code, OR a code typed in THIS session in the last STEP_UP_GRACE_MINUTES
+//                     ("sudo mode", like GitHub). For account actions (roles, disable, sign out, MFA
+//                     reset, posting access), so an Admin handling an incident isn't asked six times.
+//
+// The grace window, and why it is still safe:
+// - It is per session (sessions.mfa_at), never per account: another browser or a stolen cookie from
+//   before the code gets nothing.
+// - It is fixed at 5 minutes from the code. Actions don't extend it, so it can't be kept open forever.
+// - The person chooses: "X-MFA-Remember: 0" (the dialog's checkbox unticked) ends it at once, and
+//   POST /api/mfa/lock ends it any time. Logout, sign-out and role changes end the session itself.
+// - Every action is still checked by requirePerm and written to the audit log with who did it.
+// Refusals that a code would fix carry "X-Step-Up: required", so the app knows to ask for one.
+function needCode(req, res, message) {
+  res.set('X-Step-Up', 'required');
+  return res.status(403).json({ error: message, requestId: req.id });
 }
 
-export const requireFreshMfa = [withMfaLimit(), checkStepUp];
+function checkStepUp({ allowGrace }) {
+  return async function stepUp(req, res, next) {
+    if (!req.user) return reply(req, res, 401);
+    if (!req.user.mfaEnabled || !req.user.mfaPassed) {
+      return res.status(403).json({ error: 'Complete MFA before continuing.', requestId: req.id });
+    }
+    const code = req.get('X-MFA-Code');
+    if (code === undefined && allowGrace && req.user.stepUpSecondsLeft > 0) {
+      logSafe('mfa.step-up', { requestId: req.id, actorId: req.user.id, method: 'grace', route: req.path });
+      res.set('X-Step-Up-Seconds', String(req.user.stepUpSecondsLeft));
+      return next();
+    }
+    if (!/^[0-9]{6}$/.test(code ?? '')) return needCode(req, res, 'Enter a fresh authenticator code.');
+
+    const step = await consumeTotp({ query }, req, code);
+    if (step === null) {
+      await req.rateLimit.fail();
+      return needCode(req, res, 'Use a fresh authenticator code and try again.');
+    }
+    await req.rateLimit.succeed();
+    req.freshMfaStep = step;
+    logSafe('mfa.step-up', { requestId: req.id, actorId: req.user.id, method: 'code', route: req.path });
+
+    // Account actions: start the grace window, unless the person asked to be asked every time.
+    // Credential changes (requireFreshMfa) leave the window as it was.
+    if (allowGrace) {
+      const remember = req.get('X-MFA-Remember') !== '0';
+      await setStepUpWindow(req.sessionHash, remember);
+      res.set('X-Step-Up-Seconds', String(remember ? STEP_UP_GRACE_MINUTES * 60 : 0));
+    }
+    next();
+  };
+}
+
+export const requireFreshMfa = [withMfaLimit(), checkStepUp({ allowGrace: false })];
+export const requireRecentMfa = [withMfaLimit(), checkStepUp({ allowGrace: true })];
+
+// "Lock now": end this session's grace window, so the next account action asks for a code again.
+router.post('/mfa/lock', validate({ query: noQuery, body: noBody }), async (req, res) => {
+  if (!req.user) return reply(req, res, 401);
+  await setStepUpWindow(req.sessionHash, false);
+  logSafe('mfa.step-up-locked', { requestId: req.id, actorId: req.user.id });
+  res.status(204).end();
+});
 
 async function consumeRecovery(db, req, rawCode) {
   const code = rawCode.toLowerCase();

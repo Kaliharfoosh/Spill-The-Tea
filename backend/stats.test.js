@@ -114,7 +114,7 @@ test('GET /api/stats allows only Admins and Moderators with MFA', async () => {
   const cookie = `${SESSION_COOKIE}=${token}`;
   assert.equal((await t.call('/api/stats', { cookie })).status, 403);
 
-  await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
+  await t.db.query(`UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE token_hash = $1`, [hashToken(token)]);
   assert.equal((await t.call('/api/stats', { cookie })).status, 200);
 });
 

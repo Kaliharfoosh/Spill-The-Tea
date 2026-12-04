@@ -39,3 +39,34 @@ proves the person has the phone, so a stolen password or Google account alone is
 - Save the eight recovery codes shown when enabling MFA. Each code works once and is stored as a bcrypt hash with a short lookup prefix. To replace the set, open **Account > Recovery codes** and enter a fresh authenticator code. The previous set is revoked.
 - To recover a student's account after verifying their identity, use **Admin > Reset MFA** on the account. This clears the authenticator secret, revokes recovery codes and sessions, and adds an audit entry. Staff must enrol again before using privileged tools.
 - Keep `data:` in the CSP image sources so the locally generated QR code can display.
+
+## Step-up grace window ("Verified for 5 minutes")
+
+Sensitive changes need an authenticator code (step-up). Asking for a new code on every click annoys
+people and slows an Admin down in an incident, so after one code the same session gets a short window.
+
+| Action | Needs |
+|---|---|
+| Change role, Disable, Sign out a user or a role, Reset MFA, grant / suspend posting | A code typed in **this session** in the last **5 minutes** (`requireRecentMfa`) |
+| Change password, new recovery codes | **Always** a new code (`requireFreshMfa`): credential changes |
+
+How it works: `sessions.mfa_at` already records the last TOTP check of a session. The session lookup
+works out how many seconds are left of the 5 minutes after it (`stepUpSecondsLeft`). A step-up route
+accepts a request without a code while that is above 0; a code, when sent, is always checked.
+
+Why it is still safe:
+- **Per session, never per account.** Another browser, or a cookie stolen before the code, gets nothing.
+- **Fixed length.** 5 minutes from the code; actions don't extend it, so it can't be kept open forever.
+  (GitHub's sudo mode uses 2 hours and extends with use; we chose shorter and fixed because these
+  actions lock people out.) Login with MFA starts a window too, as on GitHub.
+- **The user decides.** Unticking "Don't ask again for 5 minutes" sends `X-MFA-Remember: 0` and ends the
+  window right after that action. **Lock** on the Verified chip (`POST /api/mfa/lock`) ends it any time.
+  Logout, sign-out and role changes end the whole session.
+- **Nothing else changes.** `requirePerm` still checks every request, every action is audited with who
+  did it, and the step-up log line says whether a code or the window was used (`mfa.step-up`,
+  `method: code | grace`).
+- **No schema change:** ending the window just moves `mfa_at` back past the 5 minutes; it stays set, so
+  the session still counts as having passed MFA.
+
+Tests: `backend/stepup-grace.test.js`.
+

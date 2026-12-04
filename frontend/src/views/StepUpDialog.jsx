@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Zine.jsx';
-import { setStepUpOpener } from '../api.js';
+import { lockStepUp, onStepUpChange, setStepUpOpener, stepUpEndsAt } from '../api.js';
 
 // The step-up dialog: sensitive changes (role changes, disable, sign out, MFA reset, password change)
-// need a FRESH code from the authenticator app. The server checks it (requireFreshMfa in
-// backend/routes/mfa.js); this window only collects it and shows the result.
+// need a code from the authenticator app. The server checks it (requireRecentMfa / requireFreshMfa
+// in backend/routes/mfa.js); this window only collects it and shows the result.
+// After a code, account actions need no new code for 5 minutes in this browser ("Verified" chip
+// below), unless the person unticks "Don't ask again". Password changes always ask.
 //
 // It replaces window.prompt so the request runs from inside the dialog: a wrong or reused code shows
 // an error right here and the person types the next one, without starting the action again.
 // Uses the browser's <dialog> element: focus stays inside, Esc cancels, the page behind is inert.
 
 const STEP_SECONDS = 30;
+const GRACE_MINUTES = 5; // must match STEP_UP_GRACE_MINUTES in backend/session.js
+// The checkbox choice is remembered in this browser only (no personal data).
+const REMEMBER_KEY = 'stt-stepup-remember';
+const readRemember = () => { try { return localStorage.getItem(REMEMBER_KEY) !== 'no'; } catch { return true; } };
 const secondsLeft = () => STEP_SECONDS - (Math.floor(Date.now() / 1000) % STEP_SECONDS);
 
 // Errors that mean "this code wasn't accepted, try another one": keep the dialog open.
@@ -28,6 +34,7 @@ export default function StepUpDialog() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useState(secondsLeft());
+  const [remember, setRemember] = useState(readRemember);
 
   // Let apiWithFreshMfa() (api.js) open this dialog and wait for the result.
   useEffect(() => {
@@ -77,7 +84,9 @@ export default function StepUpDialog() {
     setBusy(true);
     setError(null);
     try {
-      finish('resolve', await request.run(code));
+      const keep = !request.alwaysAsk && remember;
+      try { localStorage.setItem(REMEMBER_KEY, remember ? 'yes' : 'no'); } catch { /* private mode */ }
+      finish('resolve', await request.run(code, request.alwaysAsk ? undefined : keep));
     } catch (e) {
       const problem = codeProblem(e);
       if (!problem) return finish('reject', e);
@@ -133,6 +142,13 @@ export default function StepUpDialog() {
             <span>New code in {left} s</span>
           </div>
 
+          {!request.alwaysAsk && (
+            <label className="check stepup-remember">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={busy} />
+              Don't ask again for {GRACE_MINUTES} minutes in this browser
+            </label>
+          )}
+
           {error && <p className="error" role="alert">{error}</p>}
 
           <div className="stepup-actions">
@@ -145,5 +161,30 @@ export default function StepUpDialog() {
         </form>
       )}
     </dialog>
+  );
+}
+
+// "Verified · 4:12 · Lock": shown in the top bar while account actions need no new code. Lock ends
+// the window on the server at once (POST /api/mfa/lock), e.g. before stepping away from the laptop.
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+export function VerifiedChip() {
+  const [until, setUntil] = useState(stepUpEndsAt);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => onStepUpChange(setUntil), []);
+  useEffect(() => {
+    if (until <= Date.now()) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [until]);
+
+  const left = Math.ceil((until - now) / 1000);
+  if (left <= 0) return null;
+  return (
+    <span className="verified-chip" title="Account actions won't ask for a code until this runs out.">
+      <Icon name="shield" size={16} />
+      <span>Verified <span className="verified-time">{mmss(left)}</span></span>
+      <button type="button" onClick={() => lockStepUp().catch(() => {})}>Lock</button>
+    </span>
   );
 }

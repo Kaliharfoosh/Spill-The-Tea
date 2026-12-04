@@ -20,12 +20,13 @@
 //   them (data minimisation). And there is no way to see who wrote a cup: no such data exists.
 // Every change ends the user's sessions (ASVS-SESS-04) and is written to the audit log (STRIDE R).
 // Step-up (CLAUDE.md rule 5): every route that changes an account (role, disable, MFA reset, sign
-// out a user or a whole role) needs a FRESH TOTP code in X-MFA-Code, used once (requireFreshMfa).
-// A stolen Admin session alone can't lock people out or sign everyone out.
+// out a user or a whole role) needs a TOTP code typed in this session in the last 5 minutes
+// (requireRecentMfa, routes/mfa.js). A stolen Admin cookie alone can't lock people out or sign
+// everyone out.
 // MFA: Admins must pass TOTP before these routes once WP 3.1's login step lands.
 
 import { Router } from 'express';
-import { requireFreshMfa } from './mfa.js';
+import { requireRecentMfa } from './mfa.js';
 import { query, transaction } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { auditQuery, idParams, noBody, noQuery, roleChange, roleParams } from '../schemas.js';
@@ -80,7 +81,7 @@ router.post(
   // Checks the move [current role, new role] against ROLE_CHANGES: student roles only, never Admin.
   requirePerm('users:manage', { roleOf, newRoleOf }),
   validate({ params: idParams, query: noQuery, body: roleChange }),
-  requireFreshMfa,
+  requireRecentMfa,
   async (req, res) => {
     const { id } = req.valid.params;
     const to = req.valid.body.role;
@@ -104,7 +105,7 @@ router.post(
   '/admin/users/:id/disable',
   requirePerm('users:manage'),
   validate({ params: idParams, query: noQuery, body: noBody }),
-  requireFreshMfa, // step-up: a fresh TOTP code, like role changes and MFA reset
+  requireRecentMfa, // step-up: a recent TOTP code, like role changes and MFA reset
   async (req, res) => {
     const { id } = req.valid.params;
     const { rows: [user] } = await query('SELECT role, disabled FROM users WHERE id = $1', [id]);
@@ -132,7 +133,7 @@ router.post(
   '/admin/users/:id/mfa-reset',
   requirePerm('users:manage'),
   validate({ params: idParams, query: noQuery, body: noBody }),
-  requireFreshMfa,
+  requireRecentMfa,
   async (req, res) => {
     const { id } = req.valid.params;
     const { rows: [user] } = await query('SELECT role FROM users WHERE id = $1', [id]);
@@ -164,7 +165,7 @@ router.post(
   '/admin/users/:id/revoke-sessions',
   requirePerm('users:manage'),
   validate({ params: idParams, query: noQuery, body: noBody }),
-  requireFreshMfa, // step-up: a fresh TOTP code, like role changes and MFA reset
+  requireRecentMfa, // step-up: a recent TOTP code, like role changes and MFA reset
   async (req, res) => {
     const { id } = req.valid.params;
     const { rows } = await query('SELECT 1 FROM users WHERE id = $1', [id]);
@@ -184,7 +185,7 @@ router.post(
   '/admin/roles/:role/revoke-sessions',
   requirePerm('users:manage'),
   validate({ params: roleParams, query: noQuery, body: noBody }),
-  requireFreshMfa, // step-up: a fresh TOTP code, like role changes and MFA reset
+  requireRecentMfa, // step-up: a recent TOTP code, like role changes and MFA reset
   async (req, res) => {
     const { role } = req.valid.params;
     const { rows } = await query(

@@ -85,7 +85,7 @@ test('password rules: 12-64 characters, at most 72 bytes, spaces fine, common on
 test('changing the password: current one required, rules checked, every old session signed out', async () => {
   const oldCookie = cookieFrom(await login('testadmin', PASSWORD));
   await t.db.query("UPDATE users SET mfa_enabled = true, totp_secret_enc = $1 WHERE handle = 'testadmin'", [encrypt(TEST_TOTP_SECRET)]);
-  await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(oldCookie.split('=')[1])]);
+  await t.db.query(`UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE token_hash = $1`, [hashToken(oldCookie.split('=')[1])]);
   const change = async (cookie, currentPassword, newPassword) => {
     // The password checks are independent; reset the consumed TOTP counter between cases.
     await t.db.query("UPDATE users SET last_totp_step = NULL WHERE handle = 'testadmin'");

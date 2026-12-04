@@ -19,7 +19,7 @@ async function makeAdmin(handle = 'test_admin') {
     [encrypt(TEST_TOTP_SECRET), handle],
   );
   const token = await startSession(user.id);
-  await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
+  await t.db.query(`UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE token_hash = $1`, [hashToken(token)]);
   return { id: user.id, cookie: `${SESSION_COOKIE}=${token}` };
 }
 
@@ -131,6 +131,20 @@ test('the Admin disables an account: signed out, can\'t be changed, recorded onc
   assert.equal((await post(`/api/admin/users/${target.id}/disable`, admin.cookie, undefined, await fresh(admin))).status, 204, 'twice is fine');
   assert.equal((await post(`/api/users/${target.id}/role`, admin.cookie, { role: 'sipper' }, await fresh(admin))).status, 404);
   assert.deepEqual((await auditFor(`user:${target.id}`)).map((r) => [r.actor_id, r.action]), [[admin.id, 'user.disabled']]);
+});
+
+test('disabling needs a fresh authenticator code: none, a bad one or a reused one is 403 and changes nothing', async () => {
+  const target = await t.makeUser('spiller');
+  const path = `/api/admin/users/${target.id}/disable`;
+  assert.equal((await post('/api/mfa/lock', admin.cookie)).status, 204, 'end the grace window from earlier codes');
+  assert.equal((await post(path, admin.cookie)).status, 403, 'no code');
+  assert.equal((await post(path, admin.cookie, undefined, '000000')).status, 403, 'wrong code');
+  const code = await fresh(admin);
+  await t.db.query('UPDATE users SET last_totp_step = $2 WHERE id = $1', [admin.id, Math.floor(Date.now() / 30_000)]);
+  assert.equal((await post(path, admin.cookie, undefined, code)).status, 403, 'a code already used');
+  assert.equal((await t.db.query('SELECT disabled FROM users WHERE id = $1', [target.id])).rows[0].disabled, false);
+  assert.ok(await signedIn(target));
+  assert.deepEqual(await auditFor(`user:${target.id}`), []);
 });
 
 test('an Admin can\'t be disabled, and an unknown id is 404', async () => {

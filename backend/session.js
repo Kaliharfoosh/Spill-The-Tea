@@ -21,6 +21,9 @@ import { logSafe } from './log.js';
 export const SESSION_COOKIE = '__Host-sid';
 export const IDLE_MINUTES = 30;
 export const ABSOLUTE_HOURS = 12;
+// Step-up grace ("sudo mode", as on GitHub): after a code is typed in this session, account actions
+// need no new code for this many minutes. Fixed from the code, never extended by the actions themselves.
+export const STEP_UP_GRACE_MINUTES = 5;
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -98,12 +101,15 @@ export async function loadSession(req, res, next) {
             u.password_hash IS NOT NULL AS has_password,
             u.birth_year_enc IS NULL AS no_birth_year,
             s.mfa_at IS NOT NULL AS mfa_passed,
+            -- Step-up grace (routes/mfa.js requireRecentMfa): seconds left of the window that started
+            -- with the last code typed in THIS session. 0 = none left, a code is needed again.
+            GREATEST(0, ceil(extract(epoch FROM s.mfa_at + make_interval(mins => $4) - now())))::int AS step_up_left,
             (s.session_version = u.session_version AND NOT u.disabled) AS current,
             (s.created_at > now() - make_interval(hours => $2)
              AND s.last_seen_at > now() - make_interval(mins => $3)) AS fresh
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1`,
-    [tokenHash, ABSOLUTE_HOURS, IDLE_MINUTES],
+    [tokenHash, ABSOLUTE_HOURS, IDLE_MINUTES, STEP_UP_GRACE_MINUTES],
   );
   const row = rows[0];
 
@@ -132,6 +138,8 @@ export async function loadSession(req, res, next) {
     // Has THIS session passed the TOTP step (WP 3.1)? Always true or false, never missing: requirePerm
     // treats anything but true as "no", so a privileged role without MFA is refused (fail closed).
     mfaPassed: row.mfa_passed === true,
+    // How many seconds this session may still do step-up actions without a new code (0 = none).
+    stepUpSecondsLeft: row.mfa_passed === true ? Number(row.step_up_left) || 0 : 0,
     statsConsent: row.stats_consent,
     signIn: row.has_password ? 'password' : 'google',
     // Students must fill in "About you" (birth year, 18+) before they can do anything else (WP 2.1).
@@ -159,5 +167,16 @@ export async function pruneSessions() {
     `DELETE FROM sessions
      WHERE created_at < now() - make_interval(hours => $1) OR last_seen_at < now() - make_interval(mins => $2)`,
     [ABSOLUTE_HOURS, IDLE_MINUTES],
+  );
+}
+
+// Start (remember = true) or end (remember = false) this session's step-up grace window.
+// mfa_at stays set either way, so the session still counts as having passed MFA; ending the window
+// just moves the time back past it, so the next account action asks for a code again.
+export async function setStepUpWindow(sessionHash, remember) {
+  await query(
+    `UPDATE sessions SET mfa_at = CASE WHEN $2 THEN now() ELSE now() - make_interval(mins => $3) END
+     WHERE token_hash = $1 AND mfa_at IS NOT NULL`,
+    [sessionHash, remember, STEP_UP_GRACE_MINUTES + 1],
   );
 }
