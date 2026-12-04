@@ -61,11 +61,21 @@ Open the live site with the browser's developer tools → **Console**. There mus
 
 ## 5. App → database traffic is encrypted (Neon)
 
-Neon only accepts TLS connections. Show the line in `backend/db/connection.js` (or the `DATABASE_URL` format, **without** the password) that turns certificate checking on, e.g. `sslmode=require` / `ssl: { rejectUnauthorized: true }`.
+`backend/db/connection.js` uses `backend/tlsPolicy.js` for every cloud database connection. The app verifies the certificate and hostname, requires TLS 1.3, and offers only `X25519MLKEM768`. If the runtime or endpoint cannot use that group, the connection fails. The database connection removes URL flags that would replace this policy in node-postgres. Vercel and CI use Node.js 24 for this policy.
 
-```
-(paste the line, never the password)
-```
+Habiba's OpenSSL probe verified the Neon pooler's certificate and hostname and negotiated TLS 1.3 with `X25519MLKEM768`. The handshake used an RSA server signature. See `evidence/3.3-neon-pqc-openssl.txt` for the recorded output.
+
+### Application verification
+
+Run `node --test backend/db/tls.test.js` to confirm that the runtime supports the group and that node-postgres keeps the policy after parsing the connection URL.
+
+The local handshake check used the effective node-postgres settings. It verified a TLS 1.3 handshake with a hybrid-only test server and rejected a classical-only server. Results are in `evidence/3.3-tls-pqc.txt`.
+
+After deployment, open `/api/health` and record the `200` response with `{"ok":true,"database":"neon"}` and the `db.tls.hybrid-verified` entry from the same deployment's runtime logs. The app applies the same database TLS policy in Preview and Production. Use an isolated database for Preview if running the app there.
+
+Preview result (4 Dec 2026, deployment `dpl_2D2QGNL1919GJV1WiV3VnFSaDBQn`, branch `habiba`, Node 24 in `fra1`): `/api/health` returned `200` with `{"ok":true,"database":"neon"}`, and the runtime log for that request shows `db.tls.hybrid-verified` with `TLSv1.3` and `X25519MLKEM768`. Preview currently shares the Neon database with Production; the health check only connects and checks the schema. See `evidence/3.3-preview-hybrid-tls.txt`. The Production check is still to be recorded after the merge.
+
+Node.js version on Vercel (project `spill-the-tea`, 4 Dec 2026): the dashboard setting was **26.x** and was changed to **24.x** to match `engines.node` (`24.x`) in `package.json` and CI. The production deployment that was live at the time was built on 26.x; the next deployment builds on 24.x. Node 24 and 26 both ship OpenSSL 3.5+, so both support `X25519MLKEM768`.
 
 ## 6. Session cookie flags (after WP 2.1)
 

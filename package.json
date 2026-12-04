@@ -5,7 +5,7 @@
   "description": "Anonymous campus tea & confessions board - BUE Data Privacy project (26CSCN26H)",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "concurrently -n api,web -c magenta,cyan \"npm:dev:api\" \"npm:dev:web\"",

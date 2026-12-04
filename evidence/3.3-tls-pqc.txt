@@ -1,0 +1,13 @@
+WP 3.3 — application TLS policy, 2026-12-04
+Runtime: Node.js v24.16.0, OpenSSL 3.5.6.
+
+The test used the effective SSL options from a node-postgres client configured
+through the app's poolOptions(), including a Neon-style sslmode parameter.
+The test server and certificate were temporary and used in-memory streams.
+
+PASS: certificate-verified TLS 1.3 handshake with X25519MLKEM768 only
+PASS: TLS handshake rejected a classical-only server
+
+The live Neon pooler evidence is in 3.3-neon-pqc-openssl.txt. The Node.js
+TLS-only probe to Neon could not resolve the endpoint in the local sandbox.
+The deployed application's database connection has not been verified.

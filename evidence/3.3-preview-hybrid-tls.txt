@@ -1,0 +1,30 @@
+WP 3.3 - Deployed app -> Neon: hybrid post-quantum TLS verified on Vercel (Preview)
+Recorded 4 Dec 2026 by Habiba (with Claude), via the Vercel API.
+
+Deployment
+  id:          dpl_2D2QGNL1919GJV1WiV3VnFSaDBQn
+  branch:      habiba (commit f5303fa, PR #35)
+  environment: preview, region fra1, runtime nodejs24.x
+  database:    the project's existing Neon database (Preview shares DATABASE_URL with Production)
+
+1. Request
+  GET https://spill-the-ko1hjsb0z-kaliharfooshs-projects.vercel.app/api/health
+  -> HTTP 200
+  -> {"ok":true,"database":"neon"}
+  x-request-id: 7ac8c5dc-ab82-466e-9cda-018eb43ce562
+  date: Fri, 04 Dec 2026 01:13:05 GMT
+  Security headers present on the response: Strict-Transport-Security, Content-Security-Policy,
+  X-Content-Type-Options, Referrer-Policy, Permissions-Policy.
+
+2. Runtime log of the same request (Vercel runtime logs, same deployment)
+  2026-12-04T01:13:05.959Z GET /api/health [info/function]
+  environment=preview region=fra1 runtime=nodejs24.x
+  {"time":"2026-12-04T01:13:05.959Z","level":"info","event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+
+What this proves
+  The deployed function (Node 24 on Vercel) opened its database connection to Neon with TLS 1.3 and
+  the hybrid key exchange X25519MLKEM768, with the certificate verified (backend/tlsPolicy.js offers
+  only that group, so a classical fallback would have failed the connection instead of logging this).
+
+Still to record
+  The same check on the Production deployment after PR #35 is merged.
