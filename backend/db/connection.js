@@ -18,6 +18,7 @@ let dbPromise;
 // Note: PGlite (local) ignores statement_timeout; it is proven against real Postgres in CI.
 export const STATEMENT_TIMEOUT_MS = 5000;
 export const CONNECT_TIMEOUT_MS = 5000;
+export const IDLE_TIMEOUT_MS = 60_000;
 
 export function poolOptions(connectionString) {
   let url;
@@ -46,6 +47,10 @@ export function poolOptions(connectionString) {
     ssl,
     sslnegotiation,
     max: 3,
+    // Keep idle connections for 60 s (pg-pool default: 10 s). Opening one costs ~6 round trips
+    // (TCP, SSLRequest, TLS 1.3 hybrid handshake, SCRAM login); reusing one costs none, so warm
+    // requests skip the handshake. max stays 3, and Neon's pooler endpoint accepts many clients.
+    idleTimeoutMillis: IDLE_TIMEOUT_MS,
     statement_timeout: STATEMENT_TIMEOUT_MS, // Postgres cancels any query running longer
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS, // give up if the database can't be reached
   };
