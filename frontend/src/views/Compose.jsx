@@ -99,13 +99,13 @@ export default function Compose({ handle, onPosted }) {
   return (
     <>
       <section className="panel">
-        <h2 className="section-title">Spill some tea</h2>
+        <div className="card-heading"><h2 className="section-title">Spill some tea</h2><span className="badge">No real names</span></div>
         <form className="form" onSubmit={submit}>
           <textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={MAX} required
-            placeholder="What's brewing on campus?" />
-          <p className="hint">{content.length}/{MAX} · Published as {handle}.</p>
+            aria-label="Your campus tea" placeholder="The campus needs to know..." />
+
           {message && <p className={message.ok ? 'ok' : 'error'}>{message.text}</p>}
-          <button className="btn primary" disabled={posting}>{posting ? 'Posting…' : 'Spill it'}</button>
+          <div className="compose-foot"><span className="hint">{content.length}/{MAX} · Posting as {handle}</span><button className="btn primary" disabled={posting}>{posting ? 'Posting…' : 'Spill it →'}</button></div>
         </form>
       </section>
     </>

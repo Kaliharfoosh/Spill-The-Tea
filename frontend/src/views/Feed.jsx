@@ -3,9 +3,9 @@ import { api } from '../api.js';
 import SuspendPosting from './SuspendPosting.jsx';
 
 export const REACTIONS = [
-  { kind: 'hot', emoji: '☕', label: 'Hot tea' },
+  { kind: 'hot', emoji: '🔥', label: 'Hot tea' },
   { kind: 'cold', emoji: '🧊', label: 'Cold / fake' },
-  { kind: 'more', emoji: '🫖', label: 'Spill more' },
+  { kind: 'more', emoji: '💬', label: 'Spill more' },
 ];
 
 export const VERDICTS = {
@@ -38,7 +38,7 @@ function Cup({ post, can, onChange }) {
     <article className="cup">
       <header className="cup-head">
         <span className="anon">{post.authorHandle ?? 'Anonymous spiller'}</span>
-        <span className="dot">·</span>
+
         <span className="when">{post.when}</span>
         {verdict && (
           <span className={`stamp stamp-${post.verdict}`} title={verdict.title}>
@@ -70,7 +70,7 @@ function Cup({ post, can, onChange }) {
           aria-pressed={post.iWitnessed}
           onClick={() => act(`/cups/${post.id}/witness`, undefined, post.iWitnessed ? null : 'Thanks: you said you saw this. Nobody can see who.')}
         >
-          <span aria-hidden="true">👁</span>
+          <span aria-hidden="true">◉</span>
           <span className="count">{post.witnesses ?? 0}</span>
           <span className="saw-label">saw it</span>
         </button>
@@ -102,7 +102,7 @@ function Cup({ post, can, onChange }) {
 export default function Feed({ posts, error, can, onChange }) {
   return (
     <>
-      <h2 className="section-title">Freshly served</h2>
+      <h2 className="feed-heading">The Feed</h2>
       {error && <p className="notice">Couldn't pour the tea: {error}</p>}
       {!posts && !error && <p className="notice">Brewing…</p>}
       {posts?.length === 0 && <p className="notice">The pot is empty. No tea yet.</p>}

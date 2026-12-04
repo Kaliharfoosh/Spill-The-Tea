@@ -81,25 +81,37 @@ function ChangePassword() {
   );
 }
 
-export default function Settings({ me, onChanged }) {
-  async function logout() {
-    await api('/auth/logout', { method: 'POST' }).catch(() => {});
-    onChanged();
+export default function Settings({ me, onChanged, onLogout, theme, setTheme }) {
+  const [copyMessage, setCopyMessage] = useState('');
+  async function copyHandle() {
+    try {
+      await navigator.clipboard.writeText(me.handle);
+      setCopyMessage('Handle copied.');
+    } catch {
+      setCopyMessage('Select the handle to copy it manually.');
+    }
   }
 
-  return (
-    <section className="panel">
-      <h2 className="section-title">Account</h2>
-      <p>
-        Signed in as <strong>{me.handle}</strong> · {ROLE_NAMES[me.role] ?? me.role}
-      </p>
-      <p className="hint">
-        Your cups show your assigned handle. Reactions and reports keep your handle private.
-      </p>
-      {me.role === 'sipper' && <p className="notice">Posting is unavailable for this account. You can still read, react, and report cups.</p>}
-      {me.signIn === 'google' ? <StatsChoice me={me} onChanged={onChanged} /> : <ChangePassword />}
-      <MfaStatus me={me} onChanged={onChanged} />
-      <button className="btn ghost" onClick={logout}>Log out</button>
+  return <div className="account-grid">
+    <section className="panel handle-card">
+      <div className="card-heading"><h2 className="section-title">Your handle</h2><span className="badge">No real names</span></div>
+      <div className="handle-row"><strong>{me.handle}</strong><button className="btn small" onClick={copyHandle}>Copy handle</button></div>
+      <p>• {ROLE_NAMES[me.role] ?? me.role}</p>
+      <span role="status" className="hint">{copyMessage}</span>
+      {me.role === 'sipper' && <p className="hint">You can read, react and report cups. Posting is unavailable for this account.</p>}
     </section>
-  );
+    <section className="panel"><h2 className="section-title">Privacy</h2>
+      <ul><li>Your cups display your assigned handle.</li><li>Post text is encrypted at rest.</li><li>Reactions and reports keep your handle private.</li></ul>
+    </section>
+    <MfaStatus me={me} onChanged={onChanged} />
+    {me.signIn === 'google' ? <section className="panel">
+      <div className="card-heading"><h2 className="section-title">Campus stats participation</h2><span className="badge">{me.statsConsent ? 'On' : 'Off'}</span></div>
+      <StatsChoice me={me} onChanged={onChanged} />
+    </section> : <section className="panel"><h2 className="section-title">Password</h2><ChangePassword /></section>}
+    <section className="panel appearance"><h2 className="section-title">Appearance</h2>
+      <div className="cup-tools">{['light', 'dark'].map(mode =>
+        <button key={mode} className="tab" aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{mode === 'light' ? 'Light' : 'Dark'}</button>)}</div>
+    </section>
+    <button className="btn logout" onClick={onLogout}>Log out <span aria-hidden="true">↗</span></button>
+  </div>;
 }
