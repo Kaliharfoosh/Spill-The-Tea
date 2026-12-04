@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Icon } from './Zine.jsx';
 import { api, apiWithFreshMfa } from '../api.js';
 
 // Admin console (WP 2.4): accounts and the audit log. Hiding this tab from other roles is only for
@@ -297,7 +298,11 @@ export default function Admin({ can, me }) {
   const onChanged = useCallback(() => setChanges((n) => n + 1), []);
   return (
     <>
-      <h2 className="section-title">Admin</h2>
+      <div className="page-title">
+        <Icon name="users" size={30} />
+        <h2>Admin</h2>
+        <p className="hint">Accounts, incident tools, the audit log and raw data. Every action here is recorded.</p>
+      </div>
       {can('users:manage') && <Users me={me} onChanged={onChanged} />}
       {can('users:manage') && <RevokeRole me={me} onChanged={onChanged} />}
       {can('audit:read') && <AuditLog changes={changes} />}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, apiWithFreshMfa } from '../api.js';
 import SuspendPosting from './SuspendPosting.jsx';
+import { Icon } from './Zine.jsx';
 
 // Moderator: published cups with open reports and the same pseudonym shown on the feed.
 function QueuedCup({ cup, onChange }) {
@@ -75,12 +76,20 @@ export default function Queue() {
 
   return (
     <>
-      <h2 className="section-title">Reports</h2>
-      {cups?.length === 0 && <p className="notice">No open reports.</p>}
+      <div className="page-title">
+        <Icon name="inbox" size={30} />
+        <h2>Reports</h2>
+        <p className="hint">Published cups with open reports. Reporters are never shown: only how many reports a cup has.</p>
+      </div>
+      {!cups && <p className="notice">Loading…</p>}
+      {cups?.length === 0 && <section className="panel"><p className="notice">No open reports. All quiet.</p></section>}
       {cups?.map((cup) => <QueuedCup key={cup.id} cup={cup} onChange={load} />)}
-      <ChangeRole path="/users/revoke-posting" role="Sipper" title="Suspend posting access" button="Suspend access" />
-      <ChangeRole path="/users/grant-posting" role="Spiller" title="Restore posting access" button="Restore access" />
-      <ChangeRole path="/users/promote-witness" role="Witness" title="Promote a Sipper to Witness" button="Promote" />
+      <h3 className="section-title subhead">Posting access</h3>
+      <div className="cards-3">
+        <ChangeRole path="/users/revoke-posting" role="Sipper" title="Suspend posting" button="Suspend access" />
+        <ChangeRole path="/users/grant-posting" role="Spiller" title="Restore posting" button="Restore access" />
+        <ChangeRole path="/users/promote-witness" role="Witness" title="Promote to Witness" button="Promote" />
+      </div>
     </>
   );
 }

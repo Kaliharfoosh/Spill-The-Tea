@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import { CardTitle } from './Zine.jsx';
 
 // Two ways in (WP 2.1):
 // - Students: "Sign in with Google". A plain link: the server starts the OpenID Connect flow and
@@ -29,7 +30,8 @@ export default function SignIn({ onSignedIn, failed }) {
 
   return (
     <section className="panel">
-      <h2 className="section-title">Sign in to react, report and spill</h2>
+      <CardTitle icon="megaphone" tone="orange">Join the conversation</CardTitle>
+      <p className="hint">Sign in to react, report and spill your own tea.</p>
       {failed && <p className="error">Google sign-in didn't work. Please try again.</p>}
       <a className="btn primary" href="/api/auth/google">Sign in with Google</a>
       <p className="hint">We only ask Google for your email, and we store it encrypted. No name, no photo.</p>

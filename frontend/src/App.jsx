@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
-import { CampusBackdrop, CupMark, Hero, Rules } from './Campus.jsx';
 import SignIn from './views/SignIn.jsx';
 import AboutYou from './views/AboutYou.jsx';
 import Settings from './views/Settings.jsx';
-import Feed from './views/Feed.jsx';
+import Feed, { CommunityRules, FeedPulse } from './views/Feed.jsx';
 import Compose, { MyCups } from './views/Compose.jsx';
 import Queue from './views/Queue.jsx';
 import Admin from './views/Admin.jsx';
 import Stats from './views/Stats.jsx';
 import { MfaCode, MfaEnrol } from './views/Mfa.jsx';
+import { Decor, Doodle, Hero, Icon, Pic } from './views/Zine.jsx';
 
 // Who is signed in: undefined while loading, null when signed out, else the /api/me answer.
 // The role in it only decides which screens to SHOW; the API checks every action itself.
@@ -24,19 +24,66 @@ function useMe() {
   return [me, reload];
 }
 
-export default function App() {
-  const [theme, setTheme] = useState(() => {
-    try {
-      const saved = localStorage.getItem('tea-theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-    } catch { /* Storage can be disabled. */ }
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
+// Light or dark. 'system' follows the device. The choice is kept in this browser only (localStorage):
+// a convenience, never sent anywhere. Storage can be blocked, so every access is wrapped.
+const THEME_KEY = 'stt-theme';
+function readTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+  } catch {
+    return 'system';
+  }
+}
+function useTheme() {
+  const [theme, setTheme] = useState(readTheme);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem('tea-theme', theme); } catch { /* Keep the in-memory preference. */ }
+    const root = document.documentElement;
+    if (theme === 'system') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', theme);
+    try {
+      if (theme === 'system') localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // storage blocked: the choice lasts until the page is closed
+    }
   }, [theme]);
+  // What is showing right now, for the toggle's icon.
+  const showing = theme === 'system'
+    ? (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+    : theme;
+  return [showing, setTheme];
+}
+
+// The headline and side notes of each zine page (Feed, My cups, Campus stats, Account).
+const HEROES = {
+  feed: {
+    lines: [{ text: 'Everyone’s talking.', tone: 'head' }, { text: 'Nobody’s named.', tone: 'accent' }],
+    notes: ['Campus', 'tea', 'gossip', 'rants', 'updates', '…'],
+  },
+  write: {
+    lines: [{ text: 'Your receipts.', tone: 'head' }],
+    sub: 'All the tea you’ve spilled on campus.',
+    subStrip: true,
+    notes: ['✓ your spills', '✓ the reactions', '✓ the status'],
+  },
+  stats: {
+    lines: [{ text: 'Campus pulse.', tone: 'head' }],
+    sub: 'Who’s on Spill The Tea, in groups big enough that no row is one person.',
+    subStrip: true,
+    notes: ['Opt-in', 'grouped', 'k-anonymous'],
+  },
+  account: {
+    lines: [{ text: 'Your anonymous', tone: 'head' }, { text: 'identity.', tone: 'accent' }],
+    sub: 'Manage your handle, privacy, security and how the app looks.',
+    notes: ['Your handle', 'privacy', 'security', 'preferences'],
+  },
+};
+const SIDE_NOTES = ['Student', 'rumors', 'real talk', 'campus tea'];
+
+export default function App() {
   const [me, reloadMe] = useMe();
+  const [theme, setTheme] = useTheme();
   const [view, setView] = useState('feed');
   const [posts, setPosts] = useState(null);
   const [error, setError] = useState(null);
@@ -79,56 +126,96 @@ export default function App() {
 
   // MFA (WP 3.1): Verifier, Moderator and Admin are asked to set it up until they do.
   const mfaSetupNeeded = me && !me.needsProfile && !me.mfaPending && me.mfaRequired && !me.mfaEnabled;
+  const signedInFully = me && !me.needsProfile && !me.mfaPending;
+
+  // Which screen. Moderator and Admin tools, sign-in steps and MFA get a clean layout; the student
+  // pages get the zine headline, sidebar and edge decorations.
+  let screen;
+  let zine = false;
+  if (me?.needsProfile) {
+    screen = <div className="plain"><AboutYou onDone={reloadMe} /></div>;
+  } else if (me?.mfaPending) {
+    screen = <div className="plain"><MfaCode onDone={reloadMe} onLogout={logout} /></div>;
+  } else if (view === 'queue' && can('queue:read')) {
+    screen = <main className="plain feed"><Queue /></main>;
+  } else if (view === 'admin' && (can('users:manage') || can('audit:read') || can('data:inspect'))) {
+    screen = <main className="plain feed"><Admin can={can} me={me} /></main>;
+  } else if (view === 'account' && me) {
+    zine = true;
+    screen = (
+      <>
+        <Hero {...HEROES.account} />
+        <Settings me={me} onChanged={onAccountChange} theme={theme} setTheme={setTheme} />
+      </>
+    );
+  } else if (view === 'write' && can('cups:create')) {
+    zine = true;
+    screen = (
+      <>
+        <Hero {...HEROES.write} />
+        <MyCups handle={me.handle} onWrite={() => setView('feed')} />
+      </>
+    );
+  } else if (view === 'stats' && can('cups:read')) {
+    zine = true;
+    screen = (
+      <>
+        <Hero {...HEROES.stats} />
+        <Stats />
+      </>
+    );
+  } else {
+    zine = true;
+    screen = (
+      <>
+        <Hero {...HEROES.feed} />
+        <div className="grid">
+          <main className="grid-main">
+            {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
+            {mfaSetupNeeded && <MfaEnrol required onDone={reloadMe} />}
+            {can('cups:create') && <Compose handle={me.handle} onPosted={loadPosts} />}
+            <Feed posts={posts} error={error} can={can} onChange={loadPosts} />
+          </main>
+          <aside className="grid-side">
+            <FeedPulse posts={posts} />
+            <CommunityRules />
+            <Pic name="phrase-wilder" className="side-sticker" />
+          </aside>
+        </div>
+      </>
+    );
+  }
 
   return (
-    <div className="page">
-      <CampusBackdrop />
+    <div className={zine ? 'page with-decor' : 'page'}>
+      {zine && <Decor notes={SIDE_NOTES} />}
       <header className="masthead">
         <div className="brand">
-          <CupMark />
+          <Pic name="icon-cup" className="pot" eager />
           <div>
             <h1>Spill The Tea</h1>
-            <p className="tagline">The Campus Tea Corner</p>
+            <p className="tagline">The campus tea corner</p>
           </div>
         </div>
-        {me && !me.needsProfile && !me.mfaPending && (
-          <nav className="tabs" aria-label="Main navigation">
+        {signedInFully && (
+          <nav className="tabs" aria-label="Sections">
             {tabs.map(([id, label]) => (
-              <button key={id} aria-current={view === id ? "page" : undefined} className={view === id ? 'tab active' : 'tab'} onClick={() => setView(id)}>{label}</button>
+              <button key={id} className={view === id ? 'tab active' : 'tab'} aria-current={view === id ? 'page' : undefined}
+                onClick={() => setView(id)}>{label}</button>
             ))}
           </nav>
         )}
-        <button className="theme-switch" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
-          <span aria-hidden="true">{theme === 'dark' ? '☾' : '☀'}</span> {theme === 'dark' ? 'Dark' : 'Light'}
-        </button>
+        <div className="bar-tools">
+          <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+          <Doodle kind="lines" />
+        </div>
       </header>
 
-      {me?.needsProfile ? (
-        <AboutYou onDone={reloadMe} />
-      ) : me?.mfaPending ? (
-        <MfaCode onDone={reloadMe} onLogout={logout} />
-      ) : view === 'account' && me ? (
-        <main><Hero account /><Settings me={me} onChanged={reloadMe} onLogout={logout} theme={theme} setTheme={setTheme} /></main>
-      ) : view === 'write' && can('cups:create') ? (
-        <main className="feed"><MyCups /></main>
-      ) : view === 'queue' && can('queue:read') ? (
-        <main className="feed"><Queue /></main>
-      ) : view === 'stats' && can('cups:read') ? (
-        <main className="feed"><Stats /></main>
-      ) : view === 'admin' && (can('users:manage') || can('audit:read') || can('data:inspect')) ? (
-        <main className="feed"><Admin can={can} me={me} /></main>
-      ) : (
-        <main className="feed">
-          <Hero />
-          {mfaSetupNeeded && <MfaEnrol required onDone={reloadMe} />}
-          <div className="board-grid">
-            {me === null && <SignIn onSignedIn={reloadMe} failed={signInFailed} />}
-            {can('cups:create') && <Compose handle={me.handle} onPosted={loadPosts} />}
-            <Rules />
-          </div>
-          <Feed posts={posts} error={error} can={can} onChange={loadPosts} />
-        </main>
-      )}
+      {screen}
 
       <footer className="foot">
         BUE · Data Privacy 26CSCN26H · a privacy-hardened mini-application
