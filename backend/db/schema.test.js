@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { migrateToV5 } from './migrate-v5.js';
 import { MIGRATE_V6 } from './migrate-v6.js';
 import { MIGRATE_V7 } from './migrate-v7.js';
+import { MIGRATE_V9 } from './migrate-v9.js';
 import { MIGRATE_V8 } from './migrate-v8.js';
 
 process.env.DATA_KEY = randomBytes(32).toString('base64');
@@ -102,6 +103,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     await db.query(MIGRATE_V7);
     await db.query(MIGRATE_V7);
     await db.query(MIGRATE_V8); // v8: witness marks
+    await db.query(MIGRATE_V9);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [stored] } = await db.query(
       'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
@@ -136,6 +138,7 @@ test('v6 grants legacy students posting access while preserving restrictions and
     await db.query('ALTER TABLE posts DROP COLUMN author_handle');
     await db.query(MIGRATE_V7);
     await db.query(MIGRATE_V8); // v8: witness marks
+    await db.query(MIGRATE_V9);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows } = await db.query('SELECT handle, role, session_version FROM users ORDER BY handle');
     assert.deepEqual(rows, [
@@ -212,8 +215,8 @@ test('stats attributes exist only with consent, and consent always has a date', 
 
 test('MFA cannot be switched on without a secret', async () => {
   const db = await freshDb();
-  await assert.rejects(db.query(`${student('mfa_enabled')} VALUES ('mfa', 'verifier', 'g1', true)`), CHECK_FAILED);
-  await db.query(`${student('mfa_enabled, totp_secret_enc')} VALUES ('mfa_ok', 'verifier', 'g2', true, 'v1:s')`);
+  await assert.rejects(db.query(`${student('mfa_enabled')} VALUES ('mfa', 'moderator', 'g1', true)`), CHECK_FAILED);
+  await db.query(`${student('mfa_enabled, totp_secret_enc')} VALUES ('mfa_ok', 'moderator', 'g2', true, 'v1:s')`);
   await db.close();
 });
 
@@ -349,4 +352,29 @@ test('the restricted app role can use the app but not change the audit log or th
   await assert.rejects(db.query('CREATE TABLE evil (id int)'), DENIED, 'no CREATE');
   await assert.rejects(db.query('DELETE FROM schema_version'), DENIED, 'cannot fake the schema version');
   await db.close();
+});
+
+test('v9 retires legacy roles, invalidates their sessions and keeps aggregate totals on retry', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(SCHEMA);
+    await db.exec(`UPDATE schema_version SET version = 8;
+      ALTER TABLE users DROP CONSTRAINT users_role_check;
+      ALTER TABLE users ADD CONSTRAINT users_role_check CHECK
+        (role IN ('admin','moderator','sipper','spiller','witness','verifier'));
+      INSERT INTO users (handle,google_sub_hash,role) VALUES
+        ('former_w','w','witness'), ('former_v','v','verifier'), ('staff','m','moderator');
+      INSERT INTO campus_stats VALUES
+        ('24+','Arts','Y3-4','Other','witness',2), ('24+','Arts','Y3-4','Other','verifier',1),
+        ('24+','Arts','Y3-4','Other','sipper',4);`);
+    await db.query(MIGRATE_V9);
+    await db.query(MIGRATE_V9);
+    assert.deepEqual((await db.query('SELECT role,session_version FROM users ORDER BY handle')).rows, [
+      {role:'sipper',session_version:1}, {role:'sipper',session_version:1}, {role:'moderator',session_version:0},
+    ]);
+    assert.deepEqual((await db.query('SELECT role,students FROM campus_stats')).rows, [{role:'sipper',students:7}]);
+    await assert.rejects(db.query("UPDATE users SET role='verifier' WHERE handle='staff'"), CHECK_FAILED);
+  } finally {
+    await db.close();
+  }
 });

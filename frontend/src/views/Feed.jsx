@@ -9,16 +9,11 @@ export const REACTIONS = [
   { kind: 'more', emoji: '💬', label: 'Spill more' },
 ];
 
-export const VERDICTS = {
-  steeped: { text: 'Steeped', icon: '✓', title: 'Confirmed by a Verifier' },
-  weak: { text: 'Weak brew', icon: '?', title: 'Marked unverified by a Verifier' },
-};
 
 // One served cup. Buttons appear only for roles that have the permission (from /api/me), purely so
 // people don't click things that would fail: the API checks every one of them (WP 2.2).
 function Cup({ post, can, onChange }) {
   const [note, setNote] = useState(null);
-  const verdict = post.verdict && VERDICTS[post.verdict];
 
   async function act(path, body, successMessage) {
     setNote(null);
@@ -41,11 +36,6 @@ function Cup({ post, can, onChange }) {
         <span className="anon">{post.authorHandle ?? 'Anonymous spiller'}</span>
         <span className="dot">·</span>
         <span className="when">{post.when}</span>
-        {verdict && (
-          <span className={`stamp stamp-${post.verdict}`} title={verdict.title}>
-            {verdict.icon} {verdict.text}
-          </span>
-        )}
       </header>
       <p className="cup-body">{post.content}</p>
       <footer className="reactions">
@@ -75,11 +65,6 @@ function Cup({ post, can, onChange }) {
           <span className="count">{post.witnesses ?? 0}</span>
           <span className="saw-label">saw it</span>
         </button>
-        {post.witnessed > 0 && (
-          <span className="witnessed" title="Reactions from people with the Witness role">
-            🛡 {post.witnessed} trusted
-          </span>
-        )}
         {can('cups:report') && (
           <button className="link" onClick={report}>
             <Icon name="flag" size={16} />
@@ -87,13 +72,6 @@ function Cup({ post, can, onChange }) {
           </button>
         )}
       </footer>
-      {can('cups:verdict') && (
-        <div className="cup-tools">
-          <span className="hint">Verdict:</span>
-          <button className="btn small" onClick={() => act(`/cups/${post.id}/verdict`, { verdict: 'steeped' })}>✓ Steeped</button>
-          <button className="btn small" onClick={() => act(`/cups/${post.id}/verdict`, { verdict: 'weak' })}>? Weak</button>
-        </div>
-      )}
       {can('cups:moderate') && (
         <div className="cup-tools">
           <button className="btn small ghost" onClick={() => act(`/cups/${post.id}/drain`)}>Drain (hide from the feed)</button>

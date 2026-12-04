@@ -7,7 +7,7 @@ import { hashToken, startSession, SESSION_COOKIE } from './session.js';
 import { encrypt } from './crypto.js';
 
 let t;
-let admin, moderator, verifier, spiller, sipper;
+let admin, moderator, spiller, sipper;
 
 // The Admin signs in with a password, never Google, so makeUser() can't create one (the database's
 // one_way_to_sign_in rule refuses it). Insert the row the seed would, with MFA on, then start a session
@@ -26,7 +26,7 @@ async function makeAdmin(handle = 'test_admin') {
 before(async () => {
   t = await startTestApp();
   admin = await makeAdmin();
-  [moderator, verifier, spiller, sipper] = await Promise.all(['moderator', 'verifier', 'spiller', 'sipper'].map((role) => t.makeUser(role)));
+  [moderator, spiller, sipper] = await Promise.all(['moderator', 'spiller', 'sipper'].map((role) => t.makeUser(role)));
 });
 after(() => t.stop());
 
@@ -50,7 +50,7 @@ test('only the Admin can use the admin routes: other roles get 403, nobody logge
   ];
   for (const [method, path, body] of routes) {
     assert.equal((await t.call(path, { method, body })).status, 401, `${method} ${path} without a session`);
-    for (const user of [moderator, verifier, spiller, sipper]) {
+    for (const user of [moderator, spiller, sipper]) {
       assert.equal((await t.call(path, { method, body, cookie: user.cookie })).status, 403, `${method} ${path}`);
     }
   }
@@ -97,11 +97,11 @@ test('the Admin changes a role: it is saved, the user is signed out, and it is i
 });
 
 test('refused role changes: make Admin, change the Admin, same role, bad body, no such user', async () => {
-  const target = await t.makeUser('verifier');
+  const target = await t.makeUser('moderator');
   const cases = [
     [`/api/users/${target.id}/role`, { role: 'admin' }, 403],
     [`/api/users/${admin.id}/role`, { role: 'sipper' }, 403],
-    [`/api/users/${target.id}/role`, { role: 'verifier' }, 403],
+    [`/api/users/${target.id}/role`, { role: 'moderator' }, 403],
     [`/api/users/${target.id}/role`, { role: 'unmask' }, 403],
     [`/api/users/${target.id}/role`, { role: 'spiller', disabled: false }, 403],
     ['/api/users/999999/role', { role: 'spiller' }, 404],
@@ -109,7 +109,7 @@ test('refused role changes: make Admin, change the Admin, same role, bad body, n
   for (const [path, body, status] of cases) {
     assert.equal((await post(path, admin.cookie, body)).status, status, `${path} ${JSON.stringify(body)}`);
   }
-  assert.equal(await roleOf(target.id), 'verifier');
+  assert.equal(await roleOf(target.id), 'moderator');
   assert.equal(await roleOf(admin.id), 'admin');
   assert.deepEqual(await auditFor(`user:${target.id}`), []);
 });
@@ -138,13 +138,11 @@ test('an Admin can\'t be disabled, and an unknown id is 404', async () => {
 
 test('Moderator and Verifier actions are recorded with them as the actor; writing or reporting a cup never is', async () => {
   const { body: { id } } = await post('/api/cups', spiller.cookie, { content: 'Audit me, but never my writer.' });
-  assert.equal((await post(`/api/cups/${id}/verdict`, verifier.cookie, { verdict: 'weak' })).status, 204);
   assert.equal((await post(`/api/cups/${id}/report`, sipper.cookie)).status, 204);
   assert.equal((await post(`/api/cups/${id}/reports/resolve`, moderator.cookie)).status, 204);
   assert.equal((await post(`/api/cups/${id}/drain`, moderator.cookie)).status, 204);
 
   assert.deepEqual((await auditFor(`cup:${id}`)).map((r) => [r.actor_id, r.action]), [
-    [verifier.id, 'cup.verdict.weak'],
     [moderator.id, 'reports.resolved'],
     [moderator.id, 'cup.drain'],
   ]);
@@ -155,8 +153,8 @@ test('Moderator and Verifier actions are recorded with them as the actor; writin
 
 test('a Moderator promoting a Sipper to Witness is recorded', async () => {
   const target = await t.makeUser('sipper');
-  assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle: await handleOf(target.id) }, testTotp())).status, 204);
-  assert.deepEqual((await auditFor(`user:${target.id}`)).map((r) => [r.actor_id, r.action]), [[moderator.id, 'role.changed.witness']]);
+  assert.equal((await post('/api/users/grant-posting', moderator.cookie, { handle: await handleOf(target.id) }, testTotp())).status, 204);
+  assert.deepEqual((await auditFor(`user:${target.id}`)).map((r) => [r.actor_id, r.action]), [[moderator.id, 'role.changed.spiller']]);
 });
 
 // ---------- the audit log page ----------

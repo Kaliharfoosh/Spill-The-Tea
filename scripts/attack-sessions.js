@@ -86,7 +86,7 @@ async function session(userId, { passedMfa }) {
 }
 
 const out = [];
-for (const role of ['sipper', 'spiller', 'witness', 'verifier', 'moderator', 'admin']) {
+for (const role of ['sipper', 'spiller', 'moderator', 'admin']) {
   const NAME = role.toUpperCase();
   if (!needsMfa(role)) {
     const id = await upsertUser(`test_${role}`, role, { mfa: false });

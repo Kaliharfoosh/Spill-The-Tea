@@ -29,18 +29,15 @@ export const ROUTES = Object.freeze([
 
   // Witness. There is no route of its own: the reactions route marks a reaction as witnessed when
   // the role has this permission. So it is checked in rbac.test.js only, not over HTTP.
-  { method: 'POST', path: '/api/cups/:id/reactions', perm: 'reactions:witness', insideRoute: true },
   // "I saw this" witness marks: everyone logged in (cups:react); without a session, 401.
   { method: 'POST', path: '/api/cups/:id/witness', perm: 'cups:react', body: {} },
 
   // Verifier
-  { method: 'POST', path: '/api/cups/:id/verdict', perm: 'cups:verdict', to: 'served', from: 'served', body: { verdict: 'steeped' } },
 
   // Moderator
   { method: 'GET', path: '/api/queue', perm: 'queue:read' },
   { method: 'POST', path: '/api/cups/:id/drain', perm: 'cups:moderate', to: 'drained', from: 'served', body: {} },
   { method: 'POST', path: '/api/cups/:id/reports/resolve', perm: 'reports:resolve', body: {} },
-  { method: 'POST', path: '/api/users/promote-witness', perm: 'users:promote-witness', fromRole: 'sipper', toRole: 'witness', body: { handle: 'test_missing_sipper' } },
   { method: 'POST', path: '/api/users/grant-posting', perm: 'users:grant-posting', fromRole: 'sipper', toRole: 'spiller', body: { handle: 'test_missing_sipper' } },
   { method: 'POST', path: '/api/users/revoke-posting', perm: 'users:revoke-posting', fromRole: 'spiller', toRole: 'sipper', body: { handle: 'test_missing_spiller' } },
 
@@ -54,7 +51,6 @@ export const ROUTES = Object.freeze([
   { method: 'POST', path: '/api/admin/users/:id/revoke-sessions', perm: 'users:manage', body: {} },
   { method: 'POST', path: '/api/admin/roles/sipper/revoke-sessions', perm: 'users:manage', body: {} },
   // Not built yet. The paths are proposed until their WP lands.
-  { method: 'PUT', path: '/api/admin/settings', perm: 'settings:manage', body: {}, planned: 'no route yet' },
   { method: 'GET', path: '/api/admin/inspect', perm: 'data:inspect' },
 ]);
 

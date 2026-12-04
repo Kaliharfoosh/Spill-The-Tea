@@ -127,7 +127,7 @@ export default function App() {
     onAccountChange();
   };
 
-  // MFA (WP 3.1): Verifier, Moderator and Admin are asked to set it up until they do.
+  // MFA (WP 3.1): Moderator and Admin are asked to set it up until they do.
   const mfaSetupNeeded = me && !me.needsProfile && !me.mfaPending && me.mfaRequired && !me.mfaEnabled;
   const signedInFully = me && !me.needsProfile && !me.mfaPending;
 

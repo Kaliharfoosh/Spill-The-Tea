@@ -7,7 +7,7 @@ import { Checks, EditorialNote, Icon, PaperLabel, Pic, StatCutout } from './Zine
 // happened before the data reached the app (analytics/k_anonymity.py, scripts/load-stats.js).
 // Every chart below is a sum over those groups: nothing is estimated and nothing extra is fetched.
 
-const ROLE_NAMES = { sipper: 'Sipper', spiller: 'Spiller', witness: 'Witness', verifier: 'Verifier', moderator: 'Moderator' };
+const ROLE_NAMES = { sipper: 'Sipper', spiller: 'Spiller', moderator: 'Moderator' };
 const ROLE_ORDER = Object.keys(ROLE_NAMES);
 const label = (text) => text.split(/[- ]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 const GENDER_NAMES = { female: 'Female', male: 'Male', 'prefer-not-to-say': 'Not said' };

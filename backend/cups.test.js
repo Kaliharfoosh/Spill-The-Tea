@@ -7,12 +7,12 @@ import { startTestApp, testTotp } from './testApp.js';
 import { startSession, SESSION_COOKIE } from './session.js';
 
 let t;
-let spiller, otherSpiller, sipper, witness, verifier, moderator;
+let spiller, otherSpiller, sipper, moderator;
 
 before(async () => {
   t = await startTestApp();
-  [spiller, otherSpiller, sipper, witness, verifier, moderator] = await Promise.all(
-    ['spiller', 'spiller', 'sipper', 'witness', 'verifier', 'moderator'].map((role) => t.makeUser(role)),
+  [spiller, otherSpiller, sipper, moderator] = await Promise.all(
+    ['spiller', 'spiller', 'sipper', 'moderator'].map((role) => t.makeUser(role)),
   );
 });
 after(() => t.stop());
@@ -41,8 +41,6 @@ test('cups publish immediately under the assigned handle and only reported cups 
   assert.equal(queued.openReports, 1);
   assert.equal(queued.reporter_tag, undefined);
 
-  assert.equal((await post(`/api/cups/${id}/verdict`, verifier.cookie, { verdict: 'steeped' })).status, 204);
-  assert.equal((await feed()).find((cup) => cup.id === id).verdict, 'steeped');
   assert.equal((await post(`/api/cups/${id}/drain`, moderator.cookie)).status, 204);
   assert.ok(!(await feed()).some((cup) => cup.id === id));
   assert.ok(!(await t.call('/api/queue', { cookie: moderator.cookie })).body.some((cup) => cup.id === id));
@@ -110,16 +108,6 @@ test('reactions: one per user per cup, same again takes it back, another kind sw
   assert.equal((await feed(sipper.cookie)).find((c) => c.id === id).myReaction, null);
 });
 
-test('a Witness reaction counts as witnessed; nobody can see who reacted', async () => {
-  const id = (await seedCups())[1];
-  const before = (await feed()).find((c) => c.id === id).witnessed;
-  await post(`/api/cups/${id}/reactions`, witness.cookie, { kind: 'more' });
-  await post(`/api/cups/${id}/reactions`, sipper.cookie, { kind: 'more' });
-  assert.equal((await feed()).find((c) => c.id === id).witnessed, before + 1);
-  const { rows } = await t.db.query('SELECT * FROM reaction_marks WHERE post_id = $1', [id]);
-  assert.deepEqual(Object.keys(rows[0]).sort(), ['kind', 'post_id', 'reaction_tag', 'witnessed'], 'no user column');
-  assert.ok(rows.every((r) => /^[0-9a-f]{64}$/.test(r.reaction_tag)));
-});
 
 test('reports: anyone logged in, once per cup, stored as a tag; a Moderator resolves them', async () => {
   const id = await newCup('reportable tea');
@@ -136,26 +124,17 @@ test('reports: anyone logged in, once per cup, stored as a tag; a Moderator reso
   assert.ok(!(await t.call('/api/queue', { cookie: moderator.cookie })).body.some((c) => c.id === id));
 });
 
-test('verdicts only on served cups', async () => {
-  const id = await newCup('about to be hidden');
-  assert.equal((await post(`/api/cups/${id}/drain`, moderator.cookie)).status, 204);
-  assert.equal((await post(`/api/cups/${id}/verdict`, verifier.cookie, { verdict: 'weak' })).status, 403);
-});
 
 test('each role is refused what it does not have (401 logged out, 403 otherwise)', async () => {
   const id = await newCup('guarded tea');
   const checks = [
     [null, 'POST', '/api/cups', { content: 'x' }, 401],
     [sipper, 'POST', '/api/cups', { content: 'x' }, 403],
-    [witness, 'POST', '/api/cups', { content: 'x' }, 403],
     [moderator, 'POST', '/api/cups', { content: 'x' }, 403],
     [sipper, 'GET', '/api/queue', undefined, 403],
     [spiller, 'GET', '/api/queue', undefined, 403],
-    [verifier, 'GET', '/api/queue', undefined, 403],
     [spiller, 'POST', `/api/cups/${id}/drain`, undefined, 403],
-    [verifier, 'POST', `/api/cups/${id}/drain`, undefined, 403],
-    [witness, 'POST', `/api/cups/${id}/drain`, undefined, 403],
-    [moderator, 'POST', `/api/cups/${id}/verdict`, { verdict: 'steeped' }, 403],
+    [moderator, 'POST', `/api/cups/${id}/verdict`, { verdict: 'steeped' }, 404],
     [sipper, 'POST', `/api/cups/${id}/reports/resolve`, undefined, 403],
     [sipper, 'GET', '/api/cups/mine', undefined, 403],
     [null, 'POST', `/api/cups/${id}/reactions`, { kind: 'hot' }, 401],
@@ -166,33 +145,18 @@ test('each role is refused what it does not have (401 logged out, 403 otherwise)
   }
 });
 
-test('witness promotion only changes a Sipper to Witness', async () => {
-  await t.db.query('UPDATE users SET last_totp_step = NULL WHERE id = $1', [moderator.id]);
-  const target = await t.makeUser('sipper');
-  const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
-  const { rows: [{ handle: vHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
-
-  assert.equal((await post('/api/users/promote-witness', sipper.cookie, { handle })).status, 403);
-  assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle: vHandle })).status, 403, 'would demote a Verifier');
-  assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle: 'nobody_like_this' })).status, 404);
-
-  assert.equal((await post('/api/users/promote-witness', moderator.cookie, { handle }, testTotp())).status, 204);
-  assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401, 'old session ended on role change');
-  const { rows } = await t.db.query('SELECT role FROM users WHERE id = $1', [target.id]);
-  assert.equal(rows[0].role, 'witness');
-});
 
 test('a Moderator can grant a Sipper posting access without changing other roles', async () => {
   await t.db.query('UPDATE users SET last_totp_step = NULL WHERE id = $1', [moderator.id]);
   const target = await t.makeUser('sipper');
   const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
-  const { rows: [{ handle: verifierHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
+  const { rows: [{ handle: staffHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [moderator.id]);
   const route = '/api/users/grant-posting';
   const cup = { content: 'A post from the new Spiller.' };
 
   assert.equal((await post('/api/cups', target.cookie, cup)).status, 403);
   assert.equal((await post(route, sipper.cookie, { handle })).status, 403);
-  assert.equal((await post(route, moderator.cookie, { handle: verifierHandle })).status, 403);
+  assert.equal((await post(route, moderator.cookie, { handle: staffHandle })).status, 403);
   assert.equal((await post(route, moderator.cookie, { handle, role: 'moderator' })).status, 400);
   assert.equal((await post(route, moderator.cookie, { handle }, testTotp())).status, 204);
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
@@ -204,7 +168,7 @@ test('a Moderator can suspend a Spiller by handle and still receive their anonym
   await t.db.query('UPDATE users SET last_totp_step = NULL WHERE id = $1', [moderator.id]);
   const target = await t.makeUser('spiller');
   const { rows: [{ handle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [target.id]);
-  const { rows: [{ handle: verifierHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [verifier.id]);
+  const { rows: [{ handle: staffHandle }] } = await t.db.query('SELECT handle FROM users WHERE id = $1', [moderator.id]);
   const route = '/api/users/revoke-posting';
   const { body: { id: reportedCup } } = await post('/api/cups', target.cookie, {
     content: 'Cup submitted under the handle a moderator will suspend',
@@ -215,7 +179,7 @@ test('a Moderator can suspend a Spiller by handle and still receive their anonym
   assert.equal(reportedHandle, handle);
 
   assert.equal((await post(route, target.cookie, { handle })).status, 403);
-  assert.equal((await post(route, moderator.cookie, { handle: verifierHandle })).status, 403);
+  assert.equal((await post(route, moderator.cookie, { handle: staffHandle })).status, 403);
   assert.equal((await post(route, moderator.cookie, { handle: reportedHandle }, testTotp())).status, 204);
   assert.equal((await t.call('/api/me', { cookie: target.cookie })).status, 401);
   const cookie = `${SESSION_COOKIE}=${await startSession(target.id)}`;

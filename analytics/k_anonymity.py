@@ -21,7 +21,7 @@ QUASI = ("age", "faculty", "year", "gender")
 SENSITIVE = "role"
 ALLOWED_COLUMNS = set(QUASI) | {SENSITIVE}
 # Admins are never in the export (WP 4.4), so "admin" is refused, not just ignored.
-STUDENT_ROLES = {"sipper", "spiller", "witness", "verifier", "moderator"}
+STUDENT_ROLES = {"sipper", "spiller", "moderator"}
 
 
 class ExportError(Exception):

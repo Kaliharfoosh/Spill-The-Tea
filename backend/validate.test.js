@@ -34,7 +34,7 @@ test('mass assignment: extra fields are refused, never silently dropped', () => 
   for (const extra of [{ status: 'served' }, { verdict: 'steeped' }, { author_tag: 'x' }, { created_at: '2020-01-01' }]) {
     assert.equal(createCup.safeParse({ content: 'tea', ...extra }).success, false, Object.keys(extra)[0]);
   }
-  assert.equal(roleChange.safeParse({ role: 'witness', userId: 1 }).success, false);
+  assert.equal(roleChange.safeParse({ role: 'sipper', userId: 1 }).success, false);
   assert.equal(noBody.safeParse({ status: 'served' }).success, false);
   assert.equal(noQuery.safeParse({ debug: '1' }).success, false);
   assert.equal(idParams.safeParse({ id: '1', extra: 'x' }).success, false);
@@ -45,7 +45,7 @@ test('fixed choices are enums', () => {
   assert.equal(reaction.safeParse({ kind: 'HOT' }).success, false);
   for (const v of ['steeped', 'weak']) assert.ok(verdict.safeParse({ verdict: v }).success, v);
   assert.equal(verdict.safeParse({ verdict: 'confirmed' }).success, false, 'theme words only');
-  assert.ok(roleChange.safeParse({ role: 'witness' }).success);
+  assert.ok(roleChange.safeParse({ role: 'sipper' }).success);
   assert.equal(roleChange.safeParse({ role: 'superadmin' }).success, false);
   assert.equal(roleChange.safeParse({ role: '__proto__' }).success, false);
 });

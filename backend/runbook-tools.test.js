@@ -94,7 +94,7 @@ test('Reset MFA: never for an Admin, 404 for no such user, and only the Admin ma
   assert.equal((await post('/api/admin/users/999999/mfa-reset', missingTargetAdmin.cookie, undefined, code)).status, 404);
   assert.equal((await post(`/api/admin/users/${mod.id}/mfa-reset`, admin.cookie, { force: true })).status, 400);
   assert.equal((await post(`/api/admin/users/${mod.id}/mfa-reset`)).status, 401);
-  for (const role of ['sipper', 'spiller', 'witness', 'verifier', 'moderator']) {
+  for (const role of ['sipper', 'spiller', 'moderator']) {
     const user = await t.makeUser(role);
     assert.equal((await post(`/api/admin/users/${mod.id}/mfa-reset`, user.cookie)).status, 403, role);
   }
@@ -135,8 +135,8 @@ test('an Admin account can be signed out too (a stolen Admin session), including
 // ---------- Revoke sessions, a whole role (scenario A: a misconfigured role) ----------
 
 test('Revoke a role signs out everyone with that role, and nobody else', async () => {
-  const [v1, v2, mod, spiller] = await Promise.all(['verifier', 'verifier', 'moderator', 'spiller'].map((r) => t.makeUser(r)));
-  const res = await post('/api/admin/roles/verifier/revoke-sessions', admin.cookie);
+  const [v1, v2, mod, spiller] = await Promise.all(['sipper', 'sipper', 'moderator', 'spiller'].map((r) => t.makeUser(r)));
+  const res = await post('/api/admin/roles/sipper/revoke-sessions', admin.cookie);
   assert.equal(res.status, 200);
   assert.ok(res.body.signedOut >= 2);
   assert.deepEqual(Object.keys(res.body), ['signedOut'], 'a count, never a list of who');
@@ -145,7 +145,7 @@ test('Revoke a role signs out everyone with that role, and nobody else', async (
   assert.equal(await signedIn(v2.cookie), false);
   assert.ok(await signedIn(mod.cookie));
   assert.ok(await signedIn(spiller.cookie));
-  assert.deepEqual(await auditFor('role:verifier'), [[admin.id, 'sessions.revoked.role']]);
+  assert.deepEqual(await auditFor('role:sipper'), [[admin.id, 'sessions.revoked.role']]);
 });
 
 test('Revoke a role: unknown roles are 400, and only the Admin may use it', async () => {
@@ -162,7 +162,7 @@ test('the audit page filters the runbook actions', async () => {
   const rows = (await t.call('/api/admin/audit?action=sessions.revoked', { cookie: admin.cookie })).body;
   const kinds = new Set(rows.map((r) => r.action));
   assert.ok(kinds.has('sessions.revoked') && kinds.has('sessions.revoked.role'));
-  assert.ok(rows.some((r) => r.target === 'role:verifier'));
+  assert.ok(rows.some((r) => r.target === 'role:sipper'));
   const resets = (await t.call('/api/admin/audit?action=mfa.reset', { cookie: admin.cookie })).body;
   assert.ok(resets.length >= 1 && resets.every((r) => r.action === 'mfa.reset'));
 });

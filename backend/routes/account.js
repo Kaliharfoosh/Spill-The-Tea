@@ -20,7 +20,7 @@ router.get('/me', validate({ query: noQuery }), (req, res) => {
   const { handle, role, signIn, needsProfile, statsConsent, mfaEnabled, mfaPassed } = req.user;
   // WP 3.1: waiting for the TOTP code of this login, so nothing else is allowed yet.
   const mfaPending = mfaEnabled && !mfaPassed;
-  // Verifier, Moderator and Admin get only the Sipper base until this session passes MFA (requirePerm
+  // Moderator and Admin get only the Sipper base until this session passes MFA (requirePerm
   // refuses the rest anyway; this just keeps the buttons in step).
   const permissions = needsProfile || mfaPending ? [] : needsMfa(role) && !mfaPassed ? PERMISSIONS.sipper : PERMISSIONS[role];
   res.json({

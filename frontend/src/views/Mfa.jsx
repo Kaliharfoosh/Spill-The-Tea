@@ -85,7 +85,7 @@ export function MfaEnrol({ required = false, onDone }) {
     <section className="panel">
       <CardTitle icon="lock" tone="teal">Two-step sign-in</CardTitle>
       {required ? (
-        <p className="notice-inline">Your role needs MFA. Set it up to use your moderation, verifier or admin tools.</p>
+        <p className="notice-inline">Your role needs MFA. Set it up to use your moderation or admin tools.</p>
       ) : (
         <p className="hint">Optional for you: after this, signing in also needs a code from your phone.</p>
       )}
@@ -125,7 +125,7 @@ export function MfaCode({ onDone, onLogout }) {
       await api('/mfa/verify', { method: 'POST', body: { code } });
       onDone();
     } catch (e) {
-      setError(codeError(e));
+      setError(recovery && e.status === 401 ? 'Use a different, unused recovery code.' : codeError(e));
       setCode('');
     } finally {
       setBusy(false);
@@ -136,7 +136,7 @@ export function MfaCode({ onDone, onLogout }) {
     <main className="feed">
       <section className="panel">
         <CardTitle icon="lock" tone="teal">One more step</CardTitle>
-        <p className="hint">Open your authenticator app and type the code for Spill The Tea.</p>
+        <p className="hint">{recovery ? "Enter an unused recovery code. This signs out your other devices." : "Open your authenticator app and type the code for Spill The Tea."}</p>
         <form className="form" onSubmit={verify}>
           {recovery ? (
             <label>

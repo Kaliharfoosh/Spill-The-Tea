@@ -5,7 +5,7 @@
 //   node scripts/attack.mjs                       # http://localhost:3000
 //   node scripts/attack.mjs https://spill-the-tea-jet.vercel.app
 //
-// Sessions come from env vars, one per role: SID_SIPPER, SID_SPILLER, SID_WITNESS, SID_VERIFIER,
+// Sessions come from env vars, one per role: SID_SIPPER, SID_SPILLER,
 // SID_MODERATOR, SID_ADMIN. Each holds the value of that role's __Host-sid cookie:
 //   - locally, from scripts/attack-sessions.js (npm run test-sessions), which also prints
 //     SID_<ROLE>_NOMFA and SID_<ROLE>_PENDING for the MFA checks (WP 3.1);
@@ -74,7 +74,7 @@ async function roleChecks() {
   }
 }
 
-// 1b. MFA (WP 3.1). Verifier, Moderator and Admin may use their extra powers only after the TOTP step.
+// 1b. MFA (WP 3.1). Moderator and Admin may use their extra powers only after the TOTP step.
 //   _NOMFA   = account with no MFA set up: every extra power -> 403 (requirePerm, 'mfa-required').
 //   _PENDING = MFA is on but this session never typed a code: even the Sipper base -> 403 (requireMfaStep).
 // Control: the same GET with the full SID_<ROLE> session must NOT be 403, which proves the refusals

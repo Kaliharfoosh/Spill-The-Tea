@@ -24,7 +24,7 @@
 // v3: cup times rounded to the hour; status-change and append-only triggers; app role grants.
 // v4: reaction_marks.witnessed, so a Witness's reaction counts as "I saw this happen" (WP 2.2).
 // v8: witness_marks, so any logged-in user can mark a cup "I saw this" (migration: migrate-v8.js).
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 // Shared by SCHEMA (new databases) and MIGRATE_V8 (existing ones), so both build the same table.
 export const WITNESS_MARKS = `
@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS users (
   -- Admins choose a username; students get a random handle at first sign-in (WP 2.1).
   handle              TEXT UNIQUE NOT NULL CHECK (handle ~ '^[a-z0-9_]{3,32}$'),
   role                TEXT NOT NULL DEFAULT 'spiller'
-                      CHECK (role IN ('sipper','spiller','witness','verifier','moderator','admin')),
+                      CHECK (role IN ('sipper','spiller','moderator','admin')),
 
   -- Identity: encrypted, with blind indexes so the database can still enforce uniqueness.
   email_enc           TEXT,
@@ -280,7 +280,7 @@ export async function checkSchemaVersion(db) {
     version = result.rows[0].version ?? 1;
   }
   if (version !== SCHEMA_VERSION) {
-    const upgrade = [4, 5, 6].includes(version)
+    const upgrade = [4, 5, 6, 7, 8].includes(version)
       ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-db.js --yes'
       : 'For disposable demo data only: npm run db:reset -- --yes';
     throw new Error(
