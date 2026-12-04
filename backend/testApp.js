@@ -49,7 +49,8 @@ export async function startTestApp() {
       await db.query(`UPDATE users SET totp_secret_enc = $2, mfa_enabled = true WHERE id = $1`, [user.id, encrypt(TEST_TOTP_SECRET)]);
     }
     const token = await startSession(user.id);
-    if (withMfa) await db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
+    // Passed MFA at login an hour ago: past the 5-minute step-up grace, so step-up routes need a code.
+    if (withMfa) await db.query(`UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE token_hash = $1`, [hashToken(token)]);
     return { id: user.id, cookie: `${SESSION_COOKIE}=${token}` };
   }
 

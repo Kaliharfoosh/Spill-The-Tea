@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from './api.js';
+import { api, setStepUpSeconds } from './api.js';
 import SignIn from './views/SignIn.jsx';
 import AboutYou from './views/AboutYou.jsx';
 import Settings from './views/Settings.jsx';
@@ -9,7 +9,7 @@ import Queue from './views/Queue.jsx';
 import Admin from './views/Admin.jsx';
 import Stats from './views/Stats.jsx';
 import { MfaCode, MfaEnrol } from './views/Mfa.jsx';
-import StepUpDialog from './views/StepUpDialog.jsx';
+import StepUpDialog, { VerifiedChip } from './views/StepUpDialog.jsx';
 import { Decor, Hero, Icon, Pic } from './views/Zine.jsx';
 
 // Who is signed in: undefined while loading, null when signed out, else the /api/me answer.
@@ -18,7 +18,10 @@ function useMe() {
   const [me, setMe] = useState(undefined);
   const reload = useCallback(() => {
     api('/me')
-      .then(setMe)
+      .then((data) => {
+        setStepUpSeconds(data?.stepUpSecondsLeft ?? 0); // the "Verified" window the server reports
+        setMe(data);
+      })
       .catch(() => setMe(null));
   }, []);
   useEffect(reload, [reload]);
@@ -222,6 +225,7 @@ export default function App() {
           </nav>
         )}
         <div className="bar-tools">
+          {signedInFully && <VerifiedChip />}
           <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>

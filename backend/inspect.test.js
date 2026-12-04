@@ -20,7 +20,7 @@ async function makeAdmin() {
     [FAKE_BCRYPT, encrypt(TEST_TOTP_SECRET)],
   );
   const token = await startSession(user.id);
-  await t.db.query('UPDATE sessions SET mfa_at = now() WHERE token_hash = $1', [hashToken(token)]);
+  await t.db.query(`UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE token_hash = $1`, [hashToken(token)]);
   return { id: user.id, token, cookie: `${SESSION_COOKIE}=${token}` };
 }
 

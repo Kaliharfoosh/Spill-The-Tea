@@ -17,7 +17,7 @@ const router = Router();
 // No email, no Google data and no id: the app doesn't need them, so the API doesn't send them.
 router.get('/me', validate({ query: noQuery }), (req, res) => {
   if (!req.user) return res.status(401).json({ error: publicMessage(401), requestId: req.id });
-  const { handle, role, signIn, needsProfile, statsConsent, mfaEnabled, mfaPassed } = req.user;
+  const { handle, role, signIn, needsProfile, statsConsent, mfaEnabled, mfaPassed, stepUpSecondsLeft } = req.user;
   // WP 3.1: waiting for the TOTP code of this login, so nothing else is allowed yet.
   const mfaPending = mfaEnabled && !mfaPassed;
   // Moderator and Admin get only the Sipper base until this session passes MFA (requirePerm
@@ -33,6 +33,8 @@ router.get('/me', validate({ query: noQuery }), (req, res) => {
     mfaRequired: needsMfa(role),
     mfaPending,
     permissions,
+    // Seconds left in which account actions need no new code (step-up grace, routes/mfa.js).
+    stepUpSecondsLeft: mfaPending ? 0 : stepUpSecondsLeft,
   });
 });
 

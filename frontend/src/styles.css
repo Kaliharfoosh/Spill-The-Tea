@@ -740,3 +740,21 @@ html { scroll-behavior: smooth; }
 .stepup-bar > span { display: block; height: 100%; background: var(--teal); transition: width 0.5s linear; }
 
 .stepup-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+.stepup-remember { font-size: 13.5px; color: var(--muted); }
+.stepup-remember input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+/* "Verified · 4:12 · Lock" in the top bar (step-up grace window) */
+.verified-chip {
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 6px 0 11px;
+  border: 1px solid color-mix(in srgb, var(--teal) 55%, var(--line)); border-radius: 999px;
+  background: color-mix(in srgb, var(--teal) 12%, transparent); color: var(--ink);
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.verified-chip > .icon { color: var(--teal); }
+.verified-time { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+.verified-chip button {
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+}
+.verified-chip button:hover { border-color: var(--accent); color: var(--accent); }

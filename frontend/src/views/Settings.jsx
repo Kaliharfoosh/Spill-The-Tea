@@ -74,6 +74,7 @@ function ChangePassword() {
     try {
       if (!(await apiWithFreshMfa('/auth/password', { method: 'POST', body: { currentPassword, newPassword } }, {
         title: 'Change your password?', detail: 'Every other session is signed out.', confirmLabel: 'Change password',
+        alwaysAsk: true, // credential change: the server always wants a new code
       }))) return;
       setCurrent('');
       setNew('');
