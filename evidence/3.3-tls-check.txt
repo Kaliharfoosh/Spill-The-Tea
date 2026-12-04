@@ -1,0 +1,9 @@
+WP 3.3 - npm run tls-check, recorded 2026-12-04 01:36 UTC by Habiba (with Claude) on her PC.
+
+TLS check (WP 3.3)  Node v24.16.0, OpenSSL 3.5.6
+PASS  site, hybrid PQ only, TLS 1.3      TLSv1.3 TLS_AES_128_GCM_SHA256
+INFO  site, classical X25519 only        TLSv1.3 TLS_AES_128_GCM_SHA256
+INFO  site, TLS 1.2 client               TLSv1.2 ECDHE-RSA-AES128-GCM-SHA256
+PASS  Google sign-in, hybrid PQ only     TLSv1.3 TLS_AES_256_GCM_SHA384
+PASS  Neon *.aws.neon.tech, app policy   TLSv1.3 X25519MLKEM768
+All required checks passed
