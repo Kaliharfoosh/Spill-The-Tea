@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { api, apiWithFreshMfa } from '../api.js';
 import { StatsFields, emptyStats } from './AboutYou.jsx';
 import { MfaStatus } from './Mfa.jsx';
+import { HandleCard } from './Compose.jsx';
+import { CardTitle, Checks, Icon } from './Zine.jsx';
 
 const ROLE_NAMES = {
   sipper: 'Sipper', spiller: 'Spiller', witness: 'Witness', verifier: 'Verifier', moderator: 'Moderator', admin: 'Admin',
@@ -27,7 +29,14 @@ function StatsChoice({ me, onChanged }) {
   if (me.statsConsent) {
     return (
       <div className="form">
-        <p>You are included in the anonymised campus stats.</p>
+        <div className="setting">
+          <Icon name="chart" />
+          <div className="setting-text">
+            <strong>Included in the anonymised campus stats</strong>
+            <span className="hint">Only your faculty, year band and gender, in groups of at least 5 students.</span>
+          </div>
+          <span className="badge-on">On</span>
+        </div>
         <button className="btn" onClick={() => save({ statsConsent: false })}>Withdraw and erase my faculty, year and gender</button>
         {error && <p className="error">{error}</p>}
       </div>
@@ -41,7 +50,14 @@ function StatsChoice({ me, onChanged }) {
     </form>
   ) : (
     <div className="form">
-      <p>You are not in the anonymised campus stats.</p>
+      <div className="setting">
+        <Icon name="chart" />
+        <div className="setting-text">
+          <strong>Not in the anonymised campus stats</strong>
+          <span className="hint">Joining is optional, and you can leave at any time.</span>
+        </div>
+        <span className="badge-off">Off</span>
+      </div>
       <button className="btn" onClick={() => setJoining(true)}>Include me…</button>
     </div>
   );
@@ -81,37 +97,69 @@ function ChangePassword() {
   );
 }
 
-export default function Settings({ me, onChanged, onLogout, theme, setTheme }) {
-  const [copyMessage, setCopyMessage] = useState('');
-  async function copyHandle() {
-    try {
-      await navigator.clipboard.writeText(me.handle);
-      setCopyMessage('Handle copied.');
-    } catch {
-      setCopyMessage('Select the handle to copy it manually.');
-    }
+// Light or dark look for this browser (App.jsx keeps the choice).
+function Appearance({ theme, setTheme }) {
+  return (
+    <section className="panel">
+      <CardTitle icon="palette" tone="blue" sub="Kept in this browser only.">Appearance</CardTitle>
+      <div className="segmented" role="group" aria-label="Theme">
+        {[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']].map(([value, label, icon]) => (
+          <button key={value} aria-pressed={theme === value} onClick={() => setTheme(value)}>
+            <Icon name={icon} size={18} />{label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export default function Settings({ me, onChanged, theme, setTheme }) {
+  async function logout() {
+    await api('/auth/logout', { method: 'POST' }).catch(() => {});
+    onChanged();
   }
 
-  return <div className="account-grid">
-    <section className="panel handle-card">
-      <div className="card-heading"><h2 className="section-title">Your handle</h2><span className="badge">No real names</span></div>
-      <div className="handle-row"><strong>{me.handle}</strong><button className="btn small" onClick={copyHandle}>Copy handle</button></div>
-      <p>• {ROLE_NAMES[me.role] ?? me.role}</p>
-      <span role="status" className="hint">{copyMessage}</span>
-      {me.role === 'sipper' && <p className="hint">You can read, react and report cups. Posting is unavailable for this account.</p>}
-    </section>
-    <section className="panel"><h2 className="section-title">Privacy</h2>
-      <ul><li>Your cups display your assigned handle.</li><li>Post text is encrypted at rest.</li><li>Reactions and reports keep your handle private.</li></ul>
-    </section>
-    <MfaStatus me={me} onChanged={onChanged} />
-    {me.signIn === 'google' ? <section className="panel">
-      <div className="card-heading"><h2 className="section-title">Campus stats participation</h2><span className="badge">{me.statsConsent ? 'On' : 'Off'}</span></div>
-      <StatsChoice me={me} onChanged={onChanged} />
-    </section> : <section className="panel"><h2 className="section-title">Password</h2><ChangePassword /></section>}
-    <section className="panel appearance"><h2 className="section-title">Appearance</h2>
-      <div className="cup-tools">{['light', 'dark'].map(mode =>
-        <button key={mode} className="tab" aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{mode === 'light' ? 'Light' : 'Dark'}</button>)}</div>
-    </section>
-    <button className="btn logout" onClick={onLogout}>Log out <span aria-hidden="true">↗</span></button>
-  </div>;
+  return (
+    <div className="cards-2">
+      <div className="grid-main">
+        <HandleCard handle={me.handle} role={ROLE_NAMES[me.role] ?? me.role} />
+        {me.role === 'sipper' && (
+          <section className="panel notice-card">
+            <p className="notice-inline">Posting is unavailable for this account. You can still read, react, report and say you saw a cup.</p>
+          </section>
+        )}
+        {me.signIn === 'google' ? (
+          <section className="panel">
+            <CardTitle icon="chart" tone="yellow" sub="Optional, anonymised, and you can leave any time.">Campus stats participation</CardTitle>
+            <StatsChoice me={me} onChanged={onChanged} />
+          </section>
+        ) : (
+          <section className="panel">
+            <CardTitle icon="key" tone="yellow">Password</CardTitle>
+            <ChangePassword />
+          </section>
+        )}
+        <Appearance theme={theme} setTheme={setTheme} />
+      </div>
+      <div className="grid-main">
+        <section className="panel">
+          <CardTitle icon="shield" tone="teal" sub="What other people can and can’t see.">Privacy</CardTitle>
+          <Checks items={[
+            'Your cups show your handle, never your name or email.',
+            'Your reactions, reports and “saw it” marks are never linked to you.',
+            'Your email and student details are stored encrypted.',
+          ]} />
+        </section>
+        <MfaStatus me={me} onChanged={onChanged} />
+      </div>
+      <section className="panel span-2 logout-card">
+        <span className="logout-icon" aria-hidden="true"><Icon name="door" size={24} /></span>
+        <div className="setting-text">
+          <strong className="logout-title">Log out</strong>
+          <span className="hint">Sign out of Spill The Tea on this device.</span>
+        </div>
+        <button className="btn" onClick={logout}>Log out</button>
+      </section>
+    </div>
+  );
 }
