@@ -1,0 +1,38 @@
+PQ artifacts, offline check  2026-12-05T10:04:03.108Z  Node v24.16.0, OpenSSL 3.5.6
+
+[1] ML-KEM-768 + X25519 hybrid, the computation inside every X25519MLKEM768 handshake
+  client: ML-KEM-768 encapsulation key  1184 B raw (SPKI 1206 B, OID 2.16.840.1.101.3.4.4.2)
+  client: X25519 share                  32 B   -> key_share = 1184 + 32 = 1216 B (matches the ClientHello on the wire)
+  server: encapsulate -> ciphertext      1088 B, + X25519 32 B = 1120 B (matches the ServerHello key_share)
+  ML-KEM shared secret  client 77e2a067eb80fc937ce9813e…  server 77e2a067eb80fc937ce9813e…  equal=true
+  X25519 shared secret  client 84132bdf841282dbbb68259d…  server 84132bdf841282dbbb68259d…  equal=true
+  hybrid secret = mlkem_ss || x25519_ss = 64 B -> TLS 1.3 key schedule; sha256 c3938414bf1fda8209592174…
+  tampered ciphertext (1 bit) -> decapsulated secret equal to the real one? false (implicit rejection)
+
+[2] Production trust store keys/pq-public.production.json (public keys only, committed to git)
+  mldsa   type=ml-dsa-65          SPKI 1974 B  keyId(file)=75d8c3141375f4fc  keyId(recomputed)=75d8c3141375f4fc  status=active
+  slhdsa  type=slh-dsa-sha2-192s  SPKI 66 B  keyId(file)=3726264037eef36c  keyId(recomputed)=3726264037eef36c  status=active
+
+[3] Committed production audit checkpoints, verified with both PQ signatures
+  production-000001.json: seq 1, rows 1..12, root ae75ee89a0b72070…  ML-DSA-65 valid, SLH-DSA valid  -> ACCEPT
+      signature sizes: ML-DSA 3309 B, SLH-DSA 16224 B; file 26694 B
+  production-000002.json: seq 2, rows 1..14, root b99d6725f669b561…  ML-DSA-65 valid, SLH-DSA valid  -> ACCEPT
+      signature sizes: ML-DSA 3309 B, SLH-DSA 16224 B; file 26694 B
+
+[4] Tampered copies of the latest production checkpoint (in memory; files untouched)
+  T-1  REJECT  ML-DSA BAD  SLH-DSA BAD  Merkle root changed by one hex digit (hide an edited row)
+        reason: mldsa: signature does not verify
+  T-2  REJECT  ML-DSA BAD  SLH-DSA BAD  Row count lowered (hide deleted rows)
+        reason: mldsa: signature does not verify
+  T-3  REJECT  ML-DSA BAD  SLH-DSA valid  One bit flipped in the ML-DSA signature
+        reason: mldsa: signature does not verify
+  T-4  REJECT  ML-DSA valid  SLH-DSA BAD  One bit flipped in the SLH-DSA signature
+        reason: slhdsa: signature does not verify
+  T-5  REJECT  ML-DSA valid  SLH-DSA -  SLH-DSA signature removed (downgrade to one family)
+        reason: slhdsa: signature missing
+  T-6  REJECT  ML-DSA BAD  SLH-DSA BAD  Relabelled as a preview artifact
+        reason: signed for preview, this is production
+  T-7  REJECT  ML-DSA BAD  SLH-DSA BAD  Suite downgraded to ML-DSA only
+        reason: suite must be ml-dsa-65+slh-dsa-sha2-192s
+  T-8  REJECT  ML-DSA valid  SLH-DSA valid  Classical Ed25519 signature added
+        reason: unknown signature(s): ed25519

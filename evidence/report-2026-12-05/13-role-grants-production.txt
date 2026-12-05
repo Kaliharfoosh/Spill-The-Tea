@@ -1,0 +1,7 @@
+Production role grants, read-only check  (2026-12-05 10:04 UTC, VERCEL_ENV=production so the production trust store is used)
+role_grants: 5 signed grant(s) for 4 account(s); largest stored artifact 26403 B
+Privileged accounts and their newest grant, checked with backend/roleGrants.js checkGrant():
+  user:3    moderator  v1  VALID (ML-DSA-65 + SLH-DSA both verify; role and version match)
+  user:5    admin      v1  VALID (ML-DSA-65 + SLH-DSA both verify; role and version match)
+  user:7    admin      v1  VALID (ML-DSA-65 + SLH-DSA both verify; role and version match)
+exit 0

@@ -1,0 +1,13 @@
+Browser hop evidence: Google Chrome NetLog (chrome://net-export format), captured 2026-12-05 ~10:03 UTC
+Chrome 158.0.8127.108 (headless, fresh profile), command:
+  chrome.exe --headless=new --user-data-dir=<temp> --log-net-log=netlog.json --screenshot=fig-chrome-live-feed.png https://spill-the-tea-jet.vercel.app/
+Event SSL_CONNECT (end) for every TLS connection Chrome opened to the app. key_exchange_group 4588 = 0x11EC = X25519MLKEM768.
+
+host                                     TLS      key exchange group         cipher                   server sig               resumed
+spill-the-tea-jet.vercel.app             TLS 1.3  X25519MLKEM768 (0x11EC)    TLS_AES_128_GCM_SHA256   rsa_pss_rsae_sha256      False
+spill-the-tea-jet.vercel.app             TLS 1.3  X25519MLKEM768 (0x11EC)    TLS_AES_128_GCM_SHA256   rsa_pss_rsae_sha256      False
+spill-the-tea-jet.vercel.app             TLS 1.3  X25519MLKEM768 (0x11EC)    TLS_AES_128_GCM_SHA256   rsa_pss_rsae_sha256      True
+
+3 connection(s) to the app, all with the hybrid post-quantum group. (Chrome background connections to Google
+services in the same log also used 4588; they are left out here.) Note the server signature is classical: the
+certificate is not post-quantum, only the key exchange is, as the report explains.

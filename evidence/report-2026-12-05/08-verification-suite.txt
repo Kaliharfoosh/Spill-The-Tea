@@ -1,0 +1,62 @@
+✔ V-ASVS-01: every API response carries HSTS, nosniff, a strict CSP and no-store (811.8357ms)
+✔ V-ASVS-02: vercel.json gives the React page exactly the same security headers as the API (0.6864ms)
+{"time":"2026-12-05T09:11:37.481Z","level":"info","event":"cup.created","requestId":"42d2d319-51ec-4264-aa67-a7c752aaf647","target":"cup:7"}
+{"time":"2026-12-05T09:11:37.486Z","level":"warn","event":"validation.rejected","requestId":"38a9c582-2b03-4edb-9de4-f0c362fc8e32","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["status"]}]}
+{"time":"2026-12-05T09:11:37.490Z","level":"warn","event":"validation.rejected","requestId":"9fdcef12-6a50-4608-9820-6c1a7195badf","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["author_tag"]}]}
+{"time":"2026-12-05T09:11:37.493Z","level":"warn","event":"validation.rejected","requestId":"232ebc23-bb07-4f23-8153-418ac3cda9af","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["role"]}]}
+{"time":"2026-12-05T09:11:37.496Z","level":"warn","event":"validation.rejected","requestId":"0bb7c330-1279-4bb8-aab3-70fffafa1331","method":"POST","route":"/cups","part":"body","issues":[{"path":"content","problem":"invalid_type"}]}
+{"time":"2026-12-05T09:11:37.499Z","level":"warn","event":"validation.rejected","requestId":"403da194-8c3a-4337-af79-a0234bcb8605","method":"POST","route":"/cups","part":"body","issues":[{"path":"content","problem":"too_big"}]}
+{"time":"2026-12-05T09:11:37.502Z","level":"warn","event":"validation.rejected","requestId":"39a39006-df73-4c13-9369-5c563261767d","method":"POST","route":"/cups","part":"body","issues":[{"path":"content","problem":"invalid_type"}]}
+{"time":"2026-12-05T09:11:37.503Z","level":"warn","event":"request.rejected","requestId":"9a1bab2b-f649-4401-ab9f-54ae0a2d6449","method":"POST","route":"/api/cups","status":415,"type":"not-json"}
+✔ V-ASVS-03: Zod schemas reject unknown fields, wrong types, oversize input and non-JSON bodies (38.4864ms)
+{"time":"2026-12-05T09:11:37.508Z","level":"warn","event":"validation.rejected","requestId":"375b622d-9f65-4578-b5ab-fa5005c32467","method":"DELETE","route":"/cups/'%20OR%20'1'%3D'1","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:37.510Z","level":"warn","event":"validation.rejected","requestId":"61635f8f-c586-45e0-a5f3-b924a8f50991","method":"DELETE","route":"/cups/1%3B%20DROP%20TABLE%20posts%3B--","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:37.512Z","level":"warn","event":"validation.rejected","requestId":"c2368c27-4612-4c3d-86e8-bb14d3482fde","method":"DELETE","route":"/cups/1%20OR%201%3D1","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:37.514Z","level":"warn","event":"validation.rejected","requestId":"749fa39b-15a0-4fb3-a9bb-665ec5e06502","method":"DELETE","route":"/cups/1'%20UNION%20SELECT%20email_enc%20FROM%20users--","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:37.516Z","level":"warn","event":"validation.rejected","requestId":"c2c0f49f-145d-4778-8ba5-81f8c454175c","method":"DELETE","route":"/cups/')%3B%20DELETE%20FROM%20users%3B--","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:37.520Z","level":"info","event":"cup.created","requestId":"734b88dd-f9d9-4cd6-b038-c4d49a1d4b3e","target":"cup:8"}
+{"time":"2026-12-05T09:11:37.523Z","level":"info","event":"cup.created","requestId":"4017f749-1f43-4236-875b-7adc2fd16d00","target":"cup:9"}
+{"time":"2026-12-05T09:11:37.528Z","level":"info","event":"cup.created","requestId":"ed321d36-0282-4552-a283-ce4c9b9e9843","target":"cup:10"}
+{"time":"2026-12-05T09:11:37.531Z","level":"info","event":"cup.created","requestId":"b0c6003f-7d48-4257-854a-23926b0c891d","target":"cup:11"}
+{"time":"2026-12-05T09:11:37.534Z","level":"info","event":"cup.created","requestId":"e36b680d-ba73-4126-85d9-ca53af9ae2b8","target":"cup:12"}
+{"time":"2026-12-05T09:11:37.742Z","level":"warn","event":"auth.login","requestId":"0600d4fb-3e89-46c5-af6b-b4d4679aab98","method":"password","outcome":"failure"}
+✔ V-ASVS-04: SQL injection payloads are rejected by the schema or stored as plain data (240.1357ms)
+{"time":"2026-12-05T09:11:37.946Z","level":"warn","event":"auth.login","requestId":"e7ec3bde-9752-4680-830f-3215452612e1","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:38.146Z","level":"warn","event":"auth.login","requestId":"f09175a7-052b-4475-b950-f3bbe50cb157","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:38.347Z","level":"warn","event":"auth.login","requestId":"4d4fbe3f-d4fa-429e-ae96-2807dc4037e0","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:38.549Z","level":"warn","event":"auth.login","requestId":"b88f1285-d849-4949-a52e-7bac95aa88ff","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:38.750Z","level":"warn","event":"auth.login","requestId":"36ea1a16-3af4-4769-8b1e-a93e552d393e","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:38.752Z","level":"warn","event":"ratelimit.blocked","requestId":"41d94eb7-fa24-4904-a8a4-06a430822d6d","route":"/auth/admin/login","scope":"login","retryAfter":60}
+✔ V-ASVS-05: the 6th failed admin login in a row gets 429 with Retry-After (1008.535ms)
+{"time":"2026-12-05T09:11:38.758Z","level":"info","event":"cup.created","requestId":"57a19f53-527f-4c6d-b9d8-42092e5c62f0","target":"cup:13"}
+{"time":"2026-12-05T09:11:38.761Z","level":"warn","event":"authz.denied","requestId":"cc7102c8-91f6-4464-a231-6da612cd3ad8","method":"DELETE","route":"/cups/13","status":403,"reason":"not-owner"}
+{"time":"2026-12-05T09:11:38.763Z","level":"warn","event":"authz.denied","requestId":"89bf7f55-905b-4b3f-bfa5-3d987349feab","method":"PUT","route":"/cups/13","status":403,"perm":"cups:edit-own","role":"spiller","reason":"status-change-not-allowed"}
+{"time":"2026-12-05T09:11:38.766Z","level":"info","event":"cup.deleted","requestId":"bd5f01f4-810a-451d-9590-e25f8be0ae8c","target":"cup:13"}
+✔ V-ASVS-06: IDOR: a spiller cannot delete or edit another spiller's cup (14.1045ms)
+{"time":"2026-12-05T09:11:38.771Z","level":"warn","event":"authz.denied","requestId":"356feaa9-a2c9-4ab5-b759-10fe49c36d86","method":"POST","route":"/cups","status":401,"perm":"cups:create","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:38.773Z","level":"warn","event":"authz.denied","requestId":"be2daf4d-97ef-458e-8d06-2eab1df269d6","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:38.775Z","level":"warn","event":"authz.denied","requestId":"8168d79a-5f15-48f4-9396-50d36143b736","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:38.777Z","level":"warn","event":"authz.denied","requestId":"6ba6bbc3-d145-42d6-969c-4ebe0fecbaad","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:38.778Z","level":"warn","event":"authz.denied","requestId":"72a97a61-4137-4a0c-86e8-e15ab7aced7d","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:38.780Z","level":"warn","event":"authz.denied","requestId":"09440ef3-fe3a-4464-858a-7c810318b2ad","method":"GET","route":"/admin/inspect","status":403,"perm":"data:inspect","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:38.781Z","level":"warn","event":"csrf.rejected","requestId":"8e1b85d8-8213-45ef-9619-3a963c6e605f","method":"POST","route":"/api/cups","status":403}
+✔ V-ASVS-07: lower roles are blocked from higher-role routes in the API, not just the UI (14.4831ms)
+✔ V-PQC-01: ML-KEM-768 encapsulate/decapsulate round trip gives both sides the same 32-byte secret (1.8389ms)
+✔ V-PQC-02: the hybrid secret needs BOTH halves: X25519 and ML-KEM-768 secrets are combined (0.4952ms)
+✔ V-PQC-03: a tampered ML-KEM ciphertext never yields the real secret (implicit rejection) (0.3277ms)
+✔ V-PQC-04: every encapsulation is fresh (no two runs give the same secret or ciphertext) (4.8712ms)
+✔ V-PQC-05: the database TLS options complete a verified TLS 1.3 handshake over X25519MLKEM768 (21.7289ms)
+✔ V-PQC-06: downgrades fail: a classical-only client or a TLS 1.2 client cannot connect (7.273ms)
+✔ V-PQC-07: a certificate we do not trust is refused even over the hybrid group (3.8548ms)
+✔ V-PQC-08: dual signature verifies, and any single bit flip in body or either signature is rejected (591.8371ms)
+✔ V-PQC-09: AES-256-GCM uses a unique 96-bit IV per encryption (10,000 runs, same plaintext) (81.1612ms)
+✔ V-PQC-10: a single bit flip in the IV, tag or ciphertext is rejected with a generic error (0.9353ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2431.9202
+exit 0

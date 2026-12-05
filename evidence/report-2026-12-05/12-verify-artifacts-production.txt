@@ -1,0 +1,8 @@
+npm run verify-artifacts -- --env production   (2026-12-05 10:04 UTC, from Habiba's PC, READ ONLY transaction against the production Neon database)
+
+audit_log: 14 row(s): 11 from before the chain, 3 chained
+  hash chain   OK
+  checkpoint 1 (rows up to id 12)  OK, both signatures valid
+  checkpoint 2 (rows up to id 14)  OK, both signatures valid
+RESULT: audit log intact
+exit 0

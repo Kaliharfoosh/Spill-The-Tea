@@ -1,0 +1,28 @@
+Vercel runtime logs, project spill-the-tea (prj_SzLzqr781BesvkNIvMVZrN0w3yOh), environment production
+Fetched 2026-12-05 10:05 UTC through the Vercel API (get_runtime_logs, last 15 min), by Habiba (with Claude).
+
+1. Hybrid post-quantum TLS on the function -> Neon link (deployment dpl_J39E1nqXZMdsAfgTWiWELRKBMAHr, main @ 8c9f1da, schema v12)
+2026-12-05T10:02:16.204Z GET /api/me     fra1 nodejs24.x  {"level":"info","event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+2026-12-05T10:02:16.221Z GET /api/posts  fra1 nodejs24.x  {"level":"info","event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+2026-12-05T09:51:49.265Z GET /api/posts  sfo1 nodejs24.x  {"level":"info","event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+2026-12-05T09:51:49.300Z GET /api/posts  sfo1 nodejs24.x  {"level":"info","event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+Each new function instance logs this once, after its first successful database transaction. The client offers
+only X25519MLKEM768 (backend/tlsPolicy.js), so a classical fallback would fail instead of logging the event.
+Note: two instances ran in sfo1 (the deployment URL was reached from the US edge); both still used the hybrid group.
+
+2. Production incident observed during this capture (NOT caused by the evidence scripts, which were read-only)
+Deployments dpl_9BkcVk4Bs9mcGFGQr1vHDsTUxegT (PR #57, 09:38) and dpl_GsVtPf4QmCdsWF9a4T4hgKJqnhfn (PR #59, 10:02)
+ship code that needs schema v13 ("seal account details with the offline ML-KEM key"), but the production Neon
+database is still at v12. Every API request on those deployments fails:
+2026-12-05T10:05:07.928Z GET /api/health 500 {"event":"request.failed","error":{"message":"Database has schema v12 but the code needs v13. ..."}}
+Requests between 09:51 and 10:02 were served by the v12 revert (PR #58, dpl_J39E...) and worked.
+
+3. Recovery (after Habiba migrated production Neon to schema v13)
+New production deployment dpl_5L7vog6X54UaZEBkRpC5Hhn2RTRY (main), checked 2026-12-05 10:29 UTC:
+  GET /api/health -> {"ok":true,"database":"neon","pq":{"ml-dsa-65":true,"slh-dsa-sha2-192s":true}} HTTP 200
+Runtime logs on the new deployment (Vercel API, query "hybrid-verified"):
+2026-12-05T10:25:48.731Z GET /api/posts  sfo1 nodejs24.x  {"event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+2026-12-05T10:25:48.746Z GET /api/posts  sfo1 nodejs24.x  {"event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+2026-12-05T10:26:33.150Z GET /api/posts  fra1 nodejs24.x  {"event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+2026-12-05T10:26:34.318Z GET /api/posts  fra1 nodejs24.x  {"event":"db.tls.hybrid-verified","protocol":"TLSv1.3","group":"X25519MLKEM768"}
+The hybrid post-quantum database link kept working across the v13 change.
