@@ -1,5 +1,6 @@
 // Demo data so the feed isn't empty. Only inserted into an empty database.
 
+import { recordGrant } from '../roleGrants.js';
 import { hashPassword, passwordProblem } from '../passwords.js';
 import { logSafe } from '../log.js';
 import { encrypt } from '../crypto.js';
@@ -55,11 +56,14 @@ export async function seedAdmin(db) {
     return false;
   }
   const handle = (process.env.ADMIN_HANDLE || 'admin').trim().toLowerCase();
-  await db.query(
-    `INSERT INTO users (handle, role, password_hash, password_changed_at) VALUES ($1, 'admin', $2, now())
-     ON CONFLICT (handle) DO NOTHING`,
+  // role_version 1 + a signed grant (PQ-ACIL Milestone B): without a grant, PQ_ENFORCE=enforce would
+  // give the first Admin no powers. recordGrant() does nothing while PQ_ENFORCE is off.
+  const { rows: created } = await db.query(
+    `INSERT INTO users (handle, role, password_hash, password_changed_at, role_version) VALUES ($1, 'admin', $2, now(), 1)
+     ON CONFLICT (handle) DO NOTHING RETURNING id`,
     [handle, await hashPassword(password)],
   );
+  if (created.length) await recordGrant(db, created[0].id, 'admin', 1);
   logSafe('seed.admin-created', { handle });
   return true;
 }

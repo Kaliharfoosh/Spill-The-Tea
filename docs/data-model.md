@@ -5,7 +5,9 @@ Status: **schema v7** adds public pseudonyms for immediately published cups. Own
 
 Later versions: v8 adds `witness_marks`, v9 retires the Witness and Verifier roles, and **v10** adds
 `users.mfa_skips` (how many sign-ins skipped the MFA setup screen, 0 to 3) and `sessions.mfa_setup_skipped`
-(this sign-in skipped it). Upgrade an existing database with `node --env-file-if-exists=.env scripts/migrate-db.js --yes`.
+(this sign-in skipped it). **v11** adds `users.role_version` and the append-only `role_grants` table:
+one dual-signed record per Admin role change, so a Moderator/Admin role edited by hand in the database
+gives no powers (`backend/roleGrants.js`, `docs/pq-signatures-plan.md` section 5). Upgrade an existing database with `node --env-file-if-exists=.env scripts/migrate-db.js --yes`.
 
 ## Diagram
 

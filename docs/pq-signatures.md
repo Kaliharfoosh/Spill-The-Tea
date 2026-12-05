@@ -76,6 +76,15 @@ which is fine for rare events like a role change. Data: `evidence/pq-signatures/
   broken algorithm, not a stolen server. The answer is revocation: `npm run pq-keys -- <env> --revoke <keyId>`.
 - The two-signature format is our own design built from standard parts. The individual algorithms are
   NIST standards; the way we combine them is checked only by our own tests.
-- Milestone A doesn't protect anything in the live app yet. It proves the parts work, and
-  `/api/health` reports whether the runtime has both algorithms. Role grants (B) and the audit
-  log (C) come next.
+- Milestone A on its own protects nothing in the live app. Milestone B uses it for role grants: every
+  Admin role change stores a dual-signed grant, and a Moderator/Admin whose role isn't backed by one
+  acts as a Sipper (`backend/roleGrants.js`, switched on with `PQ_ENFORCE`). The audit log (C) is next.
+
+## Milestone B in one paragraph
+
+`users.role` is just a column: anyone who can write to the database could make themselves a Moderator.
+Now each Admin role change also writes a row to `role_grants` saying "user 42 is a moderator, version 3",
+signed with both algorithms. On every request from a Moderator or Admin, the server checks their newest
+grant against the public keys from git. If someone edits `users.role` by hand, there is no grant for it;
+if they bring back an old version, a newer grant (the demotion) exists; if they try to delete that newer
+grant, the database refuses. With `PQ_ENFORCE=enforce` the account then gets Sipper powers only.

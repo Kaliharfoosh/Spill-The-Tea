@@ -36,7 +36,7 @@ Both algorithms are built into Node's `node:crypto` (Node 24.16, OpenSSL 3.5.6).
 | Milestone | Days | Changes the app? | Status |
 |---|---|---|---|
 | **A. Standalone proof of concept** | 1–3 | Only one read-only field in `/api/health` | **Done 5 Dec** (Vercel preview checked) |
-| B. Signed role grants | 4–8 | Yes: schema v11, role change route, session check | Not started; decide after A on preview |
+| **B. Signed role grants** | 4–8 | Yes: schema v11, role change route, session check | **Built 5 Dec** (off until `PQ_ENFORCE` is set; rollout below) |
 | C. Tamper-evident audit log | 9–10 | Yes: schema v11/v12 columns, scripts | Not started |
 | D. Dashboard, Vercel benchmark, write-up | 11–14 | Admin page only | Optional |
 
@@ -60,8 +60,8 @@ demo are on track. A on its own already gives measured evidence for report secti
 - **Honest limit**: in Milestone B the server signs role grants during the request, so both private
   keys sit in the same Vercel environment. "Independent signing environments" are not possible on
   our Hobby plan without a second service. Two families protect against a broken algorithm, not a
-  stolen environment. If one key leaks: runbook scenario E (to be written in Milestone B): generate a
-  new pair, revoke the old key ID in `keys/`, deploy, re-sign the current grants.
+  stolen environment. If a key leaks: `docs/runbook.md` scenario F (new pair, revoke both old key IDs
+  in `keys/`, deploy, `pq-bootstrap --resign` after checking the list).
 
 ## 4. Milestone A: standalone proof of concept (built)
 
@@ -81,41 +81,55 @@ Explainer for the viva: `docs/pq-signatures.md`. Evidence: `evidence/pq-signatur
 answered `/api/health` with `"pq":{"ml-dsa-65":true,"slh-dsa-sha2-192s":true}`. Risk R5 is closed.
 Evidence: `evidence/pq-signatures/vercel-runtime.txt`. Milestone A is complete.
 
-## 5. Milestone B: signed role grants (planned)
+## 5. Milestone B: signed role grants (built)
 
 Matches the code as it is today:
 
 - Roles: `sipper`, `spiller`, `moderator`, `admin` (`ROLES` in `backend/permissions.js`).
-- The only route that changes a role is `POST /api/users/:id/role` (`backend/routes/admin.js`), and it
-  can only move users between student roles. **No one is ever made Admin in the app**: the Admin is
-  seeded, and a database check keeps it that way.
+- The only route that can grant or remove Moderator is `POST /api/users/:id/role` (`backend/routes/admin.js`).
+  **No one is ever made Admin in the app**: the Admin is seeded, and a database check keeps it that way.
+  The Moderator routes `grant-posting` / `revoke-posting` only move students between Sipper and Spiller,
+  so they are not signed.
 - `loadSession` (`backend/session.js`) reads `users.role` on every request.
 
-Steps:
+What was built:
 
-1. Schema v11 plus `backend/db/migrate-v11.js` (same pattern as v10, under `pg_advisory_xact_lock(7331)`):
-   - `users.role_version INTEGER NOT NULL DEFAULT 0`
-   - `role_grants (id, user_id → users ON DELETE CASCADE, role, version, env, body JSONB, sig_mldsa, sig_slhdsa, created_at)`,
-     unique `(user_id, version)`.
+| Part | Where | What it does |
+|---|---|---|
+| Schema v11 | `backend/db/schema.js` (`ROLE_GRANTS`), `backend/db/migrate-v11.js`, `scripts/migrate-db.js` | `users.role_version`; `role_grants (user_id, version, role, artifact JSONB, created_at)`, primary key `(user_id, version)`. A trigger refuses UPDATE, TRUNCATE, and DELETE while the user exists (account deletion still cascades). `spill_app` gets only SELECT and INSERT on it |
+| Signing | `recordGrant()` in `backend/roleGrants.js`, called from the Admin role route and `seedAdmin()` | Same transaction as the `UPDATE users`: if signing fails, the role change is rolled back (500) |
+| Version numbers | Admin route and bootstrap | Next version = 1 + the larger of `users.role_version` and the newest grant, so rewinding `role_version` can't cause a clash |
+| Checking | `effectiveRole()` in `backend/roleGrants.js`, called by `loadSession` | For a Moderator/Admin, the NEWEST grant must verify (both families, env, type, subject) and match `users.role` and `users.role_version`. If not: `pq.grant.invalid` log (warn); with `enforce`, the request acts as **sipper** |
+| Switch | `PQ_ENFORCE` env var | empty/`off` = nothing signed or checked (CI, laptops without keys); `monitor` = sign and check, only log; `enforce` = deny. Any other value counts as `enforce` |
+| Trusted keys on Vercel | `vercel.json` `"includeFiles": "keys/**"` | Ships `keys/pq-public.<env>.json` with the function. `PQ_TRUST_DIR` overrides it in tests only (ignored when `NODE_ENV=production`) |
+| Bootstrap | `npm run pq-bootstrap -- --env <env> (--dry-run \| --yes) [--resign]` | Signs a first grant for Moderators/Admins with **no** grant (from before v11). Accounts whose grants FAIL are listed as `SKIPPED`, not signed, because that is what tampering looks like. `--resign` only after a key rotation |
+| Runbook | `docs/runbook.md` scenario F | Tampering, one or both keys leaked, lockout (switch to `monitor`) |
 
-   One table holds both signatures; the plan's separate `artifact_signatures` and `signing_key_registry`
-   tables are dropped (keys are pinned in git, section 3).
-2. `POST /api/users/:id/role`: inside one `db.transaction()`, `UPDATE users ... role_version = role_version + 1`,
-   build the grant `{ type: 'role-grant', subject: 'user:<id>', version, payload: { role } }`, sign it,
-   and insert it. If signing fails, the role change rolls back.
-3. Session check: when `users.role` is `moderator` or `admin`, load the newest grant and verify it
-   (both signatures, environment, `version === users.role_version`, `payload.role === users.role`).
-   If anything fails, the request gets **Sipper powers only**, never the unsigned role, and
-   `logSafe('pq.grant.invalid')` plus an audit row record it. `PQ_ENFORCE=monitor` only logs (first
-   deploy); `PQ_ENFORCE=enforce` blocks.
-4. `scripts/pq-bootstrap.js`: signs a first grant for the seeded Admin and every existing Moderator.
-   `db-reset` and `seed.js` sign too when keys are present.
-5. Tests: PQ-02 (set `role = 'moderator'` straight in the database: no powers), PQ-08 (copy an older
-   valid grant back: refused by version), PQ-16 (two role changes at once: one wins, and its grant
-   matches). The existing RBAC, admin and attack tests stay green.
+**Rollout.** Checked 5 Dec: Vercel's `DATABASE_URL` (from the Neon integration) is set for **Production and
+Preview together**, so previews use the production database. Until Preview has its own Neon branch, roll
+out on **production only**. Never run the bootstrap with preview keys against this database: the grants
+would say `env: preview`, a production server would refuse them, and every Moderator and the Admin
+would lose their powers once `enforce` is on.
 
-Cost: about 0.5 s of SLH-DSA signing per role change (more on Vercel's CPU, still well under the 10 s
-limit) and about 0.6 ms of verifying per Moderator/Admin request.
+1. Schema v11 (with the merge): run the migration as the owner,
+   `node --env-file-if-exists=.env scripts/migrate-db.js --yes`, and merge straight after. The app refuses
+   the other version, so the site is down between the two steps, as with v10.
+2. `npm run pq-keys -- production`: put the two printed lines into Vercel (**Production only**), commit
+   `keys/pq-public.production.json` and merge it.
+3. Set `PQ_ENFORCE=monitor` in Vercel (Production) and redeploy.
+4. With the same keys in your local `.env` and the owner `DATABASE_URL`:
+   `npm run pq-bootstrap -- --env production --dry-run`, check the list is exactly the real staff, then `--yes`.
+   Remove the private keys and the owner string from your `.env` afterwards.
+5. Check the Vercel logs show no `pq.grant.invalid`, then set `PQ_ENFORCE=enforce` and redeploy.
+6. Demo: make a Sipper a Moderator directly in the Neon SQL editor and show the queue still refuses them.
+
+Previews keep `PQ_ENFORCE` unset, so they neither sign nor check. Because they share the database,
+**change roles only on the production site**: a role change made on a preview raises `role_version`
+without a grant, and production would then refuse that account (fix: change the role again on production). If Preview later gets its own Neon branch
+(the Neon integration can create one per preview), repeat steps 2–5 there with `preview` keys first.
+
+Cost (measured in the tests): about 0.5 s of SLH-DSA signing per role change, and well under 1 ms of
+verification per Moderator/Admin request (one indexed query plus two signature checks).
 
 ## 6. Milestone C: tamper-evident audit log (planned)
 
@@ -132,20 +146,20 @@ limit) and about 0.6 ms of verifying per Moderator/Admin request.
 
 Admin-only card on the existing Admin page: suite, active key IDs, environment, number of grants
 verified or failed, audit-chain status. No private key and no identity data. Benchmarks on a Vercel
-preview (cold and warm). Runbook scenario E. Report write-up.
+preview (cold and warm). Runbook scenario F drill. Report write-up.
 
 ## 8. Experiments
 
 | ID | Experiment | Expected | Milestone |
 |---|---|---|---|
 | PQ-01 | Authentic artifact | Accepted | A |
-| PQ-02 | Sipper changed to Moderator directly in the test database | Rejected | B |
+| PQ-02 | Sipper changed to Moderator directly in the test database | Rejected (acts as Sipper) | B, tested |
 | PQ-03 | ~~Modify the permission matrix~~ | Dropped: the matrix is code, not data | n/a |
 | PQ-04 | Remove the ML-DSA signature | Rejected | A |
 | PQ-05 | Remove the SLH-DSA signature | Rejected | A |
 | PQ-06 | Corrupt both signatures | Rejected | A |
 | PQ-07 | Sign with an untrusted key | Rejected | A |
-| PQ-08 | Replay an older valid grant | Rejected (version) | A (check), B (database) |
+| PQ-08 | Replay an older valid grant | Rejected (version) | A (check), B (database), tested |
 | PQ-09 | Only the ML-DSA key compromised | Forgery rejected | A |
 | PQ-10 | Only the SLH-DSA key compromised | Forgery rejected | A |
 | PQ-11 | Edit an old audit row | Detected | C |
@@ -153,7 +167,7 @@ preview (cold and warm). Runbook scenario E. Report write-up.
 | PQ-13 | Preview artifact used in production | Rejected | A |
 | PQ-14 | Key revoked | Rejected | A |
 | PQ-15 | Algorithm downgrade (one family, or a different suite) | Rejected | A |
-| PQ-16 | Two role changes at once | Consistent state | B |
+| PQ-16 | Two role changes at once | Consistent state | B, tested |
 
 Plus in A: a payload edited after signing (Sipper → Admin), and the two signatures swapped.
 

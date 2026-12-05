@@ -12,7 +12,7 @@ switching off the moderation and audit triggers, or rewriting the audit log.
 | Role | Used by | Can |
 |---|---|---|
 | Owner (Neon's default, e.g. `neondb_owner`) | `npm run db:reset` only, run by a team member | Everything: create, drop, alter, grant |
-| `spill_app` | The live app on Vercel (`DATABASE_URL`) | Read and write app tables. **No** UPDATE, DELETE or TRUNCATE on `audit_log`, no writes to `schema_version`, no CREATE, DROP or ALTER (it doesn't own anything) |
+| `spill_app` | The live app on Vercel (`DATABASE_URL`) | Read and write app tables. **No** UPDATE, DELETE or TRUNCATE on `audit_log` or `role_grants` (v11), no writes to `schema_version`, no CREATE, DROP or ALTER (it doesn't own anything) |
 
 The app builds tables only in an empty database (`checkSchemaVersion()` returns `true`). Once a schema
 is in place it never runs `CREATE`, so `spill_app` is enough to run the site.
