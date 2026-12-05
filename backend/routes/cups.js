@@ -28,6 +28,7 @@ import { authorTag, encrypt, reactionTag, reporterTag, safeEqual } from '../cryp
 import { logSafe, publicMessage } from '../log.js';
 import { audit } from '../audit.js';
 import { fuzzyTime, readableCups } from './feed.js';
+import { blockPersonalData } from '../doxxing.js';
 
 const router = Router();
 
@@ -62,7 +63,7 @@ function notYours(req, res) {
 
 // ---------- Spiller: own cups ----------
 
-router.post('/cups', requirePerm('cups:create'), throttle('cups-create'), validate({ query: noQuery, body: createCup }), async (req, res) => {
+router.post('/cups', requirePerm('cups:create'), throttle('cups-create'), validate({ query: noQuery, body: createCup }), blockPersonalData, async (req, res) => {
   // The author tag needs the cup's id, and the database trigger never lets a tag change after
   // insert, so we take the next id first and insert the cup with its tag in one go.
   const { rows: [{ id }] } = await query(`SELECT nextval(pg_get_serial_sequence('posts', 'id'))::int AS id`);
@@ -93,6 +94,7 @@ router.put(
   '/cups/:id',
   requirePerm('cups:edit-own', { to: 'brewing', statusOf }),
   validate({ params: idParams, query: noQuery, body: editCup }),
+  blockPersonalData,
   async (req, res) => {
     const { id } = req.valid.params;
     const { rows: [cup] } = await query('SELECT id, author_tag FROM posts WHERE id = $1', [id]);
