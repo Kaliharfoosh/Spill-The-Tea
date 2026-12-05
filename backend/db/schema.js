@@ -26,7 +26,7 @@
 // v8: witness_marks, so any logged-in user can mark a cup "I saw this" (migration: migrate-v8.js).
 // v10: users.mfa_skips and sessions.mfa_setup_skipped: MFA setup can be skipped at sign-in 3 times.
 // v11: users.role_version and role_grants: dual-signed role grants (PQ-ACIL Milestone B, migrate-v11.js).
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 // Shared by SCHEMA (new databases) and MIGRATE_V8 (existing ones), so both build the same table.
 export const WITNESS_MARKS = `
@@ -245,7 +245,12 @@ CREATE TABLE IF NOT EXISTS audit_log (
   actor_id    INTEGER,                        -- the Admin or Moderator who acted, or empty
   action      TEXT NOT NULL CHECK (char_length(action) <= 64),
   target      TEXT CHECK (char_length(target) <= 64),  -- e.g. 'user:12' or 'cup:7'
-  request_id  TEXT
+  request_id  TEXT,
+  -- Hash chain (v12, PQ-ACIL Milestone C, backend/auditChain.js). hash = SHA-384 of this row's fields
+  -- plus prev_hash, the hash of the row before it, so editing, removing or reordering a row breaks
+  -- every link after it. Rows written before v12 have neither (NULL): the chain starts after them.
+  prev_hash   TEXT CHECK (prev_hash ~ '^[0-9a-f]{96}$'),
+  hash        TEXT CHECK (hash ~ '^[0-9a-f]{96}$')
 );
 
 -- Anonymised campus stats (WP 4.2): only generalised groups that passed the k-anonymity check
@@ -322,7 +327,7 @@ export async function checkSchemaVersion(db) {
     version = result.rows[0].version ?? 1;
   }
   if (version !== SCHEMA_VERSION) {
-    const upgrade = [4, 5, 6, 7, 8, 9, 10].includes(version)
+    const upgrade = [4, 5, 6, 7, 8, 9, 10, 11].includes(version)
       ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-db.js --yes'
       : 'For disposable demo data only: npm run db:reset -- --yes';
     throw new Error(

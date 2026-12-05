@@ -14,6 +14,7 @@ import { MIGRATE_V9 } from './migrate-v9.js';
 import { MIGRATE_V8 } from './migrate-v8.js';
 import { MIGRATE_V10 } from './migrate-v10.js';
 import { MIGRATE_V11 } from './migrate-v11.js';
+import { MIGRATE_V12 } from './migrate-v12.js';
 
 process.env.DATA_KEY = randomBytes(32).toString('base64');
 process.env.PEPPER = randomBytes(32).toString('base64');
@@ -109,6 +110,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     await db.query(MIGRATE_V9);
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V11);
+    await db.query(MIGRATE_V12);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [stored] } = await db.query(
       'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
@@ -146,6 +148,7 @@ test('v6 grants legacy students posting access while preserving restrictions and
     await db.query(MIGRATE_V9);
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V11);
+    await db.query(MIGRATE_V12);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows } = await db.query('SELECT handle, role, session_version FROM users ORDER BY handle');
     assert.deepEqual(rows, [
@@ -399,11 +402,12 @@ test('v10 adds the MFA skip counter and the per-session skip flag, keeps data, a
       ALTER TABLE sessions DROP COLUMN mfa_setup_skipped;
       UPDATE schema_version SET version = 9;
       INSERT INTO users (handle, google_sub_hash, role) VALUES ('old_student', 's', 'spiller');`);
-    await assert.rejects(checkSchemaVersion(db), /schema v9 but the code needs v11/);
+    await assert.rejects(checkSchemaVersion(db), /schema v9 but the code needs v12/);
 
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V11);
+    await db.query(MIGRATE_V12);
     assert.equal(await checkSchemaVersion(db), false);
     assert.deepEqual((await db.query(`SELECT mfa_skips FROM users WHERE handle = 'old_student'`)).rows, [{ mfa_skips: 0 }],
       'existing accounts start with all 3 skips');
@@ -422,16 +426,40 @@ test('v11 adds role_version and the append-only role_grants table, keeps data, a
       ALTER TABLE users DROP COLUMN role_version;
       UPDATE schema_version SET version = 10;
       INSERT INTO users (handle, google_sub_hash, role) VALUES ('old_mod', 'm', 'moderator');`);
-    await assert.rejects(checkSchemaVersion(db), /schema v10 but the code needs v11/);
+    await assert.rejects(checkSchemaVersion(db), /schema v10 but the code needs v12/);
 
     await db.query(MIGRATE_V11);
     await db.query(MIGRATE_V11);
+    await db.query(MIGRATE_V12); // v12 columns already exist in this test database: a no-op apart from the version
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [mod] } = await db.query(`SELECT id, role, role_version FROM users WHERE handle = 'old_mod'`);
     assert.deepEqual({ role: mod.role, role_version: mod.role_version }, { role: 'moderator', role_version: 0 },
       'existing accounts keep their role and start at version 0, with no grant (pq-bootstrap signs them)');
     await db.query(`INSERT INTO role_grants (user_id, version, role, artifact) VALUES ($1, 1, 'moderator', '{}')`, [mod.id]);
     await assert.rejects(db.query('DELETE FROM role_grants'), /append-only/, 'the guard is installed');
+  } finally {
+    await db.close();
+  }
+});
+
+test('v12 adds the audit chain columns, keeps old audit rows unchained, and is safe to run twice', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(SCHEMA);
+    // Make it look like a v11 database: no hash columns, one audit row from before.
+    await db.exec(`ALTER TABLE audit_log DROP COLUMN prev_hash; ALTER TABLE audit_log DROP COLUMN hash;
+      UPDATE schema_version SET version = 11;
+      INSERT INTO audit_log (actor_id, action, target) VALUES (1, 'cup.serve', 'cup:1');`);
+    await assert.rejects(checkSchemaVersion(db), /schema v11 but the code needs v12/);
+
+    await db.query(MIGRATE_V12);
+    await db.query(MIGRATE_V12);
+    assert.equal(await checkSchemaVersion(db), false);
+    assert.deepEqual((await db.query('SELECT action, prev_hash, hash FROM audit_log')).rows,
+      [{ action: 'cup.serve', prev_hash: null, hash: null }], 'the old row is kept as it was');
+    await assert.rejects(db.query(`INSERT INTO audit_log (action, hash) VALUES ('cup.serve', 'not-a-hash')`), CHECK_FAILED,
+      'only SHA-384 hex fits in the hash columns');
+    await assert.rejects(db.query('DELETE FROM audit_log'), /append-only/, 'still append-only');
   } finally {
     await db.close();
   }

@@ -22,6 +22,9 @@
     "pq-bootstrap": "node --env-file-if-exists=.env scripts/pq-bootstrap.js",
     "pq-poc": "node scripts/pq-signature-poc.js",
     "pq-sig-bench": "node scripts/pq-signature-bench.js",
+    "audit-checkpoint": "node --env-file-if-exists=.env scripts/audit-checkpoint.js",
+    "verify-artifacts": "node --env-file-if-exists=.env scripts/verify-artifacts.js",
+    "audit-poc": "node scripts/audit-chain-poc.js",
     "test-sessions": "node --env-file-if-exists=.env scripts/attack-sessions.js",
     "attack": "node scripts/attack.mjs",
     "test": "node --test"

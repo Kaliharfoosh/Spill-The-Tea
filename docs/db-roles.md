@@ -3,6 +3,15 @@
 Owner: Habiba. Schema side: the grants block at the end of `SCHEMA` in `backend/db/schema.js`.
 Tests: the "restricted app role" test in `backend/db/schema.test.js` (PGlite).
 
+> **Current state (5 Dec 2026): not in place.** The `spill_app` role was never created on Neon, and the
+> team decided not to set it up. The live app connects as the **owner** through the Neon integration's
+> `DATABASE_URL`, so the grant limits below are not in force there; only the triggers are, and an owner
+> can switch those off. What still holds: the append-only triggers stop accidental changes, and since
+> schema v12 any change to `audit_log` is **detected** by the hash chain and the signed checkpoints in git
+> (`npm run verify-artifacts`, `docs/pq-signatures-plan.md` section 6, runbook scenario G). Signed role
+> grants (v11) likewise stop a hand-edited role from giving powers once `PQ_ENFORCE=enforce`. The steps
+> below stay as the way to close the gap later; the tests still prove the grants work on PGlite.
+
 ## Why two roles
 
 The live app should not be able to do more to the database than it needs. If someone finds a bug that

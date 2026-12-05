@@ -19,3 +19,5 @@ __pycache__/
 *.patch
 # Each developer's own local PQ signing public keys (preview / production ones are committed)
 /keys/pq-public.local.json
+# Checkpoints of each developer's own local database (preview / production ones are committed)
+/audit-checkpoints/local-*

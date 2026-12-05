@@ -174,8 +174,9 @@ Three ways it starts, same timeline as section 2:
 **Tampering (T+10–25).** With `enforce`, the account already has only Sipper powers, so the risk is
 contained. Do **not** run `pq-bootstrap --resign`: it would sign the attacker's role. An Admin sets the
 account back to its correct role on the Admin page (this signs a fresh grant), then **Sign out a whole
-role** for `moderator`. Treat the database as exposed: rotate the `spill_app` password in Neon and
-update `DATABASE_URL` in Vercel, then follow scenario A's review of what was done meanwhile.
+role** for `moderator`. Treat the database as exposed: reset the password of the role in `DATABASE_URL`
+in Neon (the owner role: `spill_app` was not set up, `docs/db-roles.md`) and update `DATABASE_URL` in
+Vercel, then run scenario G's check (`verify-artifacts`) and scenario A's review of what was done meanwhile.
 
 **One signing key leaked (T+10–25).** One key alone can't forge a grant (both families must verify,
 `npm run pq-poc` rows PQ-09/PQ-10), so there is time to do it properly:
@@ -189,6 +190,33 @@ If **both** keys leaked, do the same and also treat it as tampering: review ever
 **Lockout (T+0–10).** Set `PQ_ENFORCE=monitor` in Vercel and redeploy: powers come back at once and
 failures are only logged. Then find the cause (`pq.grant.invalid` reason in the log: wrong key,
 missing `keys/` file, env mismatch), fix it, re-run the bootstrap dry run, and switch back to `enforce`.
+
+### Scenario G: the audit log was changed (PQ-ACIL Milestone C, Habiba)
+
+Why it can happen: the app connects as the database owner, so anyone holding `DATABASE_URL` can switch
+off the append-only trigger and rewrite `audit_log`. Signed checkpoints in git make that visible.
+
+**Routine (not an incident).** Daily, and before every demo or report screenshot:
+`npm run audit-checkpoint -- --env production`, then commit `audit-checkpoints/production-<n>.json`
+on your branch and open a PR. Rows newer than the last checkpoint are protected only by the chain.
+
+**Detect (T+0–10).** `npm run verify-artifacts -- --env production` prints `TAMPERING DETECTED` and exits
+with code 4. Each line names a row id or checkpoint and why (row edited, row removed/added/moved, count
+or Merkle root differs, signature not trusted). Run it at the start of scenarios A, B and F too.
+
+**Contain (T+10–25).**
+1. Do **not** run `audit-checkpoint` (it refuses a broken chain anyway) and do not "fix" rows.
+2. Reset the database password in Neon and update `DATABASE_URL` in Vercel: whoever changed the log had it.
+3. Save the output and a Neon branch/snapshot of the current state as evidence.
+
+**Recover (T+25–45).** The last checkpoint that still verifies says exactly what the log held up to its
+row id. Restore `audit_log` from a Neon point-in-time branch from before the change (`scripts/check-restore.js`),
+then run `verify-artifacts` against it: it must print `audit log intact`. Rows after the last good checkpoint
+can't be proven; mark them as unverified in the incident record. Then follow scenario A's review, because
+whoever edited the log may also have changed roles (scenario F).
+
+**If verify reports a bad signature on a committed checkpoint:** check `git log -p audit-checkpoints/`.
+A changed file means the git copy was tampered with; the signatures make that obvious.
 
 ---
 
