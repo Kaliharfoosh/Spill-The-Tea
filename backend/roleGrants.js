@@ -26,6 +26,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MFA_ROLES } from './permissions.js';
 import { logSafe } from './log.js';
+import { isHoneyAdmin } from './honeytokens.js';
 import {
   PqError, currentEnv, keyId, loadPrivateKeys, loadTrustStore, signArtifact, trustFilePath, verifyArtifact,
 } from './pq/dualSign.js';
@@ -178,6 +179,12 @@ export async function bootstrapGrants(db, { dryRun = false, resign = false } = {
   const signed = [];
   const skipped = [];
   for (const row of rows) {
+    // The fake Admin (backend/honeytokens.js) must never get a real signed grant: if anyone ever got a
+    // session for it, it would then have real Admin powers.
+    if (isHoneyAdmin(row.handle)) {
+      skipped.push({ id: row.id, handle: row.handle, role: row.role, reason: 'honeytoken' });
+      continue;
+    }
     const check = await checkGrant(db, { id: row.id, role: row.role, roleVersion: row.role_version });
     if (check.ok) continue;
     if (row.has_grant && !resign) {

@@ -36,6 +36,7 @@ import { MFA_SKIPS, endAllSessions } from '../session.js';
 import { audit, isAuditFilter, listAudit } from '../audit.js';
 import { logSafe, publicMessage } from '../log.js';
 import { inspectRows } from '../inspect.js';
+import { isHoneyAdmin } from '../honeytokens.js';
 
 const router = Router();
 
@@ -49,7 +50,9 @@ router.get('/admin/users', requirePerm('users:manage'), validate({ query: noQuer
        FROM users ORDER BY id`,
   );
   res.json(
-    rows.map((u) => ({
+    // The fake Admin (backend/honeytokens.js) is left out, so nobody disables or "fixes" it by mistake,
+    // and an insider looking at this page can't learn which account is the trap.
+    rows.filter((u) => !isHoneyAdmin(u.handle)).map((u) => ({
       id: u.id,
       handle: u.handle,
       role: u.role,

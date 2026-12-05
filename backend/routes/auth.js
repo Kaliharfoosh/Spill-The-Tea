@@ -18,6 +18,7 @@ import { rateLimit } from '../rateLimit.js';
 import { checkPassword, hashPassword, passwordProblem, spendSameTime } from '../passwords.js';
 import { endAllSessions, logIn } from '../session.js';
 import { logSafe, publicMessage } from '../log.js';
+import { isHoneyAdmin, trip } from '../honeytokens.js';
 
 const router = Router();
 
@@ -36,6 +37,18 @@ router.post(
   rateLimit('login', { accountOf: async (req) => (await findAdmin(req.valid.body.username))?.id }),
   async (req, res) => {
     const { username, password } = req.valid.body;
+
+    // Honeytoken (backend/honeytokens.js): nobody honest knows this username, so trying it means our
+    // users table has leaked. Raise the alarm, then answer exactly like any failed login (same 401,
+    // same bcrypt time), so the attacker can't tell they hit a trap. The password is never checked.
+    if (isHoneyAdmin(username)) {
+      const { rows: [fake] } = await query('SELECT id FROM users WHERE handle = $1', [username]);
+      await spendSameTime(password);
+      if (fake) await trip(req, 'admin-login', `user:${fake.id}`);
+      else logSafe('security.honeytoken', { requestId: req.id, kind: 'admin-login', problem: 'fake Admin not in this database' }, 'error');
+      return res.status(401).json({ error: publicMessage(401), requestId: req.id });
+    }
+
     const admin = await findAdmin(username);
     const ok = admin ? await checkPassword(password, admin.password_hash) : await spendSameTime(password);
 

@@ -48,10 +48,18 @@ export const AUDIT_ACTIONS = Object.freeze({
   'sessions.revoked.role': 'role', // everyone with a role signed out
 });
 
+// Honeytoken alarms (backend/honeytokens.js, Moaaz). Kept apart from AUDIT_ACTIONS on purpose:
+// logAudit() insists on a logged-in actor, but whoever trips a honeytoken is usually an attacker with
+// no account at all. Only logTrap() below can write these, and only these.
+export const TRAP_ACTIONS = Object.freeze({
+  'honeytoken.admin-login': 'user', // someone tried to log in as the fake Admin
+  'honeytoken.cup': 'cup', // someone asked for the fake cup by its id
+});
+
 // Filters for the audit page: one exact action, or a family such as "role.changed" or "cup.verdict"
 // (every shorter prefix of an action, so "cup" also works).
 const FILTERS = new Set(
-  Object.keys(AUDIT_ACTIONS).flatMap((action) => {
+  [...Object.keys(AUDIT_ACTIONS), ...Object.keys(TRAP_ACTIONS)].flatMap((action) => {
     const parts = action.split('.');
     return parts.map((_, i) => parts.slice(0, i + 1).join('.'));
   }),
@@ -83,6 +91,20 @@ export async function logAudit({ actorId, action, target, requestId = null } = {
   }
 
   // One transaction: lock, read the previous hash, insert with $1 placeholders (never string building).
+  return insertChained(db, { actorId, action, target, requestId });
+}
+
+// A honeytoken alarm. The actor is the account that was signed in when it tripped, or null when nobody
+// was (the usual case). Same fixed list and target check as logAudit, so nothing private fits in.
+export async function logTrap({ action, target, actorId = null, requestId = null } = {}, db = { query, transaction }) {
+  if (actorId !== null && !isId(actorId)) throw new TypeError('logTrap: actorId must be a user id or null');
+  const kind = Object.hasOwn(TRAP_ACTIONS, action) ? TRAP_ACTIONS[action] : null;
+  if (!kind) throw new TypeError(`logTrap: "${String(action).slice(0, 40)}" is not a honeytoken action`);
+  const match = typeof target === 'string' ? TARGET.exec(target) : null;
+  if (!match || match[1] !== kind) throw new TypeError(`logTrap: ${action} needs a ${kind} target`);
+  if (requestId !== null && (typeof requestId !== 'string' || !UUID.test(requestId))) {
+    throw new TypeError('logTrap: requestId must be the request ID from log.js');
+  }
   return insertChained(db, { actorId, action, target, requestId });
 }
 

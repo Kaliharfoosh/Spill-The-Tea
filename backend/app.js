@@ -19,6 +19,7 @@ import adminRoutes from './routes/admin.js';
 import statsRoutes from './routes/stats.js';
 import mfaRoutes, { requireMfaSetup, requireMfaStep } from './routes/mfa.js';
 import { pqSupport } from './pq/dualSign.js';
+import { refuseTrappedIp, watchHoneytokens } from './honeytokens.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -29,6 +30,10 @@ app.use(requestId);
 
 // Security headers (list in backend/securityHeaders.js; the React page gets the same ones from vercel.json).
 app.use(securityHeaders);
+
+// Honeytokens (backend/honeytokens.js): an IP that just tripped one gets nothing from the API for an
+// hour. Early, so a blocked attacker is turned away before anything else runs.
+app.use(refuseTrappedIp);
 
 // CSRF (WP 2.5): every write must carry X-Requested-With: spill-the-tea, or it gets 403. Before body
 // parsing, so a forged request is refused before we even read it. No CORS headers are sent anywhere.
@@ -41,6 +46,10 @@ app.use(express.json({ limit: '20kb' }));
 
 // Who is logged in (WP 2.1): reads the __Host-sid cookie and sets req.user, or leaves it empty.
 app.use(loadSession);
+
+// Honeytokens: decoy paths and the fake cup. After loadSession, so an alarm can say which account (if
+// any) was used, and before every route, so the fake cup trips even when nobody is logged in.
+app.use(watchHoneytokens);
 
 // pq: does this runtime have both post-quantum signature algorithms (PQ-ACIL step A7)? Lets a Vercel
 // preview prove it before any feature depends on them. Only true/false, never version numbers, so it
