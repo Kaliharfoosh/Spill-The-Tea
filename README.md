@@ -21,8 +21,7 @@ dual-family ML-DSA + SLH-DSA signatures.
 [Security measures](#security-measures) ·
 [Post-quantum cryptography](#post-quantum-cryptography) ·
 [Screenshots](#screenshots) ·
-[Run locally](#run-it-locally) ·
-[Docs](docs/README.md)
+[Run locally](#run-it-locally)
 
 <img src="docs/screenshots/01-feed-signed-out.webp" alt="The Spill The Tea feed, signed out" width="900" />
 
@@ -40,7 +39,6 @@ dual-family ML-DSA + SLH-DSA signatures.
 - [Run it locally](#run-it-locally)
 - [Tests and verification](#tests-and-verification)
 - [Project layout](#project-layout)
-- [Documentation](#documentation)
 - [Contributing and security reports](#contributing-and-security-reports)
 - [Team](#team)
 
@@ -110,7 +108,7 @@ that implements it and to the evidence that proves it.
 | RBAC | One permission matrix; `requirePerm()` on every route, never only in the UI | `backend/permissions.js` | `backend/rbac.test.js`, [attack suite](evidence/2.3-attack-suite.txt) |
 | MFA gate | Moderator and Admin powers return `403 mfa-required` until MFA is set up and passed | `backend/permissions.js` | `backend/mfa-flow.test.js` |
 | Signed role grants | Every staff role is a **dual-signed (ML-DSA-65 + SLH-DSA)** grant, checked on each request; a role edited straight in the database is refused | `backend/roleGrants.js`, `backend/pq/` | [privilege-escalation test](evidence/pq-signatures/privilege-escalation-test.txt) |
-| Database least privilege | The app connects as a restricted role; triggers make the audit log append-only | `backend/db/schema.js` | [db-roles.md](docs/db-roles.md) |
+| Database least privilege | The app connects as a restricted role; triggers make the audit log append-only | `backend/db/schema.js` | `backend/db/roles.test.js` |
 
 ### Data protection
 
@@ -121,7 +119,7 @@ that implements it and to the evidence that proves it.
 | Email, student ID, birth year, faculty, year, gender | **Sealed with ML-KEM-768 to an offline public key.** The app can write them but never read them | `backend/pq/accountSeal.js` |
 | Campus statistics | Opt-in, generalised and **k-anonymised (k = 5)** offline in Python, then re-checked before loading | `analytics/k_anonymity.py`, `backend/stats.js` |
 | Old data | Daily retention clean-up job (`/api/cron/prune`) | `backend/retention.js` |
-| Key rotation | Re-encrypt everything under a new `DATA_KEY` version while the app keeps running (old and new values can be mixed) | `scripts/rotate-data-key.js`, [key-rotation.md](docs/key-rotation.md) |
+| Key rotation | Re-encrypt everything under a new `DATA_KEY` version while the app keeps running (old and new values can be mixed) | `scripts/rotate-data-key.js`, `backend/rotate-data-key.test.js` |
 
 ### Web and transport security
 
@@ -141,8 +139,8 @@ that implements it and to the evidence that proves it.
 | Tamper-evident audit log | Append-only, SHA-384 hash chain, signed Merkle checkpoints committed to git | `backend/auditChain.js`, `audit-checkpoints/` |
 | Honeytokens | Fake Admin account, fake post and decoy paths raise an alarm and block the IP | `backend/honeytokens.js` |
 | Doxxing guard | Refuses posts with phone numbers, emails, ID numbers or handles | `backend/doxxing.js` |
-| Incident runbook | Eight scenarios (A-H): misconfigured role, leaked MFA secret, leaked key, flood attack, tampered audit log, tripped honeytoken. Includes Egypt's Law 151/2020 breach steps | [docs/runbook.md](docs/runbook.md) |
-| Threat model | STRIDE register with residual risks | [docs/threat-model.md](docs/threat-model.md) |
+| Incident runbook | Eight scenarios (A-H): misconfigured role, leaked MFA secret, leaked key, flood attack, tampered audit log, tripped honeytoken. Includes Egypt's Law 151/2020 breach steps | Runbook (kept offline) |
+| Threat model | STRIDE register with residual risks | Threat model (kept offline) |
 | CI gates | Tests, `npm audit`, production build and **gitleaks** secret scanning on every PR; `main` is protected | `.github/workflows/ci.yml` |
 | DAST | OWASP ZAP baseline scan of the live site; every accepted finding has a written reason | `.github/workflows/zap-baseline.yml`, `.zap/rules.tsv` |
 
@@ -178,9 +176,9 @@ quantum-resistant algorithms **from 2025**. It already does.
 
 | Layer | Algorithm (NIST standard) | What it protects | Code / doc |
 |---|---|---|---|
-| **In transit** | Hybrid **X25519MLKEM768** key exchange in TLS 1.3 (X25519 + ML-KEM-768, FIPS 203) | Browser → Vercel, and **app → Neon Postgres, where it is enforced: any other group is refused** | `backend/tlsPolicy.js`, [tls.md](docs/tls.md), [pq-experiment.md](docs/pq-experiment.md) |
-| **At rest** | **ML-KEM-768 + HKDF-SHA384 + AES-256-GCM** envelopes to an **offline** key | Students' personal details. The server holds only the public key, so a full breach of the backend *and* the database still can't read them | `backend/pq/accountSeal.js`, [pq-kem-audit.md](docs/pq-kem-audit.md) |
-| **Authorization integrity** | **ML-DSA-65 (FIPS 204) + SLH-DSA-SHA2-192s (FIPS 205)**, both required (2-of-2) | Staff role grants and audit-log checkpoints. An attacker has to break lattice *and* hash-based cryptography, or steal both keys | `backend/pq/dualSign.js`, [pq-signatures.md](docs/pq-signatures.md) |
+| **In transit** | Hybrid **X25519MLKEM768** key exchange in TLS 1.3 (X25519 + ML-KEM-768, FIPS 203) | Browser → Vercel, and **app → Neon Postgres, where it is enforced: any other group is refused** | `backend/tlsPolicy.js`, `evidence/3.3-*` |
+| **At rest** | **ML-KEM-768 + HKDF-SHA384 + AES-256-GCM** envelopes to an **offline** key | Students' personal details. The server holds only the public key, so a full breach of the backend *and* the database still can't read them | `backend/pq/accountSeal.js`, `evidence/pq-kem-poc.csv` |
+| **Authorization integrity** | **ML-DSA-65 (FIPS 204) + SLH-DSA-SHA2-192s (FIPS 205)**, both required (2-of-2) | Staff role grants and audit-log checkpoints. An attacker has to break lattice *and* hash-based cryptography, or steal both keys | `backend/pq/dualSign.js`, `evidence/pq-signatures/` |
 
 Everything uses Node.js 24's built-in `node:crypto` (OpenSSL 3.5). There is no third-party PQ library.
 
@@ -227,8 +225,7 @@ Browser (React SPA) ──HTTPS, HSTS, CSP──▶ Vercel edge ──▶ /api/*
 Offline: Python k-anonymity job → campus_stats      Offline: ML-KEM private key (never on the server)
 ```
 
-The browser never talks to the database, and every access check happens in the API. The full
-one-page walkthrough is in [docs/architecture.md](docs/architecture.md).
+The browser never talks to the database, and every access check happens in the API. The diagram above shows each layer.
 
 ## Run it locally
 
@@ -254,7 +251,6 @@ Copy `.env.example` to `.env` and fill in:
   `http://localhost:5173/api/auth/google/callback` as an authorised redirect URI)
 - a local ML-KEM account key: `npm run pq-kem -- keys local` (the private key is written outside the repo)
 
-How sign-in, sessions and roles work: [docs/accounts.md](docs/accounts.md).
 
 </details>
 
@@ -282,9 +278,7 @@ npm run build                                 # production build
 
 Last full run (5 Dec 2026): **465 tests, 463 passed, 2 skipped, 0 failed**. The tests cover RBAC, MFA,
 sessions, CSRF, headers and CSP, crypto, schema rules and every PQ module.
-They run against an in-memory database, so they never touch `./.pglite` or Neon. What each
-verification ID proves is listed in [docs/verification-checklist.md](docs/verification-checklist.md),
-and saved outputs are in [evidence/](evidence/README.md).
+They run against an in-memory database, so they never touch `./.pglite` or Neon. Saved outputs are in [evidence/](evidence/README.md).
 
 ## Project layout
 
@@ -300,25 +294,14 @@ scripts/             Operator tools: keys, rotation, restore check, attack suite
 tests/               verification/ (report checks) and performance/ (k6)
 keys/                Public keys only (PQ signing, ML-KEM account keys per environment)
 audit-checkpoints/   Signed audit-log checkpoints
-docs/                Architecture, security design, PQC, runbook, screenshots
+docs/                Architecture diagram and screenshots
 evidence/            Command output, benchmarks and figures behind the report
 ```
-
-## Documentation
-
-| Topic | Docs |
-|---|---|
-| Overview | [architecture.md](docs/architecture.md) · [project-rules.md](docs/project-rules.md) · [threat-model.md](docs/threat-model.md) |
-| Access | [permissions.md](docs/permissions.md) · [accounts.md](docs/accounts.md) · [mfa.md](docs/mfa.md) · [db-roles.md](docs/db-roles.md) |
-| Cryptography | [crypto.md](docs/crypto.md) · [data-model.md](docs/data-model.md) · [key-rotation.md](docs/key-rotation.md) · [tls.md](docs/tls.md) |
-| Post-quantum | [pq-experiment.md](docs/pq-experiment.md) · [pq-kem-audit.md](docs/pq-kem-audit.md) · [pq-signatures.md](docs/pq-signatures.md) · [tls-pqc-plan.html](docs/tls-pqc-plan.html) |
-| Operations | [runbook.md](docs/runbook.md) · [continuity.md](docs/continuity.md) · [verification-checklist.md](docs/verification-checklist.md) |
-| History | [BUILD_LOG.md](BUILD_LOG.md): who built what, and why |
 
 ## Contributing and security reports
 
 Work on your own branch and open a pull request. `main` is protected, and CI (`test` + `secrets`)
-must pass before merging. See [CONTRIBUTING.md](CONTRIBUTING.md).
+must pass before merging.
 
 Found a vulnerability? Please report it privately as described in [SECURITY.md](SECURITY.md) instead
 of opening a public issue.
