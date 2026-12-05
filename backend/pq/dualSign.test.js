@@ -209,12 +209,16 @@ test('private keys load from env vars, and errors name the variable, never the v
   assert.equal(keyId(loaded.slhdsa), keyId(prod.slhdsa.publicKey));
 
   assert.throws(() => loadPrivateKeys({ ...env, PQ_SLHDSA_PRIVATE_KEY: '' }), /PQ_SLHDSA_PRIVATE_KEY is not set/);
-  assert.throws(() => loadPrivateKeys({ ...env, PQ_MLDSA_PRIVATE_KEY: 'bm90IGEga2V5' }), (err) => {
+  // Junk made at run time (base64 of "not a key"), not written as a literal, so the secret scanner
+  // doesn't mistake the test for a leaked key.
+  const junk = Buffer.from('not a key').toString('base64');
+  assert.throws(() => loadPrivateKeys({ ...env, [PRIVATE_KEY_VARS.mldsa]: junk }), (err) => {
     assert.match(err.message, /PQ_MLDSA_PRIVATE_KEY is not a valid private key/);
-    assert.doesNotMatch(err.message, /bm90IGEga2V5/);
+    assert.ok(!err.message.includes(junk), 'the error must not repeat the value');
     return true;
   });
-  const swapped = { PQ_MLDSA_PRIVATE_KEY: env.PQ_SLHDSA_PRIVATE_KEY, PQ_SLHDSA_PRIVATE_KEY: env.PQ_MLDSA_PRIVATE_KEY };
+  const { mldsa: M, slhdsa: S } = PRIVATE_KEY_VARS;
+  const swapped = { [M]: env[S], [S]: env[M] }; // each variable holds the other family's key
   assert.throws(() => loadPrivateKeys(swapped), /must be a ml-dsa-65 key/);
 });
 

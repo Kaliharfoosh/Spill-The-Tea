@@ -1,0 +1,7 @@
+# Gitleaks findings checked by a person and confirmed NOT to be secrets. CI scans the whole history,
+# so a false positive in an old commit has to be listed here (format: commit:file:rule:line).
+# Never add a real secret here: rotate it instead (SECURITY.md).
+
+# 2026-12-05, Habiba: test value 'bm90IGEga2V5' is base64 for "not a key", used to check that
+# loadPrivateKeys() refuses junk. Rewritten in the next commit so it is no longer a literal.
+90f2ef2b586e4a57ee88f7179c85a783a354c159:backend/pq/dualSign.test.js:generic-api-key:212
