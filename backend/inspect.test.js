@@ -2,6 +2,7 @@
 // password hashes, full tags or session times. Real app on an in-memory PGlite (backend/testApp.js).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { sealAccountField } from './pq/accountSeal.js';
 import { startTestApp, TEST_TOTP_SECRET } from './testApp.js';
 import { hashToken, startSession, SESSION_COOKIE } from './session.js';
 import { encrypt } from './crypto.js';
@@ -33,7 +34,7 @@ before(async () => {
   // A cup and an email with known plaintext, so we can prove neither comes back.
   const res = await t.call('/api/cups', { method: 'POST', cookie: spiller.cookie, body: { content: CANARY } });
   assert.equal(res.status, 201, 'spiller can post the canary cup');
-  await t.db.query('UPDATE users SET email_enc = $2 WHERE id = $1', [sipper.id, encrypt(`${CANARY}@bue.edu.eg`)]);
+  await t.db.query('UPDATE users SET email_enc = $2 WHERE id = $1', [sipper.id, sealAccountField(sipper.id, 'email', `${CANARY}@bue.edu.eg`)]);
   await t.call(`/api/cups/${res.body.id}/report`, { method: 'POST', cookie: sipper.cookie, body: {} });
 });
 after(() => t.stop());
@@ -83,14 +84,26 @@ test('the view shows ciphertext only: no plaintext, no password hash, no full ta
 });
 
 test('the check catches a field that was stored without encryption', async () => {
+  // A DATA_KEY column (the TOTP secret), because the database itself refuses plain text in the
+  // account columns since v13 (next test).
   const before = await inspectRows({ db: t.db });
-  await t.db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [spiller.id, '1999']);
+  const { rows: [{ totp_secret_enc: original }] } = await t.db.query('SELECT totp_secret_enc FROM users WHERE id = $1', [moderator.id]);
+  await t.db.query('UPDATE users SET totp_secret_enc = $2 WHERE id = $1', [moderator.id, 'JBSWY3DPEHPK3PXP']);
   try {
     const after = await inspectRows({ db: t.db });
     assert.equal(after.check.notEncrypted, before.check.notEncrypted + 1);
   } finally {
-    await t.db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [spiller.id, encrypt('2000')]);
+    await t.db.query('UPDATE users SET totp_secret_enc = $2 WHERE id = $1', [moderator.id, original]);
   }
+});
+
+test('v13: account envelopes count as encrypted, and the database refuses anything else in those columns', async () => {
+  const view = await inspectRows({ db: t.db });
+  const row = view.users.find((u) => u.id === sipper.id);
+  assert.match(row.email_enc, /^\{"v":1,"suite":"MLKEM768/, 'shown as stored, shortened');
+  assert.equal(view.check.notEncrypted, 0);
+  await assert.rejects(t.db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [spiller.id, '1999']), /account_fields_are_envelopes/);
+  await assert.rejects(t.db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [spiller.id, encrypt('1999')]), /account_fields_are_envelopes/);
 });
 
 test('helpers: looksEncrypted and shorten', () => {
