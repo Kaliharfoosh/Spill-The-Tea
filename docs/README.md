@@ -9,6 +9,7 @@ them (for example `docs/runbook.md`).
 | [architecture.md](architecture.md) | One-page architecture overview |
 | [project-rules.md](project-rules.md) | Team rules: stack, Git/CI, the numbered privacy rules cited in code as "project rule N" |
 | [security-architecture.svg](security-architecture.svg) / [.png](security-architecture.png) | Architecture diagram |
+| [screenshots/](screenshots/) | In-app screenshots used in the main README (local build, synthetic test accounts) |
 | [PLAN.html](PLAN.html) | Delivery plan and work packages |
 | [TASKS.md](TASKS.md) | Team task briefs |
 | [GLOSSARY.html](GLOSSARY.html) | Terms used in the project |
