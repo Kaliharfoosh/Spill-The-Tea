@@ -9,8 +9,8 @@
 // This module deliberately imports seal() and nothing that can decrypt; a test fails if it (or any
 // other app file) ever imports open(), rewrap(), decapsulate or the offline key tool.
 //
-// Used by sign-up (routes/google.js) and "About you" / stats choice (routes/account.js) since schema
-// v13 (Days 6-7), which also makes the database refuse anything but an envelope in these columns.
+// STATUS: built and tested, not yet called by any route. Days 6-7 switch the account columns over
+// (schema change, reviewed by Habiba first).
 //
 // Trust: the public keys come from keys/pq-kem-public.<env>.json, which is in git and deployed with
 // the code (the same pattern as the PQ signature keys), never from the database. Each key's id must
@@ -23,23 +23,9 @@ import { currentEnv } from './dualSign.js';
 import { ENVIRONMENTS, KeyRegistry, SUITE, keyIdOf, seal } from './kemEnvelope.js';
 
 export const ACCOUNT_FIELDS = Object.freeze(['email', 'student_id', 'birth_year', 'faculty', 'study_year', 'gender']);
-// The users column for each field (schema v13 lets these hold only account envelopes).
-export const ACCOUNT_COLUMNS = Object.freeze(Object.fromEntries(ACCOUNT_FIELDS.map((f) => [f, `${f}_enc`])));
 const STATUSES = ['active', 'retired', 'revoked'];
 
 export class KemTrustError extends Error {}
-
-// Does this stored value look like an account envelope? A shape check only (for Admin Inspect and the
-// restore check): it can't tell whether the value would open, which needs the offline private key.
-export function isAccountEnvelope(value) {
-  if (typeof value !== 'string' || !value.startsWith('{')) return false;
-  try {
-    const e = JSON.parse(value);
-    return e?.v === 1 && e.suite === SUITE && e.compartment === 'account' && typeof e.resource === 'string' && typeof e.kem === 'string';
-  } catch {
-    return false;
-  }
-}
 
 export function kemTrustFilePath(env, dir = 'keys') {
   if (!ENVIRONMENTS.includes(env)) throw new KemTrustError(`unknown environment "${env}"`);
@@ -70,56 +56,34 @@ export function loadKemTrust(json, expectedEnv) {
   return registry;
 }
 
-// Tests may point PQ_KEM_TRUST_DIR at a temporary folder; production never does, so the trusted keys
-// can only come from the deployed code (same rule as PQ_TRUST_DIR in backend/roleGrants.js). It is a
-// separate variable because the signature tests point PQ_TRUST_DIR at their own folders.
+// Tests may point PQ_TRUST_DIR at a temporary folder; production never does, so the trusted keys can
+// only come from the deployed code (same rule as backend/roleGrants.js).
 function trustDir() {
-  if (process.env.PQ_KEM_TRUST_DIR && process.env.NODE_ENV !== 'production') return process.env.PQ_KEM_TRUST_DIR;
+  if (process.env.PQ_TRUST_DIR && process.env.NODE_ENV !== 'production') return process.env.PQ_TRUST_DIR;
   return fileURLToPath(new URL('../../keys', import.meta.url));
 }
 
-const registries = new Map();
-function registryFor(env) {
-  if (!registries.has(env)) {
-    const file = kemTrustFilePath(env, trustDir());
-    let json;
-    try {
-      json = JSON.parse(readFileSync(file, 'utf8'));
-    } catch (err) {
-      throw new KemTrustError(
-        err.code === 'ENOENT'
-          ? `no account public key for "${env}" (${file}). Run: npm run pq-kem -- keys ${env}`
-          : `can't read ${file}`,
-      );
-    }
-    registries.set(env, loadKemTrust(json, env));
+let cached;
+function registry() {
+  if (!cached) {
+    const env = currentEnv();
+    cached = { env, registry: loadKemTrust(JSON.parse(readFileSync(kemTrustFilePath(env, trustDir()), 'utf8')), env) };
   }
-  return registries.get(env);
+  return cached;
 }
 
 // For tests that switch trust folders.
 export function resetAccountSealCache() {
-  registries.clear();
+  cached = undefined;
 }
 
-// Seals one account field of one user with the active account public key of `env`. Returns the
-// envelope as a JSON string, ready to store. Throws if the field is unknown or there's no valid key.
-// The migration passes the environment explicitly (it may run on a laptop against Neon); the app
-// uses sealAccountField(), which takes the environment it runs in.
-export function sealAccountFieldFor(env, userId, field, value) {
+// Seals one account field of one user with the active account public key. Returns the envelope as
+// a JSON string, ready to store. Throws if the field is unknown or there's no valid active key.
+export function sealAccountField(userId, field, value) {
   if (!Number.isSafeInteger(userId) || userId < 1) throw new TypeError('userId must be a positive whole number');
   if (!ACCOUNT_FIELDS.includes(field)) throw new TypeError(`"${field}" is not an account field`);
   if (typeof value !== 'string') throw new TypeError('account values are strings');
-  const publicEntry = registryFor(env).activeKey('account', env);
+  const { env, registry: reg } = registry();
+  const publicEntry = reg.activeKey('account', env);
   return JSON.stringify(seal(value, { resource: `users/${userId}/${field}`, publicEntry }));
-}
-
-// The id of the active account key for `env`; throws (with what to do) if there is none. The v13
-// migration calls it before changing anything.
-export function activeAccountKeyId(env) {
-  return registryFor(env).activeKey('account', env).keyId;
-}
-
-export function sealAccountField(userId, field, value) {
-  return sealAccountFieldFor(currentEnv(), userId, field, value);
 }

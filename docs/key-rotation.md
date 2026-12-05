@@ -61,5 +61,3 @@ because a stolen key often comes with stolen sessions.
 The tests run the whole rotation on a disposable in-memory database: `npm test`. To rehearse the real
 commands without touching Neon, leave `DATABASE_URL` empty (local `./.pglite`) and follow steps 1–6 with
 your `.env` instead of Vercel.
-
-**Since schema v13** the six account columns (email, student ID, birth year, faculty, study year, gender) are ML-KEM account envelopes, not `DATA_KEY` ciphertext, so `scripts/rotate-data-key.js` skips them. They are rotated with the account key instead (`rewrap()`, docs/pq-kem-audit.md). Rotating `DATA_KEY` now covers the TOTP secrets and cup text.

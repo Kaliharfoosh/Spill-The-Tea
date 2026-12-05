@@ -29,7 +29,6 @@ import { randomBytes } from 'node:crypto';
 import { getDb } from '../backend/db/connection.js';
 import { startSession, hashToken } from '../backend/session.js';
 import { encrypt } from '../backend/crypto.js';
-import { sealAccountFieldFor } from '../backend/pq/accountSeal.js';
 import { hashPassword } from '../backend/passwords.js';
 import { needsMfa } from '../backend/permissions.js';
 
@@ -65,13 +64,10 @@ async function upsertUser(handle, role, { mfa }) {
     ));
   } else {
     ({ rows: [{ id }] } = await db.query(
-      `INSERT INTO users (handle, role, google_sub_hash) VALUES ($1, $2, $3)
+      `INSERT INTO users (handle, role, google_sub_hash, birth_year_enc) VALUES ($1, $2, $3, $4)
        ON CONFLICT (handle) DO UPDATE SET role = EXCLUDED.role, disabled = false RETURNING id`,
-      [handle, role, `test-sub-${handle}`],
+      [handle, role, `test-sub-${handle}`, encrypt('2000')],
     ));
-    // "About you" done: the birth year is an account envelope for this id (schema v13), sealed with
-    // this laptop's local account public key (npm run pq-kem -- keys local).
-    await db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [id, sealAccountFieldFor('local', id, 'birth_year', '2000')]);
   }
   if (mfa) {
     await db.query('UPDATE users SET totp_secret_enc = $2, mfa_enabled = true WHERE id = $1', [id, encrypt(randomTotpSecret())]);

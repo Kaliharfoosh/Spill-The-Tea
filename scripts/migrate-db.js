@@ -6,7 +6,6 @@ import { MIGRATE_V8 } from '../backend/db/migrate-v8.js';
 import { MIGRATE_V10 } from '../backend/db/migrate-v10.js';
 import { MIGRATE_V11 } from '../backend/db/migrate-v11.js';
 import { MIGRATE_V12 } from '../backend/db/migrate-v12.js';
-import { migrateToV13 } from '../backend/db/migrate-v13.js';
 import { poolOptions } from '../backend/db/connection.js';
 import { logSafe } from '../backend/log.js';
 
@@ -39,24 +38,14 @@ if (!process.argv.includes('--yes')) {
       if (version <= 9) await db.query(MIGRATE_V9);
       if (version <= 10) await db.query(MIGRATE_V10);
       if (version <= 11) await db.query(MIGRATE_V11);
-      if (version <= 12) await db.query(MIGRATE_V12);
-      // v13 seals the account fields with the account PUBLIC key of the environment named here (never
-      // guessed: run from a laptop against Neon, the process would otherwise say "local").
-      if (version <= 12) {
-        const at = process.argv.indexOf('--env');
-        const env = at === -1 ? undefined : process.argv[at + 1];
-        const result = await migrateToV13(db, { env });
-        logSafe('db.migrate.v13', { env, sealedValues: result.sealed, alreadyDone: !result.migrated });
-      }
-      logSafe('db.migrate.done', { version: 13, database: process.env.DATABASE_URL ? 'postgres' : 'pglite' });
+      await db.query(MIGRATE_V12);
+      logSafe('db.migrate.done', { version: 12, database: process.env.DATABASE_URL ? 'postgres' : 'pglite' });
     } finally {
       await close();
     }
   } catch (err) {
-    // Database errors can include row values: for those, log only their code. Our own errors (no
-    // --env, no public key, wrong schema version, a value DATA_KEY can't read) carry no data, so their
-    // message is shown to say what to fix.
-    logSafe('db.migrate.failed', err.code ? { code: err.code } : { code: 'migration-error', reason: err.message }, 'error');
+    // Database errors can include row values. Log only a safe error category.
+    logSafe('db.migrate.failed', { code: err.code ?? 'migration-error' }, 'error');
     process.exitCode = 1;
   }
 }

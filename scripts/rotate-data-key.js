@@ -28,10 +28,6 @@
 import { pathToFileURL } from 'node:url';
 import { currentKeyVersion, decrypt, encrypt } from '../backend/crypto.js';
 import { logSafe } from '../backend/log.js';
-import { ACCOUNT_COLUMNS } from '../backend/pq/accountSeal.js';
-
-// Not on DATA_KEY since schema v13: ML-KEM account envelopes, rotated with the account key instead.
-const ACCOUNT = new Set(Object.values(ACCOUNT_COLUMNS).map((c) => `users.${c}`));
 
 // Column and table names go into the SQL text (Postgres can't take them as $1 parameters), so they
 // are checked against a strict pattern and quoted, even though they come from our own schema.
@@ -41,8 +37,7 @@ const ident = (name) => {
   return `"${name}"`;
 };
 
-// Every *_enc column on DATA_KEY, in tables that have an id to update rows by (not the account
-// envelopes: see ACCOUNT above).
+// Every *_enc column, in tables that have an id to update rows by.
 export async function encryptedColumns(db) {
   const { rows } = await db.query(
     `SELECT c.table_name, c.column_name
@@ -52,9 +47,7 @@ export async function encryptedColumns(db) {
                      WHERE i.table_schema = 'public' AND i.table_name = c.table_name AND i.column_name = 'id')
       ORDER BY c.table_name, c.column_name`,
   );
-  return rows
-    .map((r) => ({ table: r.table_name, column: r.column_name }))
-    .filter(({ table, column }) => !ACCOUNT.has(`${table}.${column}`));
+  return rows.map((r) => ({ table: r.table_name, column: r.column_name }));
 }
 
 // Rows of one column whose value isn't on the current key version yet.
