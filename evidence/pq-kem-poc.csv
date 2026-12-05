@@ -1,0 +1,16 @@
+model,operation,n,median_us,p95_us,bytes_per_value
+A,seal,6000,5.40,6.70,92
+A,open,6000,6.80,9.10,
+B,seal,6000,7.00,8.70,122
+B,open,6000,5.00,6.00,
+C,seal,6000,44.70,66.80,1258
+C,open,6000,59.80,123.50,
+ML-KEM-768,keygen,200,43.40,78.40,
+ML-KEM-768,encapsulate,2000,27.30,57.50,
+ML-KEM-768,decapsulate,2000,40.80,63.40,
+A,blast radius: DATA_KEY (the one app key),600,,,600
+B,blast radius: the master wrapping key,600,,,600
+B,blast radius: one DEK (users/1/email),600,,,1
+C,blast radius: the account compartment private key,600,,,400
+C,blast radius: the content compartment private key,600,,,200
+C,blast radius: all public keys (the encrypting server),600,,,0
