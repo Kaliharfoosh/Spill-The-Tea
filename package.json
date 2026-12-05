@@ -30,6 +30,9 @@
     "test-sessions": "node --env-file-if-exists=.env scripts/attack-sessions.js",
     "attack": "node scripts/attack.mjs",
     "honeytokens": "node --env-file-if-exists=.env scripts/honeytokens.js",
+    "verify": "node --test \"tests/verification/*.test.js\"",
+    "verify-live": "powershell -ExecutionPolicy Bypass -File scripts/verify-live.ps1",
+    "pq-coldwarm": "node scripts/pq-coldwarm.js",
     "test": "node --test"
   },
   "dependencies": {

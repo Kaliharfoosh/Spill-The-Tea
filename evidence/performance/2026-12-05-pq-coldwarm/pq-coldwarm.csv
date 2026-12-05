@@ -1,0 +1,12 @@
+operation,cold_ms,warm_ms
+"ML-KEM-768 keygen",0.082,0.031
+"ML-KEM-768 encapsulate",0.051,0.021
+"ML-KEM-768 decapsulate",0.103,0.026
+"X25519 keygen + ECDH",0.187,0.050
+"ML-DSA-65 sign",0.321,0.466
+"ML-DSA-65 verify",0.220,0.096
+"SLH-DSA-SHA2-192s sign",482.027,485.599
+"SLH-DSA-SHA2-192s verify",0.493,0.421
+"Dual-sign role grant (both)",486.399,487.977
+"AES-256-GCM encrypt",0.220,0.010
+"AES-256-GCM decrypt",0.213,0.012

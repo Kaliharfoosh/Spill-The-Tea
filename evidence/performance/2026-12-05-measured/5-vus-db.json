@@ -1,0 +1,27 @@
+{
+  "started": "2026-12-05T00:08:34.131Z",
+  "ended": "2026-12-05T00:08:44.275Z",
+  "exitCode": 0,
+  "database": {
+    "completedQueries": 51,
+    "clientP95Ms": 1.5134999999991123
+  },
+  "before": {
+    "numbackends": 0,
+    "xact_commit": 0,
+    "xact_rollback": 0,
+    "blks_read": 0,
+    "blks_hit": 0,
+    "served_posts": 5,
+    "total_posts": 6
+  },
+  "after": {
+    "numbackends": 0,
+    "xact_commit": 0,
+    "xact_rollback": 0,
+    "blks_read": 0,
+    "blks_hit": 0,
+    "served_posts": 5,
+    "total_posts": 6
+  }
+}

@@ -1,0 +1,66 @@
+time="2026-12-05T02:09:24+02:00" level=info msg="homepage: cache-control=public, max-age=0; x-vercel-cache=absent" source=console
+time="2026-12-05T02:09:24+02:00" level=info msg="feed: cache-control=no-store; x-vercel-cache=absent; posts=5" source=console
+
+
+  █ THRESHOLDS 
+
+    checks{name:feed}
+    ✓ 'rate==1' rate=100.00%
+
+    checks{name:homepage}
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_duration{name:feed}
+    ✓ 'p(95)<800' p(95)=5.88ms
+
+    http_req_duration{name:homepage}
+    ✓ 'p(95)<500' p(95)=4.48ms
+
+    http_req_failed{name:feed}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_req_failed{name:homepage}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{name:feed}
+    ✓ 'count>0' count=1000
+
+    http_reqs{name:homepage}
+    ✓ 'count>0' count=1000
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 8012    398.267677/s
+    checks_succeeded...: 100.00% 8012 out of 8012
+    checks_failed......: 0.00%   0 out of 8012
+
+    ✓ HTTP 200
+    ✓ expected content type
+    ✓ expected response body
+    ✓ expected cache policy
+
+    HTTP
+    http_req_duration..............: avg=1.97ms med=1.03ms   p(95)=4.72ms max=37.87ms
+      { expected_response:true }...: avg=1.97ms med=1.03ms   p(95)=4.72ms max=37.87ms
+      { name:feed }................: avg=2.55ms med=1.25ms   p(95)=5.88ms max=37.87ms
+      { name:homepage }............: avg=1.4ms  med=660.35µs p(95)=4.48ms max=13.91ms
+    http_req_failed................: 0.00%  0 out of 2003
+      { name:feed }................: 0.00%  0 out of 1000
+      { name:homepage }............: 0.00%  0 out of 1000
+    http_reqs......................: 2003   99.566919/s
+      { name:feed }................: 1000   49.708896/s
+      { name:homepage }............: 1000   49.708896/s
+
+    EXECUTION
+    iteration_duration.............: avg=1s     med=1s       p(95)=1.01s  max=1.04s  
+    iterations.....................: 1000   49.708896/s
+    vus............................: 50     min=50        max=50
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 3.2 MB 161 kB/s
+    data_sent......................: 151 kB 7.5 kB/s
+
+
+
