@@ -1,0 +1,58 @@
+Tamper-evident audit log (PQ-ACIL Milestone C) - evidence captured 2026-12-05T01:04Z
+
+== 1. npm run audit-poc (in-memory database, throwaway keys) ==
+Tamper-evident audit log proof of concept (PQ-ACIL Milestone C)
+Node v24.16.0, OpenSSL 3.5.6, suite ml-dsa-65+slh-dsa-sha2-192s
+Story: 1 row from before v12, 6 chained rows, checkpoint 1 signed (rows 1-7), then 2 more rows.
+
+as expected  C-1  INTACT    Untouched log
+as expected  C-2  DETECTED  Edit one row (Admin disabled user:9 -> user:8)
+                            chain: row 5: hash does not match the row (the row was edited)
+                            checkpoint 1: Merkle root differs: a covered row was edited, removed or added
+as expected  C-3  DETECTED  Edit one row AND recompute every hash after it
+                            checkpoint 1: Merkle root differs: a covered row was edited, removed or added
+                            checkpoint 1: chain head differs
+as expected  C-4  DETECTED  Delete a covered row and re-link the chain
+                            checkpoint 1: signed 7 rows up to id 7, the database has 6
+                            checkpoint 1: Merkle root differs: a covered row was edited, removed or added
+                            checkpoint 1: chain head differs
+as expected  C-5  DETECTED  Delete the pre-v12 row (it has no hash)
+                            checkpoint 1: signed 7 rows up to id 7, the database has 6
+                            checkpoint 1: Merkle root differs: a covered row was edited, removed or added
+as expected  C-6  DETECTED  Insert a fake row linked into the signed part of the chain
+                            chain: row 100: prev_hash does not match the row before (a row was removed, added or moved)
+as expected  C-7  DETECTED  Forge a new checkpoint for the edited log with the attacker's own keys
+                            checkpoint 1: mldsa: key f52877ba184f872b is not trusted
+                            checkpoint 1: slhdsa: key 491121ad8634c909 is not trusted
+as expected  C-8  INTACT    LIMIT: delete the 2 rows newer than the last checkpoint
+
+C-8 is the honest limit: rows newer than the newest checkpoint are protected only by the chain,
+which an owner can rebuild. Checkpoint often (runbook scenario G) to keep that window short.
+
+Every result is as expected.
+
+== 2. Real scripts end to end (throwaway local PGlite and local keys, scratch folder) ==
+Wrote 5 rows via logAudit -> npm run audit-checkpoint -- --env local -> 5 more rows -> verify:
+Checkpoint 1 for local: 5 row(s) up to id 5
+  Merkle root (SHA-384) a5a9d9549e55312ee20a3bbf733c9ee9ed7660ed496696e5225ddd59c58e87179fa76b680a3679d63c27433a1f1f6615
+  written to audit-checkpoints\local-000001.json: commit it.
+
+$ npm run verify-artifacts -- --env local
+audit_log: 10 row(s): 0 from before the chain, 10 chained
+  hash chain   OK
+  checkpoint 1 (rows up to id 5)  OK, both signatures valid
+  5 row(s) newer than the last checkpoint: protected by the chain only
+RESULT: audit log intact
+(exit code 0)
+
+As the database owner: ALTER TABLE audit_log DISABLE TRIGGER USER; UPDATE audit_log SET target = 'cup:99' WHERE id = 3; ENABLE TRIGGER USER
+
+$ npm run verify-artifacts -- --env local
+audit_log: 10 row(s): 0 from before the chain, 10 chained
+  hash chain   BROKEN (1 problem(s))
+    row 3: hash does not match the row (the row was edited)
+  checkpoint 1 (rows up to id 5)  FAILED
+    Merkle root differs: a covered row was edited, removed or added
+  5 row(s) newer than the last checkpoint: protected by the chain only
+RESULT: TAMPERING DETECTED (docs/runbook.md scenario G)
+(exit code 4)

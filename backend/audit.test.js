@@ -9,9 +9,20 @@ import { PGlite } from '@electric-sql/pglite';
 import { logAudit, listAudit, audit, isAuditFilter, AUDIT_ACTIONS } from './audit.js';
 import { SCHEMA, checkSchemaVersion } from './db/schema.js';
 
+// Records the INSERTs and SELECTs we send. The chain's lock and "previous hash" queries (backend/auditChain.js)
+// are answered but not recorded, so each test sees just the statement it is about.
 function fakeDb() {
   const calls = [];
-  return { calls, query: async (sql, params) => (calls.push({ sql, params }), { rows: [{ id: 1, at: new Date() }] }) };
+  const db = {
+    calls,
+    query: async (sql, params) => {
+      if (/pg_advisory_xact_lock|WHERE hash IS NOT NULL/.test(sql)) return { rows: [] };
+      calls.push({ sql, params });
+      return { rows: [{ id: 1, at: new Date() }] };
+    },
+    transaction: (work) => work(db),
+  };
+  return db;
 }
 
 const ok = { actorId: 3, action: 'cup.serve', target: 'cup:7' };
@@ -24,8 +35,9 @@ test('logAudit inserts one row with placeholders, never values inside the SQL', 
   await logAudit({ ...ok, requestId }, db);
   assert.equal(db.calls.length, 1);
   const { sql, params } = db.calls[0];
-  assert.match(sql, /^INSERT INTO audit_log \(actor_id, action, target, request_id\) VALUES \(\$1, \$2, \$3, \$4\)/);
-  assert.deepEqual(params, [3, 'cup.serve', 'cup:7', requestId]);
+  assert.match(sql, /^INSERT INTO audit_log \(actor_id, action, target, request_id, at, prev_hash, hash\)\s+VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, \$7\)/);
+  assert.deepEqual(params.slice(0, 4), [3, 'cup.serve', 'cup:7', requestId]);
+  assert.match(params[6], /^[0-9a-f]{96}$/, 'a SHA-384 chain hash');
   assert.doesNotMatch(sql, /cup:7|cup\.serve/);
 });
 
@@ -67,7 +79,7 @@ test('a target that is not "user:<id>" or "cup:<id>" is refused', async () => {
 test('role-wide runbook actions take a role target, and only a real role (WP 5.2)', async () => {
   const db = fakeDb();
   await logAudit({ actorId: 1, action: 'sessions.revoked.role', target: 'role:moderator' }, db);
-  assert.deepEqual(db.calls[0].params, [1, 'sessions.revoked.role', 'role:moderator', null]);
+  assert.deepEqual(db.calls[0].params.slice(0, 4), [1, 'sessions.revoked.role', 'role:moderator', null]);
   for (const target of ['role:unmask', 'role:Admin', 'role:', 'role:moderator;x', 'user:5']) {
     await assert.rejects(logAudit({ actorId: 1, action: 'sessions.revoked.role', target }, db), TypeError, target);
   }
@@ -93,7 +105,7 @@ test('the actor must be a real user id, and the request ID must be ours', async 
 test('there is no way to pass extra text: unknown fields never reach the database', async () => {
   const db = fakeDb();
   await logAudit({ ...ok, note: 'written by user 12', author: 12, reporter: 4, code: '123456' }, db);
-  assert.deepEqual(db.calls[0].params, [3, 'cup.serve', 'cup:7', null]);
+  assert.deepEqual(db.calls[0].params.slice(0, 4), [3, 'cup.serve', 'cup:7', null]);
 });
 
 test('audit(req) refuses a request with nobody logged in', async () => {
@@ -168,6 +180,6 @@ test('on Postgres: the audit_log table has no column that could hold an author, 
   const { rows } = await db.query(
     `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'audit_log'`,
   );
-  assert.deepEqual(rows.map((r) => r.column_name).sort(), ['action', 'actor_id', 'at', 'id', 'request_id', 'target']);
+  assert.deepEqual(rows.map((r) => r.column_name).sort(), ['action', 'actor_id', 'at', 'hash', 'id', 'prev_hash', 'request_id', 'target'], 'the v12 chain columns hold only hashes');
   await db.close();
 });

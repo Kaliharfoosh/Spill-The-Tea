@@ -5,6 +5,7 @@ import { MIGRATE_V9 } from '../backend/db/migrate-v9.js';
 import { MIGRATE_V8 } from '../backend/db/migrate-v8.js';
 import { MIGRATE_V10 } from '../backend/db/migrate-v10.js';
 import { MIGRATE_V11 } from '../backend/db/migrate-v11.js';
+import { MIGRATE_V12 } from '../backend/db/migrate-v12.js';
 import { poolOptions } from '../backend/db/connection.js';
 import { logSafe } from '../backend/log.js';
 
@@ -36,8 +37,9 @@ if (!process.argv.includes('--yes')) {
       if (version <= 8) await db.query(MIGRATE_V8);
       if (version <= 9) await db.query(MIGRATE_V9);
       if (version <= 10) await db.query(MIGRATE_V10);
-      await db.query(MIGRATE_V11);
-      logSafe('db.migrate.done', { version: 11, database: process.env.DATABASE_URL ? 'postgres' : 'pglite' });
+      if (version <= 11) await db.query(MIGRATE_V11);
+      await db.query(MIGRATE_V12);
+      logSafe('db.migrate.done', { version: 12, database: process.env.DATABASE_URL ? 'postgres' : 'pglite' });
     } finally {
       await close();
     }

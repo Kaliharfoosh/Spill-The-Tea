@@ -29,7 +29,7 @@ Both algorithms are built into Node's `node:crypto` (Node 24.16, OpenSSL 3.5.6).
 | Express API (`backend/app.js`) | `loadSession` reads `users.role` on every request | Milestone B: Moderator/Admin role must match a dual-signed grant |
 | Access control (`backend/permissions.js`) | Fixed permission matrix in code, `requirePerm()` on every route | Nothing: the matrix is code, guarded by git, CI and `protect-main` |
 | Neon / PGlite | `users.role`, append-only `audit_log` (WP 1.10) | Milestone B: `role_grants`; Milestone C: hash-chained `audit_log` |
-| Outside Neon | Git repository | Pinned public keys (`keys/`), signed audit checkpoints (`evidence/`) |
+| Outside Neon | Git repository | Pinned public keys (`keys/`), signed audit checkpoints (`audit-checkpoints/`) |
 
 ## 2. Milestones and order
 
@@ -37,7 +37,7 @@ Both algorithms are built into Node's `node:crypto` (Node 24.16, OpenSSL 3.5.6).
 |---|---|---|---|
 | **A. Standalone proof of concept** | 1–3 | Only one read-only field in `/api/health` | **Done 5 Dec** (Vercel preview checked) |
 | **B. Signed role grants** | 4–8 | Yes: schema v11, role change route, session check | **Built 5 Dec** (off until `PQ_ENFORCE` is set; rollout below) |
-| C. Tamper-evident audit log | 9–10 | Yes: schema v11/v12 columns, scripts | Not started |
+| **C. Tamper-evident audit log** | 9–10 | Yes: schema v12 columns, `logAudit`, scripts | **Built 5 Dec** (always on; checkpoints by hand) |
 | D. Dashboard, Vercel benchmark, write-up | 11–14 | Admin page only | Optional |
 
 B and C are worth doing only if the five brief requirements, the report draft (Week 11) and the
@@ -131,16 +131,46 @@ without a grant, and production would then refuse that account (fix: change the 
 Cost (measured in the tests): about 0.5 s of SLH-DSA signing per role change, and well under 1 ms of
 verification per Moderator/Admin request (one indexed query plus two signature checks).
 
-## 6. Milestone C: tamper-evident audit log (planned)
+## 6. Milestone C: tamper-evident audit log (built)
 
-- Add `prev_hash` and `hash` (SHA-384) to `audit_log`. Each hash is calculated **inside the INSERT**,
-  because the append-only trigger refuses UPDATE, and under `pg_advisory_xact_lock` so two writes at
-  once can't fork the chain. The hashed fields are the existing ones (time, actor, action, target,
-  request ID). Nothing new about people is stored.
-- `scripts/audit-checkpoint.js`: builds a Merkle root over rows `from..to`, signs it with both
-  algorithms, and writes it to `evidence/pq-signatures/checkpoints/<n>.json`. Committing that file
-  to git puts the checkpoint outside Neon (PQ-12: deleted rows are detected against it).
-- `scripts/verify-artifacts.js`: checks the chain and every checkpoint (PQ-11, PQ-12).
+**Why it matters more than planned.** The live app connects to Neon as the database **owner**: the
+restricted `spill_app` role was never created (team decision, 5 Dec, `docs/db-roles.md`). An owner can
+switch off the append-only trigger, edit or delete audit rows and switch it back on. Milestone C makes
+that detectable without trusting the database.
+
+- **Schema v12** (`backend/db/migrate-v12.js`): `audit_log.prev_hash` and `audit_log.hash`, SHA-384 in
+  hex (a CHECK allows nothing else). Rows from before v12 keep NULL: the trigger stops anyone filling
+  them in, and the chain starts at the first new row. Nothing new about people is stored.
+- **Hash chain** (`backend/auditChain.js`, used by `logAudit`): one transaction takes
+  `pg_advisory_xact_lock(7332)`, reads the newest hash, and inserts the row with
+  `hash = SHA-384(canonical { v, prev_hash, at, actor_id, action, target, request_id })`. The time is set
+  in JS because it is hashed. The lock means two writes at once can't fork the chain (tested with 12
+  parallel writes), and committed rows always form an unbroken prefix.
+- **Signed checkpoints** (`npm run audit-checkpoint -- --env <env>`): an RFC 6962-style Merkle root over
+  **every** row so far (old unchained rows included), signed with both algorithms as type
+  `audit-checkpoint`, subject `audit_log`, version = checkpoint number. Written to
+  `audit-checkpoints/<env>-<n>.json` and committed: git is the copy outside Neon (PQ-12). A broken chain
+  is refused, so a checkpoint never blesses tampering. Local checkpoints are git-ignored.
+- **Verify** (`npm run verify-artifacts -- --env <env>`): in a READ ONLY, REPEATABLE READ transaction,
+  checks the chain, then each checkpoint's two signatures against `keys/pq-public.<env>.json` and its
+  count, root and chain head against the rows now (PQ-11, PQ-12). Needs no private key. Exit code 4 =
+  tampering (runbook scenario G).
+- **Demo:** `npm run audit-poc` runs eight attacks on an in-memory database
+  (`evidence/pq-signatures/audit-chain-proof.txt`).
+
+| Attack (as owner, trigger switched off) | Caught by |
+|---|---|
+| Edit a row | Its hash (chain) and the checkpoint root |
+| Edit a row and recompute every hash after it | Checkpoint root and chain head |
+| Delete rows (middle, end, or old unchained rows) | Checkpoint count and root |
+| Insert a fake row into the signed part | Chain links |
+| Write a new checkpoint for the edited log | Not signed by a pinned key (PQ-07) |
+| Delete or rewrite rows **newer than the last checkpoint** | **Not caught** if the hashes are recomputed |
+| Append a fake but well-formed new row | **Not caught**: the app appends rows the same way |
+
+The last two rows are the honest limits: checkpoint often (the runbook says daily and before every
+demo). Production checkpoints need the production signing keys, which exist only after the rollout in
+section 5.
 
 ## 7. Milestone D: dashboard and evaluation (optional)
 
@@ -182,6 +212,13 @@ scripts/pq-signature-bench.js    npm run pq-sig-bench -- [rounds] [out.csv]
 keys/pq-public.<env>.json        pinned public keys (local one git-ignored)
 docs/pq-signatures-plan.md       this plan
 docs/pq-signatures.md            explainer for the viva
+backend/roleGrants.js            signed role grants (B)
+backend/auditChain.js            hash chain, Merkle root, checkpoints (C)
+backend/auditCheckpoints.js      checkpoint files in audit-checkpoints/
+scripts/audit-checkpoint.js      npm run audit-checkpoint -- --env <env>
+scripts/verify-artifacts.js      npm run verify-artifacts -- --env <env>
+scripts/audit-chain-poc.js       npm run audit-poc
+audit-checkpoints/<env>-<n>.json signed checkpoints (local ones git-ignored)
 evidence/pq-signatures/          PoC output, benchmarks, Vercel runtime check
 ```
 

@@ -1,6 +1,8 @@
 // Audit log (WP 2.4). The proposal says Admin can view audit logs. STRIDE "R" (repudiation): an Admin,
 // Moderator or Verifier can't later deny what they did, because it is recorded here, and since WP 1.10
-// the audit_log table is append-only (a database trigger refuses UPDATE and DELETE).
+// the audit_log table is append-only (a database trigger refuses UPDATE and DELETE). Since v12 each row
+// is also hash-chained to the one before it and covered by dual-signed checkpoints, so tampering by
+// someone who can bypass the trigger is detected too (backend/auditChain.js, PQ-ACIL Milestone C).
 //
 //   audit(req, action, target)                          record what the logged-in user just did
 //   logAudit({ actorId, action, target, requestId })    the same, with every field given
@@ -21,7 +23,8 @@
 //   - creating, editing, deleting and reporting a cup are NOT on the list: their actor would be the
 //     cup's writer or reporter. For the cup events that are listed, the actor is the Moderator or
 //     Verifier who acted (the app doesn't even know the writer: cups only carry an HMAC tag).
-import { query } from './db/connection.js';
+import { query, transaction } from './db/connection.js';
+import { insertChained } from './auditChain.js';
 import { ROLES } from './permissions.js';
 
 const STUDENT_ROLES = ROLES.filter((role) => role !== 'admin'); // nobody is ever made Admin in the app
@@ -65,8 +68,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; /
 
 // Throws on anything that isn't on the list. A wrong call is a bug in our code, and failing loudly in
 // tests is better than quietly writing a row that could hold private data.
-// `db` is only passed by tests; the app uses the normal connection.
-export async function logAudit({ actorId, action, target, requestId = null } = {}, db = { query }) {
+// `db` is only passed by tests; the app uses the normal connection. It needs query() and transaction().
+export async function logAudit({ actorId, action, target, requestId = null } = {}, db = { query, transaction }) {
   if (!isId(actorId)) throw new TypeError('logAudit: actorId must be the id of the user who acted');
   const kind = Object.hasOwn(AUDIT_ACTIONS, action) ? AUDIT_ACTIONS[action] : null;
   if (!kind) throw new TypeError(`logAudit: "${String(action).slice(0, 40)}" is not an audit action`);
@@ -79,12 +82,8 @@ export async function logAudit({ actorId, action, target, requestId = null } = {
     throw new TypeError('logAudit: requestId must be the request ID from log.js');
   }
 
-  // $1 placeholders only, never string building (CLAUDE.md, SQL injection).
-  const { rows } = await db.query(
-    'INSERT INTO audit_log (actor_id, action, target, request_id) VALUES ($1, $2, $3, $4) RETURNING id, at',
-    [actorId, action, target, requestId],
-  );
-  return rows[0];
+  // One transaction: lock, read the previous hash, insert with $1 placeholders (never string building).
+  return insertChained(db, { actorId, action, target, requestId });
 }
 
 // What routes call, right after the action succeeded: the actor is the logged-in user and the request

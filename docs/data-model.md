@@ -7,7 +7,10 @@ Later versions: v8 adds `witness_marks`, v9 retires the Witness and Verifier rol
 `users.mfa_skips` (how many sign-ins skipped the MFA setup screen, 0 to 3) and `sessions.mfa_setup_skipped`
 (this sign-in skipped it). **v11** adds `users.role_version` and the append-only `role_grants` table:
 one dual-signed record per Admin role change, so a Moderator/Admin role edited by hand in the database
-gives no powers (`backend/roleGrants.js`, `docs/pq-signatures-plan.md` section 5). Upgrade an existing database with `node --env-file-if-exists=.env scripts/migrate-db.js --yes`.
+gives no powers (`backend/roleGrants.js`, `docs/pq-signatures-plan.md` section 5). **v12** adds
+`audit_log.prev_hash` and `audit_log.hash` (SHA-384): each new audit row is chained to the one before,
+and signed checkpoints in `audit-checkpoints/` detect edits and deletions (`backend/auditChain.js`,
+section 6 of the same plan). Upgrade an existing database with `node --env-file-if-exists=.env scripts/migrate-db.js --yes`.
 
 ## Diagram
 
@@ -96,6 +99,8 @@ erDiagram
         int actor_id "no FK on purpose"
         text action
         text target
+        text prev_hash "v12, SHA-384 of the row before"
+        text hash "v12, SHA-384 of this row"
     }
     campus_stats {
         text age_band
@@ -122,7 +127,8 @@ Even a buggy route can't break these, because Postgres refuses the row.
 | Published cups can be hidden | `POST /api/cups` publishes with `author_handle` and `author_tag`. Moderators can move `served → drained`. The database prevents a drained cup from returning. | Cup creation supplies the public pseudonym on the server. Reports drive post-publication moderation. |
 | Cup times are rounded to the hour | `posts_guard` sets `created_at` to `date_trunc('hour', …)` on insert and refuses later changes | Someone with the database can't match a cup's exact time against who was online (threat I2) |
 | A cup's author tag never changes | `posts_guard` | Ownership can't be moved to someone else |
-| The audit log is append-only | Triggers `audit_log_no_change`, `audit_log_no_truncate`; the app role also has no UPDATE/DELETE grant | Nobody can quietly remove a record of what an Admin or Moderator did (threat R1, ASVS-LOG-02) |
+| The audit log is append-only | Triggers `audit_log_no_change`, `audit_log_no_truncate`; the app role (when set up, `docs/db-roles.md`) also has no UPDATE/DELETE grant | Nobody can quietly remove a record of what an Admin or Moderator did (threat R1, ASVS-LOG-02) |
+| Changes to the audit log are detected | v12 hash chain on every row, dual-signed Merkle checkpoints in git, `npm run verify-artifacts` | Even the database owner, who can switch the triggers off, can't rewrite the log unnoticed |
 | One report / one reaction per user per cup | `UNIQUE (post_id, reporter_tag)`, `reaction_tag` primary key | Stops spam without storing who reported or reacted |
 | Plain handles | `handle ~ '^[a-z0-9_]{3,32}$'` | Nothing that can break a page or a log line |
 

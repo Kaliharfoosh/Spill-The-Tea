@@ -56,6 +56,9 @@ npm run pq-poc                 # 15 attacks against a sample role grant: only th
 npm run pq-sig-bench           # cost of Ed25519 vs ML-DSA vs SLH-DSA vs both
 npm test                       # backend/pq/*.test.js
 npm run pq-keys -- local       # make your own local key pair (prints private keys: put them in .env)
+npm run audit-poc              # 8 attacks on the audit log: who catches what
+npm run audit-checkpoint -- --env local    # sign a checkpoint of your local audit log
+npm run verify-artifacts -- --env local    # check the chain and every checkpoint
 ```
 
 ## Measured cost (this laptop, Node 24.16, 20 rounds, median)
@@ -78,7 +81,8 @@ which is fine for rare events like a role change. Data: `evidence/pq-signatures/
   NIST standards; the way we combine them is checked only by our own tests.
 - Milestone A on its own protects nothing in the live app. Milestone B uses it for role grants: every
   Admin role change stores a dual-signed grant, and a Moderator/Admin whose role isn't backed by one
-  acts as a Sipper (`backend/roleGrants.js`, switched on with `PQ_ENFORCE`). The audit log (C) is next.
+  acts as a Sipper (`backend/roleGrants.js`, switched on with `PQ_ENFORCE`). Milestone C uses it for
+  audit checkpoints (below).
 
 ## Milestone B in one paragraph
 
@@ -88,3 +92,14 @@ signed with both algorithms. On every request from a Moderator or Admin, the ser
 grant against the public keys from git. If someone edits `users.role` by hand, there is no grant for it;
 if they bring back an old version, a newer grant (the demotion) exists; if they try to delete that newer
 grant, the database refuses. With `PQ_ENFORCE=enforce` the account then gets Sipper powers only.
+
+## Milestone C in one paragraph
+
+The audit log refuses UPDATE and DELETE, but only because of a trigger, and the live app connects as the
+database owner, who can switch triggers off. So each new audit row now also stores a SHA-384 hash of
+itself plus the previous row's hash: change or remove a row and the links break. A careful attacker could
+recompute all the hashes, because there is no secret in them. That is why we also take **checkpoints**:
+one Merkle root (a single hash of every row so far) signed with both algorithms and committed to git.
+To rewrite history now, the attacker needs both private keys and has to rewrite git as well.
+`npm run verify-artifacts` checks it all without any private key. Limit: rows newer than the last
+checkpoint are protected only by the chain, so checkpoint often.
