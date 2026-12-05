@@ -29,23 +29,8 @@ test('counts every table and reports the schema version', async () => {
 test('every encrypted value is counted and readable with the right key', async () => {
   const s = await checkDatabase(t.db);
   assert.ok(s.encrypted['posts.content_enc'].values >= 1);
+  assert.ok(s.encrypted['users.birth_year_enc'].values >= 1);
   assert.ok(allReadable(s));
-});
-
-test('v13: account envelopes are counted separately as well-formed, never decrypted (the key is offline)', async () => {
-  const s = await checkDatabase(t.db);
-  assert.equal(s.encrypted['users.birth_year_enc'], undefined);
-  assert.ok(s.sealed['users.birth_year_enc'].values >= 1);
-  assert.equal(s.sealed['users.birth_year_enc'].envelopes, s.sealed['users.birth_year_enc'].values);
-  // With another DATA_KEY the envelopes still count as well-formed: they never depended on it.
-  const right = process.env.DATA_KEY;
-  process.env.DATA_KEY = randomBytes(32).toString('base64');
-  try {
-    const other = await checkDatabase(t.db);
-    assert.equal(other.sealed['users.birth_year_enc'].envelopes, s.sealed['users.birth_year_enc'].values);
-  } finally {
-    process.env.DATA_KEY = right;
-  }
 });
 
 test('with the wrong DATA_KEY the values are counted as unreadable (a restore our keys can\'t read is caught)', async () => {

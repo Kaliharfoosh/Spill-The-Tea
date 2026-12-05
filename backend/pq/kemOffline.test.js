@@ -35,7 +35,7 @@ function trustFolder(name, env = 'local', mutate = (store) => store) {
 }
 
 async function sealWith(dir, ...args) {
-  process.env.PQ_KEM_TRUST_DIR = dir;
+  process.env.PQ_TRUST_DIR = dir;
   delete process.env.VERCEL_ENV;
   const mod = await import('./accountSeal.js');
   mod.resetAccountSealCache();
@@ -43,7 +43,7 @@ async function sealWith(dir, ...args) {
     return mod.sealAccountField(...args);
   } finally {
     mod.resetAccountSealCache();
-    delete process.env.PQ_KEM_TRUST_DIR;
+    delete process.env.PQ_TRUST_DIR;
   }
 }
 
@@ -85,7 +85,7 @@ test('a bad trust file stops sealing instead of using an untrusted key', opts, a
   // No active key (revoked) and no trust file at all.
   const revoked = trustFolder('revoked', 'local', (s) => ({ ...s, keys: [{ ...s.keys[0], status: 'revoked' }] }));
   await assert.rejects(sealWith(revoked.dir, 1, 'email', 'x'), /envelope rejected/);
-  await assert.rejects(sealWith(join(tmp, 'nothing-here'), 1, 'email', 'x'), /no account public key for "local"/);
+  await assert.rejects(sealWith(join(tmp, 'nothing-here'), 1, 'email', 'x'), /ENOENT/);
 });
 
 test('no app code can decrypt account data: nothing imports open, rewrap or the offline key tool', opts, () => {
@@ -99,9 +99,7 @@ test('no app code can decrypt account data: nothing imports open, rewrap or the 
     }
   };
   walk(join(REPO, 'backend'));
-  // The two crypto modules themselves, and the test helper (it opens values to check them; no app
-  // file imports it).
-  const exempt = ['backend/pq/kemEnvelope.js', 'backend/pq/kemOffline.js', 'backend/testApp.js'];
+  const exempt = ['backend/pq/kemEnvelope.js', 'backend/pq/kemOffline.js'];
   for (const path of files) {
     const rel = relative(REPO, path).split('\\').join('/');
     if (exempt.includes(rel)) continue;

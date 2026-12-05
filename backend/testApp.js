@@ -2,17 +2,12 @@
 // in-memory PGlite with the real schema and demo cups. Never ./.pglite, never DATABASE_URL, so tests
 // can't touch Neon. Keys are random per run and exist only in this process.
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import speakeasy from 'speakeasy';
 import { PGlite } from '@electric-sql/pglite';
 import { SCHEMA } from './db/schema.js';
 import { seed } from './db/seed.js';
 import { useTestDb } from './db/connection.js';
 import { encrypt } from './crypto.js';
-import { SUITE, generateCompartmentKey, open } from './pq/kemEnvelope.js';
-import { resetAccountSealCache, sealAccountField } from './pq/accountSeal.js';
 import { hashToken, startSession, SESSION_COOKIE } from './session.js';
 import { needsMfa } from './permissions.js';
 
@@ -23,39 +18,9 @@ export function testTotp(time = Math.floor(Date.now() / 1000)) {
   return speakeasy.totp({ secret: TEST_TOTP_SECRET, encoding: 'base32', time });
 }
 
-// A throw-away account key pair for this test process (schema v13): the public key goes into a
-// temporary trust folder (PQ_KEM_TRUST_DIR) so the app can seal account fields; the private key stays in
-// memory so tests can check what was sealed. Made once per process, like DATA_KEY above.
-let testKem;
-export function testAccountKey() {
-  if (!testKem) {
-    const dir = mkdtempSync(join(tmpdir(), 'stt-kem-'));
-    mkdirSync(dir, { recursive: true });
-    const key = generateCompartmentKey('account', 'local');
-    const der = key.public.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
-    writeFileSync(join(dir, 'pq-kem-public.local.json'), JSON.stringify({
-      suite: SUITE, env: 'local', keys: [{ compartment: 'account', keyId: key.public.keyId, publicKey: der, status: 'active' }],
-    }));
-    process.env.PQ_KEM_TRUST_DIR = dir;
-    resetAccountSealCache();
-    testKem = { dir, privateKey: key.privateKey, publicEntry: key.public };
-  }
-  return testKem;
-}
-
-// Opens one stored account value with the test private key (what the offline tool does for real).
-export function openAccount(userId, field, stored) {
-  return open(JSON.parse(stored), {
-    privateKey: testAccountKey().privateKey,
-    expect: { resource: `users/${userId}/${field}`, compartment: 'account', env: 'local' },
-  });
-}
-
 export async function startTestApp() {
   process.env.DATA_KEY ??= randomBytes(32).toString('base64');
   process.env.PEPPER ??= randomBytes(32).toString('base64');
-  delete process.env.VERCEL_ENV; // tests are "local", whatever the shell says
-  testAccountKey();
 
   const db = new PGlite();
   await db.exec(SCHEMA);
@@ -84,11 +49,9 @@ export async function startTestApp() {
   async function makeUser(role = 'sipper', { profile = true, mfa = true, setupSkipped = true } = {}) {
     next += 1;
     const { rows: [user] } = await db.query(
-      `INSERT INTO users (handle, role, google_sub_hash) VALUES ($1, $2, $3) RETURNING id`,
-      [`test_${role}_${next}`, role, `test-sub-${next}`],
+      `INSERT INTO users (handle, role, google_sub_hash, birth_year_enc) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [`test_${role}_${next}`, role, `test-sub-${next}`, profile ? encrypt('2000') : null],
     );
-    // "About you" done: the birth year, sealed for this row like the real route does (schema v13).
-    if (profile) await db.query('UPDATE users SET birth_year_enc = $2 WHERE id = $1', [user.id, sealAccountField(user.id, 'birth_year', '2000')]);
     const withMfa = mfa && needsMfa(role);
     if (withMfa) {
       await db.query(`UPDATE users SET totp_secret_enc = $2, mfa_enabled = true WHERE id = $1`, [user.id, encrypt(TEST_TOTP_SECRET)]);
@@ -126,7 +89,6 @@ export async function startTestApp() {
     base,
     makeUser,
     call,
-    openAccount,
     stop: async () => {
       await new Promise((resolve) => server.close(resolve));
       await db.close();

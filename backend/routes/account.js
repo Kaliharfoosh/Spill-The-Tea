@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { validate } from '../validate.js';
 import { aboutYou, noBody, noQuery, statsChoice } from '../schemas.js';
 import { query } from '../db/connection.js';
-import { sealAccountField } from '../pq/accountSeal.js';
+import { encrypt } from '../crypto.js';
 import { PERMISSIONS, needsMfa } from '../permissions.js';
 import { clearSessionCookie, endSession } from '../session.js';
 import { logSafe, publicMessage } from '../log.js';
@@ -50,17 +50,10 @@ router.post('/auth/logout', validate({ query: noQuery, body: noBody }), async (r
 
 export const MIN_AGE = 18;
 
-// The three opt-in stats fields, sealed for the offline account key (schema v13: the app can't read
-// them back), or all empty without consent. The database's stats_only_with_consent constraint
-// refuses any other combination as well.
-function statsColumns(userId, { statsConsent, faculty, studyYear, gender }) {
-  if (!statsConsent) return [false, null, null, null];
-  return [
-    true,
-    sealAccountField(userId, 'faculty', faculty),
-    sealAccountField(userId, 'study_year', studyYear),
-    sealAccountField(userId, 'gender', gender),
-  ];
+// The three opt-in stats fields, encrypted, or all empty without consent. The database's
+// stats_only_with_consent constraint refuses any other combination as well.
+function statsColumns({ statsConsent, faculty, studyYear, gender }) {
+  return statsConsent ? [true, encrypt(faculty), encrypt(studyYear), encrypt(gender)] : [false, null, null, null];
 }
 
 // First sign-in: "About you". Only once, only for students who haven't filled it in yet.
@@ -83,7 +76,7 @@ router.post('/me/profile', validate({ query: noQuery, body: aboutYou }), async (
     `UPDATE users SET birth_year_enc = $2, stats_consent = $3, faculty_enc = $4, study_year_enc = $5, gender_enc = $6,
             stats_consent_at = CASE WHEN $3 THEN now() END
      WHERE id = $1 AND birth_year_enc IS NULL`,
-    [req.user.id, sealAccountField(req.user.id, 'birth_year', String(birthYear)), ...statsColumns(req.user.id, req.valid.body)],
+    [req.user.id, encrypt(String(birthYear)), ...statsColumns(req.valid.body)],
   );
   res.status(204).end();
 });
@@ -99,7 +92,7 @@ router.put('/me/stats', validate({ query: noQuery, body: statsChoice }), async (
     `UPDATE users SET stats_consent = $2, faculty_enc = $3, study_year_enc = $4, gender_enc = $5,
             stats_consent_at = CASE WHEN $2 THEN now() END
      WHERE id = $1`,
-    [req.user.id, ...statsColumns(req.user.id, req.valid.body)],
+    [req.user.id, ...statsColumns(req.valid.body)],
   );
   res.status(204).end();
 });

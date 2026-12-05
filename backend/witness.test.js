@@ -3,14 +3,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
-import { startTestApp, testAccountKey } from './testApp.js';
+import { startTestApp } from './testApp.js';
 import { reactionTag, witnessTag } from './crypto.js';
 import { SCHEMA, SCHEMA_VERSION, checkSchemaVersion } from './db/schema.js';
 import { MIGRATE_V9 } from './db/migrate-v9.js';
 import { MIGRATE_V10 } from './db/migrate-v10.js';
 import { MIGRATE_V11 } from './db/migrate-v11.js';
 import { MIGRATE_V12 } from './db/migrate-v12.js';
-import { migrateToV13 } from './db/migrate-v13.js';
 import { MIGRATE_V8 } from './db/migrate-v8.js';
 
 let t;
@@ -107,13 +106,12 @@ test('a deleted cup takes its witness marks with it', async () => {
 // ---------- migration v7 -> v8 ----------
 
 test('MIGRATE_V8 turns a v7 database into v8, keeps its data, and is safe to run twice', async () => {
-  assert.equal(SCHEMA_VERSION, 13);
-  testAccountKey(); // v13 seals account fields with a (throw-away) account public key
+  assert.equal(SCHEMA_VERSION, 12);
   const db = new PGlite();
   await db.exec(SCHEMA);
   // Make it look like a v7 database: no witness_marks yet, version 7.
   await db.exec('DROP TABLE witness_marks; UPDATE schema_version SET version = 7;');
-  await assert.rejects(checkSchemaVersion(db), /schema v7 but the code needs v13/, 'the app refuses a v7 database');
+  await assert.rejects(checkSchemaVersion(db), /schema v7 but the code needs v12/, 'the app refuses a v7 database');
 
   await db.query(MIGRATE_V8);
   const { rows: [{ version }] } = await db.query('SELECT max(version) AS version FROM schema_version');
@@ -123,11 +121,10 @@ test('MIGRATE_V8 turns a v7 database into v8, keeps its data, and is safe to run
   await db.query(MIGRATE_V10);
   await db.query(MIGRATE_V11);
   await db.query(MIGRATE_V12);
-  await migrateToV13(db, { env: 'local' });
   await checkSchemaVersion(db);
 
-  await migrateToV13(db, { env: 'local' }); // idempotent at the current version
+  await db.query(MIGRATE_V12); // idempotent at the current version
   const { rows: versions } = await db.query('SELECT version FROM schema_version ORDER BY version');
-  assert.deepEqual(versions.map((r) => r.version), [7, 8, 9, 10, 11, 12, 13]);
+  assert.deepEqual(versions.map((r) => r.version), [7, 8, 9, 10, 11, 12]);
   await db.close();
 });

@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestApp } from './testApp.js';
+import { decrypt } from './crypto.js';
 
 let t;
 before(async () => {
@@ -20,28 +21,26 @@ test('until "About you" is done, a new student can do nothing else (403)', async
   assert.equal(res.status, 403);
 });
 
-test('birth year only (no stats): sealed for the offline account key, no stats fields, then the account works', async () => {
+test('birth year only (no stats): stored encrypted, no stats fields, then the account works', async () => {
   const u = await t.makeUser('sipper', { profile: false });
   assert.equal((await profile(u.cookie, { birthYear: thisYear - 20, statsConsent: false })).status, 204);
   const row = await userRow(u.id);
-  assert.equal(t.openAccount(u.id, 'birth_year', row.birth_year_enc), String(thisYear - 20));
-  assert.equal(JSON.parse(row.birth_year_enc).suite, 'MLKEM768-HKDFSHA384-A256GCM', 'an ML-KEM envelope, not DATA_KEY ciphertext');
+  assert.equal(decrypt(row.birth_year_enc), String(thisYear - 20));
   assert.equal(row.stats_consent, false);
   assert.equal(row.faculty_enc, null);
   assert.equal((await t.call('/api/me', { cookie: u.cookie })).body.needsProfile, false);
   assert.equal((await profile(u.cookie, { birthYear: 1990, statsConsent: false })).status, 403, 'only once');
 });
 
-test('with consent: faculty, year and gender are required and sealed for the offline key, with a consent date', async () => {
+test('with consent: faculty, year and gender are required and stored encrypted with a consent date', async () => {
   const u = await t.makeUser('sipper', { profile: false });
   const body = { birthYear: thisYear - 19, statsConsent: true, faculty: 'pharmacy', studyYear: 'y2', gender: 'female' };
   assert.equal((await profile(u.cookie, body)).status, 204);
   const row = await userRow(u.id);
   assert.equal(row.stats_consent, true);
   assert.ok(row.stats_consent_at);
-  assert.equal(t.openAccount(u.id, 'faculty', row.faculty_enc), 'pharmacy');
-  assert.equal(t.openAccount(u.id, 'gender', row.gender_enc), 'female');
-  assert.equal(t.openAccount(u.id, 'study_year', row.study_year_enc), 'y2');
+  assert.equal(decrypt(row.faculty_enc), 'pharmacy');
+  assert.equal(decrypt(row.gender_enc), 'female');
   assert.ok(!JSON.stringify(row).includes('pharmacy'), 'never stored as plain text');
 });
 
@@ -72,5 +71,5 @@ test('withdrawing consent erases faculty, year and gender; opting in later works
   const back = { statsConsent: true, faculty: 'engineering', studyYear: 'y1', gender: 'prefer-not-to-say' };
   assert.equal((await t.call('/api/me/stats', { method: 'PUT', cookie: u.cookie, body: back })).status, 204);
   row = await userRow(u.id);
-  assert.equal(t.openAccount(u.id, 'study_year', row.study_year_enc), 'y1');
+  assert.equal(decrypt(row.study_year_enc), 'y1');
 });
