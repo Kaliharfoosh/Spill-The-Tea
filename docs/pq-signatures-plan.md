@@ -36,8 +36,8 @@ Both algorithms are built into Node's `node:crypto` (Node 24.16, OpenSSL 3.5.6).
 | Milestone | Days | Changes the app? | Status |
 |---|---|---|---|
 | **A. Standalone proof of concept** | 1–3 | Only one read-only field in `/api/health` | **Done 5 Dec** (Vercel preview checked) |
-| **B. Signed role grants** | 4–8 | Yes: schema v11, role change route, session check | **Built 5 Dec** (off until `PQ_ENFORCE` is set; rollout below) |
-| **C. Tamper-evident audit log** | 9–10 | Yes: schema v12 columns, `logAudit`, scripts | **Built 5 Dec** (always on; checkpoints by hand) |
+| **B. Signed role grants** | 4–8 | Yes: schema v11, role change route, session check | **Enforced in production 5 Dec** (`PQ_ENFORCE=enforce`, 3 staff grants) |
+| **C. Tamper-evident audit log** | 9–10 | Yes: schema v12 columns, `logAudit`, scripts | **Live 5 Dec** (chain always on; production checkpoint 1 in git) |
 | D. Dashboard, Vercel benchmark, write-up | 11–14 | Admin page only | Optional |
 
 B and C are worth doing only if the five brief requirements, the report draft (Week 11) and the
