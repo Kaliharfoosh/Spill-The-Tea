@@ -18,6 +18,7 @@ import cronRoutes from './routes/cron.js';
 import adminRoutes from './routes/admin.js';
 import statsRoutes from './routes/stats.js';
 import mfaRoutes, { requireMfaSetup, requireMfaStep } from './routes/mfa.js';
+import { pqSupport } from './pq/dualSign.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -41,9 +42,12 @@ app.use(express.json({ limit: '20kb' }));
 // Who is logged in (WP 2.1): reads the __Host-sid cookie and sets req.user, or leaves it empty.
 app.use(loadSession);
 
+// pq: does this runtime have both post-quantum signature algorithms (PQ-ACIL step A7)? Lets a Vercel
+// preview prove it before any feature depends on them. Only true/false, never version numbers, so it
+// doesn't help an attacker fingerprint the runtime.
 app.get('/api/health', async (req, res) => {
   const db = await getDb();
-  res.json({ ok: true, database: db.kind });
+  res.json({ ok: true, database: db.kind, pq: pqSupport() });
 });
 
 // Public feed of served cups, readable without logging in (WP 2.2, backend/routes/feed.js).

@@ -17,3 +17,5 @@ analytics/*.csv
 __pycache__/
 # Patch files passed around while working; never part of the project
 *.patch
+# Each developer's own local PQ signing public keys (preview / production ones are committed)
+/keys/pq-public.local.json

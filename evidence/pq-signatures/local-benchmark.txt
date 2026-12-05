@@ -1,0 +1,25 @@
+Signature benchmark: 20 rounds (+2 warm-up), message 237 B
+Node v24.16.0, OpenSSL 3.5.6, win32/x64
+
+
+Time in ms               op       median      mean        sd       p95
+ed25519                  keygen     0.030     0.033     0.006     0.043
+ed25519                  sign       0.029     0.034     0.012     0.042
+ed25519                  verify     0.077     0.079     0.004     0.085
+ml-dsa-65                keygen     0.112     0.116     0.013     0.138
+ml-dsa-65                sign       0.403     0.505     0.342     1.130
+ml-dsa-65                verify     0.097     0.101     0.009     0.113
+slh-dsa-sha2-192s        keygen      47.6      48.0     0.973      50.1
+slh-dsa-sha2-192s        sign       485.9     489.1     9.970     501.7
+slh-dsa-sha2-192s        verify     0.450     0.470     0.066     0.567
+dual                     keygen      48.1      48.5     1.644      49.6
+dual                     sign       488.5     490.6      12.4     522.2
+dual                     verify     0.551     0.591     0.089     0.736
+
+Sizes in bytes (DER)      signature   public key   private key
+ed25519                          64           44            48
+ml-dsa-65                      3309         1974          4098
+slh-dsa-sha2-192s             16224           66           116
+dual                          19533         2040          4214
+
+Raw samples written to evidence/pq-signatures/local-benchmark.csv
