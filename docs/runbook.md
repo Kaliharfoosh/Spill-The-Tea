@@ -292,9 +292,40 @@ Exit code 0 and every row PASS means the permissions match the matrix again.
 
 ---
 
-## 9. Drill record (WP 5.4)
+## 9. Drill plan and record (WP 5.4)
 
-Filled in during the timed tabletop drill on a preview deployment.
+### 9a. Target times (a plan, not a measurement)
+
+These are the times each step **should** take, from the timeline in section 2. They are targets for the
+drill, not results: nothing here was timed. The measured times go in 9b only after a drill has really been
+run.
+
+**Scenario A: Sipper can drain cups after a bad deploy**
+
+| Step | Who | Action (real button or command) | Target |
+|------|-----|---------------------------------|--------|
+| Confirm | Lead | Attack suite row `POST /api/cups/:id/drain`, sipper, shows FAIL; open the incident log | T+5 |
+| Roll back | Fixer | Vercel → Deployments → last good one → Instant Rollback | T+10 |
+| Sign out role | Fixer | Admin → Sign out a whole role → `sipper` → authenticator code | T+15 |
+| Review | Lead | Audit log → Cups drained, from the bad deploy's time | T+25 |
+| Fix | Fixer | `git revert`, new test in `backend/permissions.test.js`, PR, CI green, merge | T+40 |
+| Verify | Fixer | `npm run attack` against the live site: all PASS; Undo Rollback in Vercel | T+45 |
+| Decide | Comms | Breach? Only if personal data was read (section 6). Write the review (section 7) | T+60 |
+
+**Scenario B: a Moderator's authenticator secret leaked**
+
+| Step | Who | Action (real button or command) | Target |
+|------|-----|---------------------------------|--------|
+| Confirm | Lead | Moderator reports the lost phone; open the incident log | T+5 |
+| Sign out | Fixer | Admin → their row → Incident tools → Sign out → code | T+10 |
+| Reset MFA | Fixer | Same row → Reset MFA → code (audit: `mfa.reset`) | T+12 |
+| Review | Lead | Audit log → Cups drained, Reports resolved, Role changes, from the suspected leak time | T+25 |
+| Re-enrol | Moderator | Signs in, scans the new QR code; a code from the old secret must fail | T+35 |
+| Decide | Comms | Breach? Only if personal data was reached (section 6). Write the review | T+60 |
+
+### 9b. Drill record
+
+Filled in during the timed tabletop drill on a preview deployment or the local app.
 
 | Scenario | Date | Lead / Fixer / Comms | Contained at | Verified at | Total | Went wrong |
 |----------|------|----------------------|--------------|-------------|-------|------------|

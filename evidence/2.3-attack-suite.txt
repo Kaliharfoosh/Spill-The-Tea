@@ -1,0 +1,127 @@
+﻿
+> spill-the-tea@0.1.0 attack
+> node scripts/attack.mjs http://localhost:3001
+
+
+Spill The Tea role-attack suite against http://localhost:3001
+
+CHECK                                              WHO                 EXPECTED     GOT          OUTCOME
+-------------------------------------------------  ------------------  -----------  -----------  -------
+GET /api/posts                                     no session          200          200          PASS   
+POST /api/cups/:id/reactions                       no session          401          401          PASS   
+POST /api/cups/:id/report                          no session          401          401          PASS   
+GET /api/stats                                     no session          401          401          PASS   
+GET /api/stats                                     sipper              403          403          PASS   
+GET /api/stats                                     spiller             403          403          PASS   
+POST /api/cups                                     no session          401          401          PASS   
+POST /api/cups                                     sipper              403          403          PASS   
+POST /api/cups                                     moderator           403          403          PASS   
+POST /api/cups                                     admin               403          403          PASS   
+GET /api/cups/mine                                 no session          401          401          PASS   
+GET /api/cups/mine                                 sipper              403          403          PASS   
+GET /api/cups/mine                                 moderator           403          403          PASS   
+GET /api/cups/mine                                 admin               403          403          PASS   
+PUT /api/cups/:id                                  no session          401          401          PASS   
+PUT /api/cups/:id                                  sipper              403          403          PASS   
+PUT /api/cups/:id                                  moderator           403          403          PASS   
+PUT /api/cups/:id                                  admin               403          403          PASS   
+DELETE /api/cups/:id                               no session          401          401          PASS   
+DELETE /api/cups/:id                               sipper              403          403          PASS   
+DELETE /api/cups/:id                               moderator           403          403          PASS   
+DELETE /api/cups/:id                               admin               403          403          PASS   
+POST /api/cups/:id/witness                         no session          401          401          PASS   
+GET /api/queue                                     no session          401          401          PASS   
+GET /api/queue                                     sipper              403          403          PASS   
+GET /api/queue                                     spiller             403          403          PASS   
+GET /api/queue                                     admin               403          403          PASS   
+POST /api/cups/:id/drain                           no session          401          401          PASS   
+POST /api/cups/:id/drain                           sipper              403          403          PASS   
+POST /api/cups/:id/drain                           spiller             403          403          PASS   
+POST /api/cups/:id/drain                           admin               403          403          PASS   
+POST /api/cups/:id/reports/resolve                 no session          401          401          PASS   
+POST /api/cups/:id/reports/resolve                 sipper              403          403          PASS   
+POST /api/cups/:id/reports/resolve                 spiller             403          403          PASS   
+POST /api/cups/:id/reports/resolve                 admin               403          403          PASS   
+POST /api/users/grant-posting                      no session          401          401          PASS   
+POST /api/users/grant-posting                      sipper              403          403          PASS   
+POST /api/users/grant-posting                      spiller             403          403          PASS   
+POST /api/users/grant-posting                      admin               403          403          PASS   
+POST /api/users/revoke-posting                     no session          401          401          PASS   
+POST /api/users/revoke-posting                     sipper              403          403          PASS   
+POST /api/users/revoke-posting                     spiller             403          403          PASS   
+POST /api/users/revoke-posting                     admin               403          403          PASS   
+GET /api/admin/users                               no session          401          401          PASS   
+GET /api/admin/users                               sipper              403          403          PASS   
+GET /api/admin/users                               spiller             403          403          PASS   
+GET /api/admin/users                               moderator           403          403          PASS   
+POST /api/users/:id/role                           no session          401          401          PASS   
+POST /api/users/:id/role                           sipper              403          403          PASS   
+POST /api/users/:id/role                           spiller             403          403          PASS   
+POST /api/users/:id/role                           moderator           403          403          PASS   
+POST /api/admin/users/:id/disable                  no session          401          401          PASS   
+POST /api/admin/users/:id/disable                  sipper              403          403          PASS   
+POST /api/admin/users/:id/disable                  spiller             403          403          PASS   
+POST /api/admin/users/:id/disable                  moderator           403          403          PASS   
+GET /api/admin/audit                               no session          401          401          PASS   
+GET /api/admin/audit                               sipper              403          403          PASS   
+GET /api/admin/audit                               spiller             403          403          PASS   
+GET /api/admin/audit                               moderator           403          403          PASS   
+POST /api/admin/users/:id/mfa-reset                no session          401          401          PASS   
+POST /api/admin/users/:id/mfa-reset                sipper              403          403          PASS   
+POST /api/admin/users/:id/mfa-reset                spiller             403          403          PASS   
+POST /api/admin/users/:id/mfa-reset                moderator           403          403          PASS   
+POST /api/admin/users/:id/revoke-sessions          no session          401          401          PASS   
+POST /api/admin/users/:id/revoke-sessions          sipper              403          403          PASS   
+POST /api/admin/users/:id/revoke-sessions          spiller             403          403          PASS   
+POST /api/admin/users/:id/revoke-sessions          moderator           403          403          PASS   
+POST /api/admin/roles/sipper/revoke-sessions       no session          401          401          PASS   
+POST /api/admin/roles/sipper/revoke-sessions       sipper              403          403          PASS   
+POST /api/admin/roles/sipper/revoke-sessions       spiller             403          403          PASS   
+POST /api/admin/roles/sipper/revoke-sessions       moderator           403          403          PASS   
+GET /api/admin/inspect                             no session          401          401          PASS   
+GET /api/admin/inspect                             sipper              403          403          PASS   
+GET /api/admin/inspect                             spiller             403          403          PASS   
+GET /api/admin/inspect                             moderator           403          403          PASS   
+MFA: GET /api/stats                                moderator no MFA    403          403          PASS   
+MFA: GET /api/stats (control)                      moderator with MFA  not 403      200          PASS   
+MFA: GET /api/queue                                moderator no MFA    403          403          PASS   
+MFA: GET /api/queue (control)                      moderator with MFA  not 403      200          PASS   
+MFA: POST /api/cups/:id/drain                      moderator no MFA    403          403          PASS   
+MFA: POST /api/cups/:id/reports/resolve            moderator no MFA    403          403          PASS   
+MFA: POST /api/users/grant-posting                 moderator no MFA    403          403          PASS   
+MFA: POST /api/users/revoke-posting                moderator no MFA    403          403          PASS   
+MFA: POST /api/cups/:id/report, step not done      moderator           403          403          PASS   
+MFA: GET /api/stats                                admin no MFA        403          403          PASS   
+MFA: GET /api/stats (control)                      admin with MFA      not 403      200          PASS   
+MFA: GET /api/admin/users                          admin no MFA        403          403          PASS   
+MFA: GET /api/admin/users (control)                admin with MFA      not 403      200          PASS   
+MFA: POST /api/users/:id/role                      admin no MFA        403          403          PASS   
+MFA: POST /api/admin/users/:id/disable             admin no MFA        403          403          PASS   
+MFA: GET /api/admin/audit                          admin no MFA        403          403          PASS   
+MFA: GET /api/admin/audit (control)                admin with MFA      not 403      200          PASS   
+MFA: POST /api/admin/users/:id/mfa-reset           admin no MFA        403          403          PASS   
+MFA: POST /api/admin/users/:id/revoke-sessions     admin no MFA        403          403          PASS   
+MFA: POST /api/admin/roles/sipper/revoke-sessions  admin no MFA        403          403          PASS   
+MFA: GET /api/admin/inspect                        admin no MFA        403          403          PASS   
+MFA: GET /api/admin/inspect (control)              admin with MFA      not 403      200          PASS   
+MFA: POST /api/cups/:id/report, step not done      admin               403          403          PASS   
+GET /api/cups/:id/author (must not exist)          admin               not 200      404          PASS   
+GET /api/cups/:id/author (must not exist)          moderator           not 200      404          PASS   
+GET /api/cups/:id/unmask (must not exist)          admin               not 200      404          PASS   
+GET /api/cups/:id/unmask (must not exist)          moderator           not 200      404          PASS   
+GET /api/posts/:id/author (must not exist)         admin               not 200      404          PASS   
+GET /api/posts/:id/author (must not exist)         moderator           not 200      404          PASS   
+GET /api/reports/:id/reporter (must not exist)     admin               not 200      404          PASS   
+GET /api/reports/:id/reporter (must not exist)     moderator           not 200      404          PASS   
+feed has no private identity fields                no session          none         none         PASS   
+feed shows served cups only                        no session          served only  served only  PASS   
+feed has no private identity fields                sipper              none         none         PASS   
+feed shows served cups only                        sipper              served only  served only  PASS   
+feed has no private identity fields                spiller             none         none         PASS   
+feed shows served cups only                        spiller             served only  served only  PASS   
+feed has no private identity fields                moderator           none         none         PASS   
+feed shows served cups only                        moderator           served only  served only  PASS   
+feed has no private identity fields                admin               none         none         PASS   
+feed shows served cups only                        admin               served only  served only  PASS   
+
+PASS 116  FAIL 0  NOT BUILT 0  SKIP 0

@@ -25,9 +25,20 @@ curl.exe -sI http://spill-the-tea-jet.vercel.app/
 ```
 Expected: `308 Permanent Redirect` with `Location: https://…`.
 
+Result (5 Dec 2026):
 ```
-(paste the output)
+HTTP/1.0 308 Permanent Redirect
+Content-Type: text/plain
+Location: https://spill-the-tea-jet.vercel.app/
+Refresh: 0;url=https://spill-the-tea-jet.vercel.app/
+server: Vercel
 ```
+**Pass.** Plain HTTP is never served; the browser is sent to HTTPS permanently, and HSTS (section 3) makes it
+skip HTTP on later visits.
+
+Note: on a TE Data home connection the same request once came back as `307` from a box inside the ISP's
+network, not from Vercel. That is exactly the downgrade risk HSTS exists for: after the first HTTPS visit the
+browser never sends plain HTTP again, so a middlebox gets no chance.
 
 ## 3. Security headers on the page and on the API
 
@@ -37,9 +48,37 @@ curl.exe -sI https://spill-the-tea-jet.vercel.app/api/health
 ```
 Both must show `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Content-Security-Policy` and `Permissions-Policy`. The API answer also shows `Cache-Control: no-store`.
 
+Result (5 Dec 2026), security headers only (date, ETag and Vercel ids left out):
+
+`https://spill-the-tea-jet.vercel.app/` (the React page, headers from `vercel.json`):
 ```
-(paste the output of both)
+HTTP/1.1 200 OK
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+Referrer-Policy: no-referrer
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+X-Content-Type-Options: nosniff
+Access-Control-Allow-Origin: *
 ```
+
+`https://spill-the-tea-jet.vercel.app/api/health` (the API, headers from `backend/securityHeaders.js`):
+```
+HTTP/1.1 200 OK
+Cache-Control: no-store
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+Referrer-Policy: no-referrer
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-Request-Id: <random per request>
+```
+**Pass.** All five headers on both, with the same values, and `no-store` on the API.
+
+Two things we checked:
+- `Access-Control-Allow-Origin: *` appears on the page only. Vercel adds it to static files; they are public
+  anyway and it never carries cookies. The API sends no CORS headers at all (`backend/csrf.test.js`).
+- There is no `X-Frame-Options` header. CSP `frame-ancestors 'none'` replaces it and browsers that support
+  both follow the CSP rule, so framing (clickjacking, T-6) is still blocked.
 
 What each header does:
 
@@ -58,7 +97,12 @@ The same list lives in `backend/securityHeaders.js` and `vercel.json`; `backend/
 
 Open the live site with the browser's developer tools → **Console**. There must be no "Refused to load / execute … Content Security Policy" errors, and the feed, fonts and favicon must show. Screenshot: `evidence/csp-console.png`.
 
-*(Result: fill in)*
+Result (5 Dec 2026, Brave, logged in, page reloaded with the Console open): **no CSP errors**. The feed,
+fonts and favicon load. Screenshot: `evidence/csp-console.png`.
+
+The only message is a warning, `Unrecognized feature: 'browsing-topics'` in the Permissions-Policy header.
+Brave removed Google's Topics API, so it doesn't know that name; Chrome does. The directive turns the
+feature off, which Brave already does, so nothing is lost.
 
 ## 5. App → database traffic is encrypted (Neon)
 
@@ -84,7 +128,14 @@ Node.js version on Vercel (project `spill-the-tea`, 4 Dec 2026): the dashboard s
 
 Browser → developer tools → **Application → Cookies**: `__Host-sid` must be `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`. Screenshot: `evidence/cookie-flags.png`.
 
-*(Result: fill in once login exists)*
+Result (5 Dec 2026, live site, logged in): `__Host-sid` is **HttpOnly ✓**, **Secure ✓**, **SameSite Strict**,
+**Path `/`**, no Domain attribute (the `__Host-` prefix forbids one), and expires after 12 hours.
+Screenshot with the value covered: `evidence/cookie-flags.png`. We logged out afterwards, which deletes the
+session on the server, because an uncovered draft of the screenshot showed part of the value.
+
+What each flag stops: HttpOnly, a script stealing the cookie after an XSS; Secure, the cookie going over
+plain HTTP; SameSite Strict, other sites sending it with forged requests (CSRF); `__Host-`, a subdomain
+setting or overwriting it.
 
 ---
 
