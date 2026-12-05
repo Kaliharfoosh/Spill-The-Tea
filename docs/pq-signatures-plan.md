@@ -35,7 +35,7 @@ Both algorithms are built into Node's `node:crypto` (Node 24.16, OpenSSL 3.5.6).
 
 | Milestone | Days | Changes the app? | Status |
 |---|---|---|---|
-| **A. Standalone proof of concept** | 1–3 | Only one read-only field in `/api/health` | **Built 5 Dec** |
+| **A. Standalone proof of concept** | 1–3 | Only one read-only field in `/api/health` | **Done 5 Dec** (Vercel preview checked) |
 | B. Signed role grants | 4–8 | Yes: schema v11, role change route, session check | Not started; decide after A on preview |
 | C. Tamper-evident audit log | 9–10 | Yes: schema v11/v12 columns, scripts | Not started |
 | D. Dashboard, Vercel benchmark, write-up | 11–14 | Admin page only | Optional |
@@ -77,8 +77,9 @@ demo are on track. A on its own already gives measured evidence for report secti
 
 Explainer for the viva: `docs/pq-signatures.md`. Evidence: `evidence/pq-signatures/`.
 
-**Still to do for A:** push to `habiba`, open the preview, record `/api/health` in
-`evidence/pq-signatures/vercel-runtime.txt`.
+**Vercel runtime checked (5 Dec):** the `habiba` preview (`dpl_2B9sCke3pvjRzWXRpkStj7XTNsAg`, commit `90f2ef2`, `fra1`)
+answered `/api/health` with `"pq":{"ml-dsa-65":true,"slh-dsa-sha2-192s":true}`. Risk R5 is closed.
+Evidence: `evidence/pq-signatures/vercel-runtime.txt`. Milestone A is complete.
 
 ## 5. Milestone B: signed role grants (planned)
 
@@ -186,7 +187,7 @@ Never commit or push without asking first. One change per commit, short imperati
 | R2 | A member can't explain it in the individual discussion | 16 | Small modules, `docs/pq-signatures.md`, everyone runs `npm run pq-poc` | 8 |
 | R3 | A bug locks out every Moderator and Admin | 15 | `PQ_ENFORCE=monitor` first, preview first, bootstrap script | 8 |
 | R4 | Flaw in our own dual-signature format | 15 | Everything bound in the signed body; the experiments in section 8 | 5 |
-| R5 | Vercel's Node lacks an algorithm | 10 | `/api/health` check on preview (A7) | 5 |
+| R5 | Vercel's Node lacks an algorithm | 10 | `/api/health` check on preview (A7): passed 5 Dec | 0 (closed) |
 | R6 | Both private keys stolen from one Vercel environment | 10 | Per-environment keys, never in Neon or git, revocation | 8 |
 | R7 | Concurrent audit writes fork the chain | 9 | Advisory lock in the transaction | 3 |
 | R8 | Seed, reset and existing tests break | 9 | Throwaway test keys; signing skipped when no keys are set | 3 |
@@ -194,7 +195,7 @@ Never commit or push without asking first. One change per commit, short imperati
 | R10 | Signed role history conflicts with deletion and retention | 8 | Only user id and role; `ON DELETE CASCADE` | 4 |
 | R11 | Latency and storage | 4 | Role changes are rare | 2 |
 
-Total 120 → 60. Threats reduced: a role edited directly in Neon (10 → 5) and audit rows edited after
+Total 120 → 55 (R5 closed after the preview check). Threats reduced: a role edited directly in Neon (10 → 5) and audit rows edited after
 the trigger is dropped (8 → 4).
 
 ## 12. References

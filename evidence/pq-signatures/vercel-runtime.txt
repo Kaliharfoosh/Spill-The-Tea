@@ -1,0 +1,16 @@
+PQ-ACIL Milestone A, plan step A7: does the Vercel runtime have both post-quantum signature algorithms?
+
+Deployment:  dpl_2B9sCke3pvjRzWXRpkStj7XTNsAg (Preview, branch habiba)
+Commit:      90f2ef2 "Add dual-family post-quantum signature proof of concept"
+Region:      fra1 (x-vercel-id iad1::fra1::njkv6-1796429550049-077f4d6c2fc9)
+Checked:     Sat, 05 Dec 2026 00:12:32 GMT, by Habiba (with Claude) through the Vercel MCP fetch tool
+
+GET /api/health  ->  200 OK
+{"ok":true,"database":"neon","pq":{"ml-dsa-65":true,"slh-dsa-sha2-192s":true}}
+
+Response headers of note: cache-control no-store, strict-transport-security max-age=63072000; includeSubDomains,
+x-content-type-options nosniff, referrer-policy no-referrer, content-security-policy present.
+
+Result: PASS. The Vercel Node 24 runtime can create ML-DSA-65 (FIPS 204) and SLH-DSA-SHA2-192s (FIPS 205)
+keys, so Milestone B can sign role grants on the server. Risk R5 (runtime lacks an algorithm) is closed.
+The same request also reached Neon ("database":"neon") over the hybrid post-quantum TLS link (WP 3.3).
