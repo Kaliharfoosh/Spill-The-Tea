@@ -101,10 +101,9 @@ async function makeSample() {
   if (!file) usage('sample needs an output file.');
   const users = Number.parseInt(count ?? '20', 10);
   if (!Number.isInteger(users) || users < 1 || users > 10000) usage('users must be 1-10000.');
-  // The app's own encrypt-only path, pointed at this trust folder and environment.
-  process.env.PQ_TRUST_DIR = dir;
-  process.env.VERCEL_ENV = env === 'local' ? '' : env;
-  const { sealAccountField } = await import('../backend/pq/accountSeal.js');
+  // The app's own encrypt-only path, pointed at this trust folder, for this environment.
+  process.env.PQ_KEM_TRUST_DIR = dir;
+  const { sealAccountFieldFor } = await import('../backend/pq/accountSeal.js');
   const lines = [];
   for (let id = 1; id <= users; id++) {
     const values = {
@@ -116,7 +115,7 @@ async function makeSample() {
       gender: ['female', 'male', 'prefer-not-to-say'][id % 3],
     };
     for (const [field, value] of Object.entries(values)) {
-      lines.push(JSON.stringify({ resource: `users/${id}/${field}`, envelope: JSON.parse(sealAccountField(id, field, value)) }));
+      lines.push(JSON.stringify({ resource: `users/${id}/${field}`, envelope: JSON.parse(sealAccountFieldFor(env, id, field, value)) }));
     }
   }
   writeFileSync(file, `${lines.join('\n')}\n`);

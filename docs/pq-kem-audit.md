@@ -193,7 +193,7 @@ per user; that is a Days 6-7 design choice.
 | Days | Step | Gate |
 | --- | --- | --- |
 | 4-5 | **Done** (section 6): offline account key, encrypt-only app path, offline tool | Team agreed: offline key on one laptop |
-| 6-7 | Envelope column(s) for the six account fields as schema v13 on a Neon **branch**; new values sealed with `sealAccountField()`; migrate existing values with backup and rollback | Habiba (schema owner) reviews; Preview only |
+| 6-7 | **Done** (section 7): schema v13, the six account columns hold only account envelopes; sign-up and About you seal with the public key; existing values converted by the migration | Habiba agreed; roll out on a Neon branch + Preview first (section 7) |
 | 8-9 | Offline tool reads the sealed columns from a database export (restore check, data-subject request); permission check with the signed role state | Moaaz reviews against the threat model |
 | 10-11 | Registry signed with the dual-signature manifest; rotation (`rewrap()`) and recovery drill | |
 | 12-13 | Evaluation on Preview (Vercel runtime check first), report section | Approval before any production change |
@@ -233,3 +233,65 @@ the tool reads a file of sealed values, not the database (Days 8-9).
 
 NIST FIPS 203 (ML-KEM), FIPS 197 (AES), SP 800-38D (GCM), SP 800-57 Part 1 Rev. 5 (key management),
 RFC 5869 (HKDF), RFC 8785 (JSON canonicalization), Node.js `crypto` documentation.
+
+## 7. Days 6-7: account details sealed in the database (schema v13)
+
+Agreed with Habiba (schema owner) before building. **No new table or column**: the six account
+columns keep their names and TEXT type; what they hold changes.
+
+| | Before (v12) | After (v13) |
+| --- | --- | --- |
+| `users.email_enc`, `student_id_enc`, `birth_year_enc`, `faculty_enc`, `study_year_enc`, `gender_enc` | `v1:iv:tag:ct` under `DATA_KEY` (the app could decrypt) | ML-KEM account envelope for `users/<id>/<field>` (only the offline key can open it) |
+| Written by | `encrypt()` | `sealAccountField()` (public key only): sign-up (`routes/google.js`), About you and the stats choice (`routes/account.js`) |
+| Database rule | none | `account_fields_are_envelopes`: `account_envelope_ok()` accepts only an account envelope for **this row and this column**, or NULL. Plain text, old ciphertext, and an envelope copied from another user or column are refused by Postgres itself |
+| TOTP secret, cup text | `DATA_KEY` | unchanged (`DATA_KEY`) |
+
+- Sign-up takes the new user's id from the sequence first, because the email envelope is bound to
+  `users/<id>/email`.
+- The existing rules still work unchanged: stats fields only with consent (withdrawing erases them),
+  and "About you" done = birth year not NULL. They only test for NULL.
+- **Tools:** Admin Inspect counts envelopes as encrypted; `check-restore.js` lists them separately
+  as "well-formed envelopes" (it never has the offline key; open them with `npm run pq-kem -- check`);
+  `rotate-data-key.js` leaves them alone (they don't use `DATA_KEY`).
+- **Tests:** every test process makes a throw-away account key pair (`testApp.js`, `PQ_KEM_TRUST_DIR`,
+  test-only and ignored in production). New: the database refuses 7 kinds of wrong value; the
+  migration seals 8 old values that then open to the same text, refuses without `--env`, refuses a
+  missing public key before touching anything, and rolls back completely if one value can't be read;
+  Inspect, restore check, rotation, sign-up and About you updated to the new format.
+
+### The migration (`backend/db/migrate-v13.js`)
+
+`node --env-file=.env scripts/migrate-db.js --yes --env <local|preview|production>`
+
+In one transaction: decrypt each old value with `DATA_KEY`, seal it with the **public** key of the
+named environment, add the rule (which checks every row), rewrite the table, record v13. Any error
+rolls back everything. It never needs the private key. `--env` is required on purpose: run from a
+laptop against Neon, the process itself would say "local" and seal production data to the local key.
+
+### Rollout (each environment once; Preview before Production)
+
+1. **Key:** `npm run pq-kem -- keys preview` (later `production`) on the key holder's laptop.
+   Commit `keys/pq-kem-public.preview.json`; keep the encrypted private key file and a backup copy.
+2. **Code:** merge to `main`, so the deployment ships the public key file (`vercel.json` already
+   includes `keys/**`). Until step 3 the new code refuses the v12 database (the usual version check),
+   so do steps 2-3 together in a quiet moment, as with every schema change.
+3. **Database:** take a Neon branch/backup, then run the migration with `--env preview` (or
+   `production`) against that database, with that environment's `DATA_KEY` in `.env`.
+4. **Check:** sign in on the site; Admin Inspect shows `notEncrypted: 0` and envelopes in the six
+   columns; `npm run pq-kem -- check` on an export (Days 8-9) opens them with the offline key.
+
+**Undo:** restore the Neon branch/backup from step 3 and redeploy the previous version.
+
+**Every developer, once:** `npm run pq-kem -- keys local` (a local key pair), then
+`node --env-file=.env scripts/migrate-db.js --yes --env local` (or `npm run db:reset`). Without a local
+public key, signing in locally stops with "no account public key for local".
+
+### Honest limits
+
+- The app can no longer read a student's email, ID, birth year, faculty, year or gender, by design.
+  A future feature that needs one (e.g. emailing a student) needs a different design.
+- Backups and Neon's history from **before** the migration still hold the old `DATA_KEY` ciphertext of
+  these fields until they expire. Rotating `DATA_KEY` afterwards (runbook scenario C) limits that.
+- The database rule checks the envelope's shape and binding, not its cryptography (that needs the
+  private key); `open()` checks the rest.
+- Storage: about 1.7 KB per field instead of about 90 bytes (about 10 KB per user at most).
