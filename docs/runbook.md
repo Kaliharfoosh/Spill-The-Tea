@@ -84,9 +84,9 @@ gives Sipper `cups:moderate`.*
 
 ### Review what happened while the role was over-privileged
 1. **Audit log**, from the bad deploy's time until the rollback, one filter at a time: **Cups drained**,
-   **Verdicts**, **Reports resolved**, **Role changes**.
+   **Reports resolved**, **Role changes**, **Accounts disabled**.
 2. Undo anything that shouldn't have happened: reverse role changes from the Accounts table, and record
-   cups drained or verdicts given without real authority.
+   cups drained or reports resolved without real authority.
 3. Cup create, edit and delete events carry no actor by design (rule A1), so the log shows **what** was
    done to a cup but never **who posted** it. That is expected, not a gap.
 4. If the role reached `data:inspect`, the exposure was ciphertext, shortened tags and hashes only
@@ -98,7 +98,7 @@ gives Sipper `cups:moderate`.*
 ## 4. Scenario B: an MFA secret has leaked
 
 *Someone's TOTP secret may be known to an attacker (a screenshot of the QR code was shared, a phone was
-lost). Matters most for Verifier, Moderator and Admin, the roles that need MFA.*
+lost). Matters most for Moderator and Admin, the two roles that need MFA.*
 
 ### Detect
 - The user reports it, **or**
@@ -107,12 +107,12 @@ lost). Matters most for Verifier, Moderator and Admin, the roles that need MFA.*
 - the server log on Vercel shows a run of `auth.mfa` failures and `ratelimit.blocked` with
   `"scope":"mfa"` (5 wrong codes in a row, then 429).
 
-### Contain (T+10–25): a Verifier or Moderator
+### Contain (T+10–25): a Moderator
 1. **Sign them out everywhere.** **Admin** tab → Accounts → their row → **Incident tools → Sign out** →
    confirm → enter a fresh authenticator code. Any attacker session ends now.
 2. **Reset their MFA.** Same row → **Reset MFA** → confirm and enter a fresh authenticator code. This deletes the secret (and any recovery
    codes), ends their sessions, and writes **mfa.reset** to the audit log. Until they scan a new QR code
-   they keep only the Sipper base: no moderation, no verdicts. A reset also uses up their MFA skips, so
+   they keep only the Sipper base: no moderation, no reports queue, no stats. A reset also uses up their MFA skips, so
    at the next sign-in there is no "Skip for now": they must set up the new authenticator to get in.
 3. If their Google account may be compromised too, **Disable** the account (Accounts table, fresh code
    again) until they
@@ -140,7 +140,7 @@ lost). Matters most for Verifier, Moderator and Admin, the roles that need MFA.*
    refused.
 2. **Audit log → Show: MFA resets** and **Sessions revoked** confirm the containment steps are recorded.
 3. **Audit log**, from the suspected leak time until now: check every privileged action by that account
-   (verdicts, drains, report resolutions, role changes) and undo any the user didn't make.
+   (drains, report resolutions, posting grants and suspensions, role changes) and undo any the user didn't make.
 
 ### When to go further
 If there's any sign that `DATA_KEY` itself leaked (not just one user's secret), switch to **Scenario C**:
@@ -149,7 +149,7 @@ a stolen `DATA_KEY` would expose every TOTP secret, email and cup at once. The r
 
 ---
 
-## 5. Scenarios C, D and E (Habiba, WP 5.5)
+## 5. Scenarios C to G (Habiba, WP 5.5)
 
 - **C: suspected key exposure** (`DATA_KEY` or `PEPPER`): rotate `DATA_KEY` with
   `docs/key-rotation.md`, then **Sign out a whole role** once per role, review the audit log, breach
@@ -303,3 +303,5 @@ Filled in during the timed tabletop drill on a preview deployment.
 | C | | | | | | |
 | D | | | | | | |
 | E | | | | | | |
+| F | | | | | | |
+| G | | | | | | |
