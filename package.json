@@ -29,6 +29,7 @@
     "audit-poc": "node scripts/audit-chain-poc.js",
     "test-sessions": "node --env-file-if-exists=.env scripts/attack-sessions.js",
     "attack": "node scripts/attack.mjs",
+    "honeytokens": "node --env-file-if-exists=.env scripts/honeytokens.js",
     "test": "node --test"
   },
   "dependencies": {

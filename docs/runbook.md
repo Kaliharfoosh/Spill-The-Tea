@@ -149,7 +149,7 @@ a stolen `DATA_KEY` would expose every TOTP secret, email and cup at once. The r
 
 ---
 
-## 5. Scenarios C to G (Habiba, WP 5.5)
+## 5. Scenarios C to H (C–G Habiba, WP 5.5; H Moaaz)
 
 - **C: suspected key exposure** (`DATA_KEY` or `PEPPER`): rotate `DATA_KEY` with
   `docs/key-rotation.md`, then **Sign out a whole role** once per role, review the audit log, breach
@@ -217,6 +217,41 @@ whoever edited the log may also have changed roles (scenario F).
 
 **If verify reports a bad signature on a committed checkpoint:** check `git log -p audit-checkpoints/`.
 A changed file means the git copy was tampered with; the signatures make that obvious.
+
+### Scenario H: a honeytoken tripped (Moaaz)
+
+What they are: a fake Admin account, a fake cup and some decoy API paths (`backend/honeytokens.js`). No
+honest person has a reason to touch the first two, so an alarm on them means someone has data they
+shouldn't. Which account and cup are fake is only in the `HONEYTOKENS` env var, never in the database.
+
+**Detect (T+0–10).** Any of:
+- Vercel logs: an `error` line with `"event":"security.honeytoken"`. `kind` says which trap:
+  `admin-login` (someone tried the fake Admin's username: **our users table has leaked**) or `cup`
+  (someone asked for the fake cup's id: **the posts table has leaked**, or someone is trying ids one by one).
+- Admin → Audit log → filter **Honeytoken alarms**. "Who" is the account that was signed in, if any.
+- A `warn` line `security.decoy-path` alone is only someone scanning: note it, no incident.
+
+The IP is already blocked from the whole API for an hour (as `ipTag`, never the raw IP).
+
+**Contain (T+10–25).**
+1. If "Who" shows an account: that account or its session is in the wrong hands. Admin → their row →
+   Incident tools → **Sign out**, then **Reset MFA** (scenario B steps).
+2. A leaked users or posts table means the database itself was reached: reset the database password in
+   Neon and update `DATABASE_URL` in Vercel (as in scenario G), then run scenario G's
+   `npm run verify-artifacts -- --env production` to see whether the audit log was changed too.
+3. If cup content may have been read, the attacker may also have `DATA_KEY`: follow scenario C.
+
+**Recover (T+25–45).** Plant fresh honeytokens (`npm run honeytokens -- plant --production`, with a new
+`--admin` name), update `HONEYTOKENS` in Vercel and redeploy: the old ones are now known to the attacker.
+Then `npm run honeytokens -- check` must print `OK` for each.
+
+**Decide.** A tripped `admin-login` or `cup` honeytoken is evidence that personal data left our control,
+so it counts as a breach: go to section 6 and start the **72-hour** clock for the PDPC from the time of
+the alarm.
+
+**Limits (say these in the review).** An attacker who reads our public repo knows the decoy paths. One who
+understands the signed role grants may notice the fake Admin has none. An attacker who never uses what
+they stole (just sells it) trips nothing. Honeytokens make a leak visible; they don't stop one.
 
 ---
 
@@ -336,3 +371,4 @@ Filled in during the timed tabletop drill on a preview deployment or the local a
 | E | | | | | | |
 | F | | | | | | |
 | G | | | | | | |
+| H | | | | | | |

@@ -67,8 +67,10 @@ try {
   for (const s of signed) console.log(`${dryRun ? 'would sign' : 'signed    '}  user:${s.id}  ${s.handle}  ${s.role}${s.version ? `  v${s.version}` : ''}`);
   for (const s of skipped) console.log(`SKIPPED     user:${s.id}  ${s.handle}  ${s.role}  (${s.reason})`);
   console.log(`${signed.length} grant(s) ${dryRun ? 'to sign' : 'signed'} for ${env}.`);
-  if (skipped.length) {
-    console.log(`${skipped.length} account(s) have grants that fail the check: possible tampering (docs/runbook.md scenario F).`);
+  // The fake Admin (backend/honeytokens.js) is skipped on purpose: not a problem.
+  const failing = skipped.filter((s) => s.reason !== 'honeytoken');
+  if (failing.length) {
+    console.log(`${failing.length} account(s) have grants that fail the check: possible tampering (docs/runbook.md scenario F).`);
     console.log('Check them. Only after a key rotation, re-run with --resign.');
     process.exitCode = 3;
   }

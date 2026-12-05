@@ -182,6 +182,7 @@ const FILTERS = [
   ['reports.resolved', 'Reports resolved'],
   ['mfa.reset', 'MFA resets'],
   ['sessions.revoked', 'Sessions revoked'],
+  ['honeytoken', 'Honeytoken alarms'],
 ];
 
 // The audit log is the one place where exact times are shown: it records what Admins, Moderators and

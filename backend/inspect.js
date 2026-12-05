@@ -20,6 +20,7 @@
 
 import { query } from './db/connection.js';
 import { ACCOUNT_COLUMNS, isAccountEnvelope } from './pq/accountSeal.js';
+import { isHoneyAdmin, isHoneyCup } from './honeytokens.js';
 
 export const INSPECT_LIMIT = 20; // newest rows per table; enough for the demo
 // Any key version (v1, v2, ...): after a key rotation (WP 5.2, docs/key-rotation.md) values start with v2.
@@ -46,21 +47,27 @@ const ACCOUNT = new Set(Object.values(ACCOUNT_COLUMNS));
 const looksRight = (column, value) => (ACCOUNT.has(column) ? isAccountEnvelope(value) : looksEncrypted(value));
 
 export async function inspectRows({ limit = INSPECT_LIMIT, db = { query } } = {}) {
-  const { rows: users } = await db.query(
+  let { rows: users } = await db.query(
     `SELECT id, handle, role, ${ENCRYPTED.users.join(', ')}, email_hash, google_sub_hash,
             password_hash IS NOT NULL AS has_password, mfa_enabled, stats_consent, disabled
        FROM users ORDER BY id DESC LIMIT $1`,
     [limit],
   );
-  const { rows: posts } = await db.query(
+  let { rows: posts } = await db.query(
     `SELECT id, content_enc, author_tag, author_handle, status, verdict, created_at
        FROM posts ORDER BY id DESC LIMIT $1`,
     [limit],
   );
-  const { rows: reports } = await db.query(
+  let { rows: reports } = await db.query(
     'SELECT id, post_id, reporter_tag, resolved FROM reports ORDER BY id DESC LIMIT $1',
     [limit],
   );
+  // Honeytokens (backend/honeytokens.js) are left out of this view, so it can't be used to tell the
+  // fake Admin and the fake cup apart from real ones.
+  users = users.filter((u) => !isHoneyAdmin(u.handle));
+  posts = posts.filter((p) => !isHoneyCup(p.id));
+  reports = reports.filter((r) => !isHoneyCup(r.post_id));
+
   // Sessions have no id column, and ordering by time would need the times we hide; the hash order is
   // as good as random, which is fine for a sample.
   const { rows: sessions } = await db.query(
