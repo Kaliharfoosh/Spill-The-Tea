@@ -10,7 +10,7 @@
 // - Served cups only (a hidden cup can't be witnessed), one mark per user per cup.
 // - You can't witness your own cup: a writer vouching for their own story proves nothing. Checked by
 //   recomputing the author tag, the same way "my cups" works; nothing about the writer is revealed.
-// Privacy (CLAUDE.md rules 1 and 6): marks are stored as witnessTag = HMAC(PEPPER, user + cup), with no
+// Privacy (project rules 1 and 6): marks are stored as witnessTag = HMAC(PEPPER, user + cup), with no
 // user id and no time, so the table can't say who witnessed what or when. Not in the audit log either:
 // its actor would be the witness. The log line has the cup only.
 

@@ -386,7 +386,7 @@ footer.end { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13
       <tr><td>Input validation</td><td>Checking every input's type, length and allowed values before use.</td><td>WP 1.8.</td></tr>
       <tr><td>zod / schema / <code>.strict()</code></td><td>A library describing allowed input; <code>.strict()</code> refuses extra fields.</td><td><code>backend/schemas.js</code>.</td></tr>
       <tr><td>SQL injection</td><td>Input that changes the meaning of a database query.</td><td>Only <code>query(sql, params)</code> with <code>$1</code> placeholders.</td></tr>
-      <tr><td>Parameterised query</td><td>Query text and values are sent separately, so values can't become SQL.</td><td>Rule in <code>CLAUDE.md</code>.</td></tr>
+      <tr><td>Parameterised query</td><td>Query text and values are sent separately, so values can't become SQL.</td><td>Rule in <code>docs/project-rules.md</code>.</td></tr>
       <tr><td>SSRF</td><td>Making our server fetch an attacker's chosen URL.</td><td>N/A: we never fetch user-supplied URLs.</td></tr>
       <tr><td>JWT</td><td>A self-contained signed token, an alternative to sessions.</td><td>N/A: we use database sessions.</td></tr>
       <tr><td>EXIF</td><td>Hidden photo metadata, e.g. GPS location and camera serial.</td><td>Only matters if the uploads stretch goal is built.</td></tr>

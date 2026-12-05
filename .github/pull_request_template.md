@@ -13,7 +13,7 @@
 - [ ] Tests pass locally (`npm test`) and the build works (`npm run build`)
 - [ ] New or changed behaviour has tests
 - [ ] No secrets, keys or `.env` values in the diff, screenshots or evidence files
-- [ ] Privacy rules in `CLAUDE.md` still hold (no `user_id` on posts, no authors or reporters in logs, fuzzy times only)
+- [ ] Privacy rules in `docs/project-rules.md` still hold (no `user_id` on posts, no authors or reporters in logs, fuzzy times only)
 - [ ] Access checks are in the API (`requirePerm()`), not only in the React UI
 - [ ] Schema changes are in `backend/db/schema.js` and the reset step is noted below
 - [ ] One line added to `BUILD_LOG.md`

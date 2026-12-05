@@ -1,0 +1,66 @@
+time="2026-12-05T02:07:22+02:00" level=info msg="homepage: cache-control=public, max-age=0; x-vercel-cache=absent" source=console
+time="2026-12-05T02:07:22+02:00" level=info msg="feed: cache-control=no-store; x-vercel-cache=absent; posts=5" source=console
+
+
+  █ THRESHOLDS 
+
+    checks{name:feed}
+    ✓ 'rate==1' rate=100.00%
+
+    checks{name:homepage}
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_duration{name:feed}
+    ✓ 'p(95)<800' p(95)=4.64ms
+
+    http_req_duration{name:homepage}
+    ✓ 'p(95)<500' p(95)=3.17ms
+
+    http_req_failed{name:feed}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_req_failed{name:homepage}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{name:feed}
+    ✓ 'count>0' count=50
+
+    http_reqs{name:homepage}
+    ✓ 'count>0' count=50
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 412     40.789281/s
+    checks_succeeded...: 100.00% 412 out of 412
+    checks_failed......: 0.00%   0 out of 412
+
+    ✓ HTTP 200
+    ✓ expected content type
+    ✓ expected response body
+    ✓ expected cache policy
+
+    HTTP
+    http_req_duration..............: avg=2.14ms med=1.52ms  p(95)=4.05ms max=51.97ms
+      { expected_response:true }...: avg=2.14ms med=1.52ms  p(95)=4.05ms max=51.97ms
+      { name:feed }................: avg=2.05ms med=1.61ms  p(95)=4.64ms max=6.72ms 
+      { name:homepage }............: avg=1.21ms med=948.3µs p(95)=3.17ms max=4.05ms 
+    http_req_failed................: 0.00%  0 out of 103
+      { name:feed }................: 0.00%  0 out of 50
+      { name:homepage }............: 0.00%  0 out of 50
+    http_reqs......................: 103    10.19732/s
+      { name:feed }................: 50     4.950155/s
+      { name:homepage }............: 50     4.950155/s
+
+    EXECUTION
+    iteration_duration.............: avg=1s     med=1s      p(95)=1s     max=1s     
+    iterations.....................: 50     4.950155/s
+    vus............................: 5      min=5        max=5
+    vus_max........................: 5      min=5        max=5
+
+    NETWORK
+    data_received..................: 165 kB 16 kB/s
+    data_sent......................: 7.8 kB 770 B/s
+
+
+

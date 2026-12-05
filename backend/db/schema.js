@@ -1,7 +1,7 @@
 // Database schema, version 4 (WP 1.3, 1.10, 2.2). Kept as a JS string (not a .sql file) so Vercel bundles it
 // with the serverless function automatically. Diagram and reasons: docs/data-model.md.
 //
-// Privacy notes (see CLAUDE.md):
+// Privacy notes (see docs/project-rules.md):
 // - posts has NO user_id column, and nothing else links a cup to a person. Authorship is an HMAC
 //   tag (author_tag) that proves "this is yours" to its writer but can't be reversed, admins included.
 // - Reports and reactions store HMAC tags too, never a user id: one report / one reaction per user
@@ -233,7 +233,7 @@ CREATE TABLE IF NOT EXISTS reaction_marks (
 
 ${WITNESS_MARKS}
 
--- Reports: a hashed reporter tag, never a reporter id (CLAUDE.md rule 8). No timestamp either,
+-- Reports: a hashed reporter tag, never a reporter id (project rule 8). No timestamp either,
 -- so the time of a report can't be matched against who was online.
 CREATE TABLE IF NOT EXISTS reports (
   id            SERIAL PRIMARY KEY,

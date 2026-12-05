@@ -226,7 +226,7 @@ Tests sit next to the code as `*.test.js` and run with `npm test` (`node --test`
 
 ## 10. Git
 
-Work on `habiba` and open a pull request into `main`, like every other change (CLAUDE.md, CONTRIBUTING.md).
+Work on `habiba` and open a pull request into `main`, like every other change (docs/project-rules.md, CONTRIBUTING.md).
 Never commit or push without asking first. One change per commit, short imperative messages, e.g.
 "Add dual-family signature proof of concept".
 

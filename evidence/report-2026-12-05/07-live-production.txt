@@ -1,0 +1,32 @@
+Live production check, 2026-12-05 09:10 UTC
+GET https://spill-the-tea-jet.vercel.app/api/health
+HTTP/2 200 
+cache-control: no-store
+content-security-policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+referrer-policy: no-referrer
+strict-transport-security: max-age=63072000; includeSubDomains
+x-content-type-options: nosniff
+x-request-id: 6aa32193-4b19-42cb-b6c1-71bb0adc7dfb
+{"ok":true,"database":"neon","pq":{"ml-dsa-65":true,"slh-dsa-sha2-192s":true}}
+
+
+GET https://spill-the-tea-jet.vercel.app/ (React page headers)
+HTTP/2 200 
+content-security-policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+referrer-policy: no-referrer
+strict-transport-security: max-age=63072000; includeSubDomains
+x-content-type-options: nosniff
+
+GET /api/queue without a session
+{"error":"Please log in","requestId":"8d8532ea-8dda-4edd-b788-00fcfb6484d2"}
+HTTP 401
+GET /api/admin/inspect without a session
+{"error":"Please log in","requestId":"d17c84a2-293e-43dc-92cf-b9ef53e633d3"}
+HTTP 401
+POST /api/cups without X-Requested-With (CSRF header)
+{"error":"Not allowed","requestId":"adeda68b-dba0-401d-92ff-8d3ee225fc10"}
+HTTP 403
+TLS 1.2 max client (curl)
+200 ssl_verify=0

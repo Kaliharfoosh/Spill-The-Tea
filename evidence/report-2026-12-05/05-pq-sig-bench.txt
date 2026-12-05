@@ -1,0 +1,28 @@
+Signature benchmark: 20 rounds (+2 warm-up), message 237 B
+Node v24.16.0, OpenSSL 3.5.6, win32/x64
+
+  ed25519 done
+  ml-dsa-65 done
+  slh-dsa-sha2-192s done
+  dual done
+
+Time in ms               op       median      mean        sd       p95
+ed25519                  keygen     0.030     0.033     0.008     0.052
+ed25519                  sign       0.029     0.031     0.005     0.040
+ed25519                  verify     0.078     0.082     0.012     0.099
+ml-dsa-65                keygen     0.112     0.116     0.007     0.128
+ml-dsa-65                sign       0.325     0.393     0.229     0.717
+ml-dsa-65                verify     0.099     0.108     0.024     0.126
+slh-dsa-sha2-192s        keygen      48.6      49.7     3.757      58.4
+slh-dsa-sha2-192s        sign       487.1     501.4      30.5     572.5
+slh-dsa-sha2-192s        verify     0.454     0.473     0.054     0.609
+dual                     keygen      48.9      50.7     3.669      57.9
+dual                     sign       490.4     498.5      21.5     525.3
+dual                     verify     0.558     0.587     0.077     0.672
+
+Sizes in bytes (DER)      signature   public key   private key
+ed25519                          64           44            48
+ml-dsa-65                      3309         1974          4098
+slh-dsa-sha2-192s             16224           66           116
+dual                          19533         2040          4214
+exit 0

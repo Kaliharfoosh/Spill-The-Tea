@@ -12,7 +12,7 @@
 //   req.valid, never req.body, so unchecked input can't slip through by accident.
 // - Every refusal is logged as a validation anomaly (for the audit log in WP 2.6). We log WHERE it
 //   failed and WHY (field path, error code, unknown field names), never the values sent, because a
-//   value may be a password or the text of a cup (CLAUDE.md rule 6).
+//   value may be a password or the text of a cup (project rule 6).
 
 import { logSafe, publicMessage } from './log.js';
 

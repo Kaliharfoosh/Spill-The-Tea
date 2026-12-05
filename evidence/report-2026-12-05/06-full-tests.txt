@@ -1,0 +1,969 @@
+
+> spill-the-tea@0.1.0 test
+> node --test
+
+{"time":"2026-12-05T09:11:06.559Z","level":"warn","event":"authz.denied","requestId":"cba0ca77-7557-4690-afd6-1a623f93cfe9","method":"GET","route":"/admin/users","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:06.615Z","level":"warn","event":"authz.denied","requestId":"88a31e69-b31b-44ed-8644-168a8a06ed52","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.641Z","level":"warn","event":"authz.denied","requestId":"05d7082a-ea32-4c50-98e0-16328b41dbdb","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.648Z","level":"warn","event":"authz.denied","requestId":"412e2275-c448-4d9b-820f-3e71f22ddb53","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.717Z","level":"warn","event":"authz.denied","requestId":"651245af-f972-43b8-b8a7-c91974760be1","method":"POST","route":"/users/5/role","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:06.725Z","level":"warn","event":"authz.denied","requestId":"bef5d05d-f73e-4239-aa4f-7b4630e5bcc4","method":"POST","route":"/users/5/role","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.732Z","level":"warn","event":"authz.denied","requestId":"921c5574-4ffd-4218-b8a9-f3be2343dc7d","method":"POST","route":"/users/5/role","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.738Z","level":"warn","event":"authz.denied","requestId":"55a7406e-fffb-4e76-bce9-e1d0c31ed8d4","method":"POST","route":"/users/5/role","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.741Z","level":"warn","event":"authz.denied","requestId":"83a75e68-4d58-4225-88cd-bc01e2ffb9dc","method":"POST","route":"/admin/users/5/disable","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:06.751Z","level":"warn","event":"authz.denied","requestId":"a3fca8ee-6898-42fc-a3d8-4cf00dfd8d68","method":"POST","route":"/admin/users/5/disable","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.757Z","level":"warn","event":"authz.denied","requestId":"52e2b969-e4e0-4081-97cb-c4b711243a87","method":"POST","route":"/admin/users/5/disable","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.790Z","level":"warn","event":"authz.denied","requestId":"b23aa1cf-a7af-4706-ac38-17301fc53005","method":"POST","route":"/admin/users/5/disable","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.792Z","level":"warn","event":"authz.denied","requestId":"d4a3d00d-b15f-484e-9e85-913555219381","method":"GET","route":"/admin/audit","status":401,"perm":"audit:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:06.797Z","level":"warn","event":"authz.denied","requestId":"daf2b396-8cbb-433f-9312-9c98ab0ad6c8","method":"GET","route":"/admin/audit","status":403,"perm":"audit:read","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.802Z","level":"warn","event":"authz.denied","requestId":"21d50a25-0ff4-4e6c-8da6-f0a553b97e27","method":"GET","route":"/admin/audit","status":403,"perm":"audit:read","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:06.807Z","level":"warn","event":"authz.denied","requestId":"9a947ce0-f187-4dff-a300-7920b2b3f029","method":"GET","route":"/admin/audit","status":403,"perm":"audit:read","role":"sipper","reason":"role-lacks-permission"}
+✔ only the Admin can use the admin routes: other roles get 403, nobody logged in gets 401 (4219.5986ms)
+{"time":"2026-12-05T09:11:06.830Z","level":"warn","event":"authz.denied","requestId":"dcf2747f-ff33-4b37-a962-0c8870548d84","method":"POST","route":"/users/6/role","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+✔ DONE WHEN: a Moderator trying to make someone Admin gets 403, and nothing changes (13.282ms)
+✔ the user list shows handle, role, MFA and status, and no personal data (9.8944ms)
+{"time":"2026-12-05T09:11:06.882Z","level":"info","event":"mfa.step-up","requestId":"375a5002-e6a3-432f-a14c-1db58f7365af","actorId":1,"method":"code","route":"/users/7/role"}
+{"time":"2026-12-05T09:11:06.895Z","level":"info","event":"role.changed","requestId":"375a5002-e6a3-432f-a14c-1db58f7365af","actorId":1,"target":"user:7","from":"sipper","to":"spiller"}
+✔ the Admin changes a role: it is saved, the user is signed out, and it is in the audit log (152.1909ms)
+{"time":"2026-12-05T09:11:07.042Z","level":"warn","event":"authz.denied","requestId":"a4e9f971-f800-4625-b093-aa9a60ccba09","method":"POST","route":"/users/8/role","status":403,"perm":"users:manage","role":"admin","reason":"role-change-not-allowed"}
+{"time":"2026-12-05T09:11:07.049Z","level":"warn","event":"authz.denied","requestId":"23edb5d3-bf64-469e-85b1-6b2734b02973","method":"POST","route":"/users/1/role","status":403,"perm":"users:manage","role":"admin","reason":"role-change-not-allowed"}
+{"time":"2026-12-05T09:11:07.057Z","level":"warn","event":"authz.denied","requestId":"8ae73db0-5415-4f9a-8211-f4879907104a","method":"POST","route":"/users/8/role","status":403,"perm":"users:manage","role":"admin","reason":"role-change-not-allowed"}
+{"time":"2026-12-05T09:11:07.098Z","level":"warn","event":"authz.denied","requestId":"82d84f1a-3a8e-43d3-b69a-2b3b15194176","method":"POST","route":"/users/8/role","status":403,"perm":"users:manage","role":"admin","reason":"role-change-not-allowed"}
+{"time":"2026-12-05T09:11:07.107Z","level":"warn","event":"authz.denied","requestId":"8f02475b-874b-4baf-ac3a-914ef2272d08","method":"POST","route":"/users/8/role","status":403,"perm":"users:manage","role":"admin","reason":"role-change-not-allowed"}
+✔ refused role changes: make Admin, change the Admin, same role, bad body, no such user (144.2755ms)
+{"time":"2026-12-05T09:11:07.198Z","level":"info","event":"mfa.step-up","requestId":"7aa07f1a-3f6f-4445-831d-6d61fb18c977","actorId":1,"method":"code","route":"/admin/users/9/disable"}
+{"time":"2026-12-05T09:11:07.224Z","level":"info","event":"user.disabled","requestId":"7aa07f1a-3f6f-4445-831d-6d61fb18c977","actorId":1,"target":"user:9"}
+{"time":"2026-12-05T09:11:07.273Z","level":"info","event":"mfa.step-up","requestId":"3492daf5-4ccf-4a05-becd-af4f6fa94d42","actorId":1,"method":"code","route":"/admin/users/9/disable"}
+✔ the Admin disables an account: signed out, can't be changed, recorded once (176.9437ms)
+{"time":"2026-12-05T09:11:07.342Z","level":"info","event":"mfa.step-up-locked","requestId":"33468190-4b48-447b-99be-4ae57347701e","actorId":1}
+✔ disabling needs a fresh authenticator code: none, a bad one or a reused one is 403 and changes nothing (109.3722ms)
+{"time":"2026-12-05T09:11:07.459Z","level":"info","event":"mfa.step-up","requestId":"ebed9605-f2fe-4720-9f93-1b4875f31423","actorId":1,"method":"code","route":"/admin/users/1/disable"}
+{"time":"2026-12-05T09:11:07.513Z","level":"info","event":"mfa.step-up","requestId":"fc182136-46ef-4625-bd61-d589976d9b06","actorId":1,"method":"code","route":"/admin/users/999999/disable"}
+{"time":"2026-12-05T09:11:07.562Z","level":"warn","event":"validation.rejected","requestId":"3f3db525-6545-4f8e-a3c0-b11b58154262","method":"POST","route":"/admin/users/1/disable","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["force"]}]}
+✔ an Admin can't be disabled, and an unknown id is 404 (137.0533ms)
+{"time":"2026-12-05T09:11:07.619Z","level":"info","event":"cup.created","requestId":"adf4b2e1-c980-48cd-a531-08262c0bc4f3","target":"cup:7"}
+{"time":"2026-12-05T09:11:07.629Z","level":"info","event":"cup.reported","requestId":"9375b287-8ce7-44fc-b410-ded1d579a02b","target":"cup:7"}
+{"time":"2026-12-05T09:11:07.647Z","level":"info","event":"reports.resolved","requestId":"ffe02de0-015c-4aa3-9c4c-3a1238d935cd","actorId":2,"target":"cup:7"}
+{"time":"2026-12-05T09:11:07.671Z","level":"info","event":"cup.drain","requestId":"6fac9e6b-9f03-4394-88d2-1b65e1f08c46","actorId":2,"target":"cup:7"}
+✔ Moderator and Verifier actions are recorded with them as the actor; writing or reporting a cup never is (139.963ms)
+{"time":"2026-12-05T09:11:07.738Z","level":"info","event":"mfa.step-up","requestId":"7ea24fce-bf9d-4cd7-88f2-b24b15d811da","actorId":2,"method":"code","route":"/users/grant-posting"}
+{"time":"2026-12-05T09:11:07.757Z","level":"info","event":"role.changed","requestId":"7ea24fce-bf9d-4cd7-88f2-b24b15d811da","actorId":2,"target":"user:11","from":"sipper","to":"spiller"}
+✔ a Moderator promoting a Sipper to Witness is recorded (63.3132ms)
+✔ the audit page lists newest first with handles, and filters by action or family (24.2641ms)
+{"time":"2026-12-05T09:11:07.832Z","level":"warn","event":"validation.rejected","requestId":"e769e39a-54e2-49c6-911b-589076ba0395","method":"GET","route":"/admin/audit","part":"query","issues":[{"path":"action","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:07.837Z","level":"warn","event":"validation.rejected","requestId":"1ca3c02c-faad-4ac1-9a34-2030fb17f50a","method":"GET","route":"/admin/audit","part":"query","issues":[{"path":"limit","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:07.843Z","level":"warn","event":"validation.rejected","requestId":"509556cf-7410-4fbc-bad2-58cf512b733b","method":"GET","route":"/admin/audit","part":"query","issues":[{"path":"limit","problem":"too_big"}]}
+{"time":"2026-12-05T09:11:07.847Z","level":"warn","event":"validation.rejected","requestId":"c726cf6c-29b2-47cc-9a44-2c81068ceb58","method":"GET","route":"/admin/audit","part":"query","issues":[{"path":"before","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:07.852Z","level":"warn","event":"validation.rejected","requestId":"da7b11cc-e905-4bd3-a39d-0daf95a91245","method":"GET","route":"/admin/audit","part":"query","issues":[{"path":"","problem":"unrecognized_keys","fields":["author"]}]}
+✔ the audit page pages with before and limit, and refuses bad filters with 400 (57.8403ms)
+✔ audit rows can't be changed or deleted, even straight in SQL (WP 1.10 trigger) (4.5146ms)
+{"time":"2026-12-05T09:11:07.875Z","level":"warn","event":"authz.denied","requestId":"9d7fad7d-e8e0-44eb-bf81-0176784d3d33","method":"POST","route":"/admin/users/13/mfa-reset","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.892Z","level":"info","event":"mfa.step-up","requestId":"748624ee-d574-40f1-b9b4-396e22a4abba","actorId":12,"method":"code","route":"/admin/users/13/mfa-reset"}
+{"time":"2026-12-05T09:11:07.898Z","level":"info","event":"mfa.reset","requestId":"748624ee-d574-40f1-b9b4-396e22a4abba","actorId":12,"target":"user:13"}
+✔ resetting student MFA requires step-up, revokes sessions and codes, and records an audit event (55.942ms)
+✔ logAudit inserts one row with placeholders, never values inside the SQL (8.6126ms)
+✔ the request ID is optional (0.4071ms)
+✔ the actions use the same names as the logSafe events in the routes (0.2275ms)
+✔ nobody can be recorded as made Admin, and cup events with an author or reporter do not exist (0.1341ms)
+✔ an action that is not on the list is refused and nothing is written (3.4366ms)
+✔ a target that is not "user:<id>" or "cup:<id>" is refused (1.0044ms)
+✔ role-wide runbook actions take a role target, and only a real role (WP 5.2) (1.5106ms)
+✔ each action only takes its own kind of target (0.2428ms)
+✔ the actor must be a real user id, and the request ID must be ours (0.6201ms)
+✔ there is no way to pass extra text: unknown fields never reach the database (0.4506ms)
+✔ audit(req) refuses a request with nobody logged in (0.2596ms)
+✔ filters are exact actions or their families, nothing else (0.1442ms)
+✔ listAudit checks its filters before querying (0.2636ms)
+✔ on Postgres: rows are saved and listed newest first, with handles, filtered by action or family (3339.2084ms)
+✔ on Postgres: paging with beforeId and limit (2146.0284ms)
+✔ on Postgres: the audit_log table has no column that could hold an author, reporter or free text (1375.1055ms)
+✔ every new row is linked to the one before it, and the chain checks out (3278.287ms)
+✔ rows from before v12 (no hash) are allowed only before the chain starts (1733.0102ms)
+✔ editing a row breaks its hash (1253.6329ms)
+✔ deleting, inserting or reordering rows breaks the links (2709.7461ms)
+✔ writes at the same moment still form one unbroken chain (the advisory lock) (735.1089ms)
+✔ a failed insert writes nothing and leaves the chain intact (602.5882ms)
+✔ the Merkle root changes when any row changes, and leaves and nodes cannot be confused (1.0283ms)
+✔ a checkpoint is dual-signed and matches the untouched log (1117.6217ms)
+✔ rewriting the log and recomputing every hash passes the chain but fails the signed checkpoint (1071.9274ms)
+✔ deleting the newest covered rows is caught by the checkpoint count (1164.7052ms)
+✔ a fake checkpoint, a moved checkpoint, or one from another environment is refused (1902.0692ms)
+✔ checkpoints refuse a broken chain, and keys that are not in the trust file (474.273ms)
+✔ a later checkpoint that covers fewer rows than an earlier one is reported (1693.5903ms)
+✔ checkpoint files are numbered, read back in order, and never overwritten (1008.7076ms)
+{"time":"2026-12-05T09:11:07.285Z","level":"info","event":"seed.admin-created","handle":"testadmin"}
+{"time":"2026-12-05T09:11:07.756Z","level":"info","event":"auth.login","requestId":"d0f9c525-201f-4cc3-89c4-84e91df4fffb","method":"password","outcome":"success","actorId":1}
+✔ the seeded Admin logs in with a password and gets a hardened __Host-sid cookie (5123.713ms)
+{"time":"2026-12-05T09:11:08.213Z","level":"info","event":"auth.login","requestId":"671e1c89-24f5-4c39-99dd-9a9e267f66d9","method":"password","outcome":"success","actorId":1}
+{"time":"2026-12-05T09:11:08.598Z","level":"warn","event":"auth.login","requestId":"4bcde6af-7410-432f-bae1-738d26c75abe","method":"password","outcome":"failure"}
+✔ usernames are not case-sensitive, passwords are (811.7762ms)
+{"time":"2026-12-05T09:11:08.969Z","level":"warn","event":"auth.login","requestId":"28d9304a-6e4a-491f-bb6c-4cbe1c712eb9","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:09.361Z","level":"warn","event":"auth.login","requestId":"fecb2f75-10b4-4454-b3fd-8ad1c1e3ce2f","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:09.727Z","level":"warn","event":"auth.login","requestId":"e0f57059-c045-40a4-b9c5-5935d12b4b6c","method":"password","outcome":"failure"}
+✔ wrong password, unknown username and a student handle all get the identical reply (1128.98ms)
+{"time":"2026-12-05T09:11:10.103Z","level":"info","event":"auth.login","requestId":"df0d770c-e6e1-4959-a04e-170ba0742d03","method":"password","outcome":"success","actorId":1}
+{"time":"2026-12-05T09:11:10.457Z","level":"info","event":"auth.login","requestId":"fb97d07b-e853-434f-9e15-1f038e93bd7c","method":"password","outcome":"success","actorId":1}
+✔ every login gets a brand-new session token (no session fixation) (729.2975ms)
+✔ only a bcrypt cost-12 hash is stored, and students have no password at all (2.2451ms)
+✔ password rules: 12-64 characters, at most 72 bytes, spaces fine, common ones refused (0.8596ms)
+{"time":"2026-12-05T09:11:10.806Z","level":"info","event":"auth.login","requestId":"b62a7264-8921-4c42-880d-bb7e48c264c9","method":"password","outcome":"success","actorId":1}
+{"time":"2026-12-05T09:11:10.823Z","level":"info","event":"mfa.step-up","requestId":"ef9d9ef3-5cf6-44d0-b796-b8b42a673bdd","actorId":1,"method":"code","route":"/auth/password"}
+{"time":"2026-12-05T09:11:11.152Z","level":"warn","event":"auth.password-change","requestId":"ef9d9ef3-5cf6-44d0-b796-b8b42a673bdd","outcome":"wrong-current","actorId":1}
+{"time":"2026-12-05T09:11:11.165Z","level":"info","event":"mfa.step-up","requestId":"ce3766a3-b5f7-4c95-b8f1-50dfa526ed17","actorId":1,"method":"code","route":"/auth/password"}
+{"time":"2026-12-05T09:11:11.483Z","level":"info","event":"mfa.step-up","requestId":"ae6cc1d1-4f5d-4f02-a000-d4a2ae6ebfa5","actorId":1,"method":"code","route":"/auth/password"}
+{"time":"2026-12-05T09:11:12.073Z","level":"info","event":"auth.password-change","requestId":"ae6cc1d1-4f5d-4f02-a000-d4a2ae6ebfa5","outcome":"success","actorId":1}
+{"time":"2026-12-05T09:11:12.394Z","level":"warn","event":"auth.login","requestId":"f4606974-9f5a-4322-9130-d1331e217ce6","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:12.669Z","level":"info","event":"auth.login","requestId":"fc65a5ae-3b95-4140-8c00-ab873583331d","method":"password","outcome":"success","actorId":1}
+✔ changing the password: current one required, rules checked, every old session signed out (2207.9656ms)
+✔ students (Google sign-in) cannot use the password-change route (5.1782ms)
+✔ seedAdmin never creates a second Admin, and refuses a weak DEMO_PASSWORD (1.1991ms)
+{"time":"2026-12-05T09:11:12.944Z","level":"warn","event":"auth.login","requestId":"cecf9baa-8b8f-4ca0-96d2-7a14d1984ed6","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:13.196Z","level":"warn","event":"auth.login","requestId":"c5ad1025-681e-4cba-9c3a-bec235f2907f","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:13.441Z","level":"warn","event":"auth.login","requestId":"bee6c807-a403-4153-99d8-6a30e733c7e4","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:13.681Z","level":"warn","event":"auth.login","requestId":"66c6779b-ce33-46b3-a913-e71670a474e6","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:13.913Z","level":"warn","event":"auth.login","requestId":"a4831947-6257-426b-9ec0-458d637f4a7b","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:13.915Z","level":"warn","event":"ratelimit.blocked","requestId":"83c497f2-3fd8-4bc8-9145-2c390d0de08e","route":"/auth/admin/login","scope":"login","retryAfter":60}
+✔ the 6th failed login in a row gets 429 with Retry-After (1239.8568ms)
+{"time":"2026-12-05T09:11:06.666Z","level":"info","event":"cup.created","requestId":"c35a4afc-868b-4c2d-ac42-8a3d9f6de03f","target":"cup:7"}
+✔ counts every table and reports the schema version (4134.7944ms)
+✔ every encrypted value is counted and readable with the right key (28.4438ms)
+✔ with the wrong DATA_KEY the values are counted as unreadable (a restore our keys can't read is caught) (37.0637ms)
+✔ --find says yes or no for a cup's exact text, and nothing else (157.7949ms)
+✔ the summary never contains decrypted text, emails or cup content (28.508ms)
+✔ it only reads: nothing in the database changes (116.9238ms)
+✔ without the right Bearer secret the route pretends not to exist (404) (4398.8671ms)
+{"time":"2026-12-05T09:11:07.128Z","level":"info","event":"cron.prune","requestId":"54131f87-10f6-4271-ac16-de4f8889c854","cupsDeleted":0}
+✔ with the secret it deletes expired sessions and old rate-limit rows, and keeps live ones (89.5371ms)
+✔ encrypt then decrypt gives back the original text (4.0453ms)
+✔ output has the v1:iv:tag:ciphertext format with a 12-byte IV and 16-byte tag (0.7184ms)
+✔ encrypting the same text twice gives different output (random IV) (0.6943ms)
+✔ changing any single character of the payload makes decrypt throw (5.8058ms)
+✔ swapping in another ciphertext, IV or tag makes decrypt throw (0.8075ms)
+✔ decrypting with a different DATA_KEY throws (0.4287ms)
+✔ malformed payloads throw the same generic error (0.5506ms)
+✔ the decrypt error never contains the payload (0.3919ms)
+✔ encrypt only takes strings (0.2988ms)
+✔ a missing, short or non-base64 key throws a clear error without printing the key (0.6401ms)
+✔ DATA_KEY and PEPPER must be different (0.2435ms)
+✔ authorTag is the same for the same inputs and differs for another user or post (0.5921ms)
+✔ a different PEPPER gives a different tag (0.2328ms)
+✔ author, report and reaction tags never collide for the same user and cup (0.3662ms)
+✖ ipTag hides the address, is stable per IP, and is separate from the other tags (0.7696ms)
+✔ a tag is not a plain SHA-256 of the ids, so it cannot be guessed without PEPPER (0.3337ms)
+✔ tags only accept positive integer ids, so "1:2" + "3" cannot fake "1" + "2:3" (0.4468ms)
+✔ blindIndex ignores case and surrounding spaces, and differs for different emails (0.2874ms)
+✔ safeEqual compares tags correctly (0.293ms)
+✔ googleSubTag hides the Google account id, is stable, and is separate from the other tags (0.3204ms)
+✔ new values carry the version of DATA_KEY; v1 when DATA_KEY_VERSION is not set (0.3279ms)
+✔ during a rotation, the previous key reads the previous version only (0.6388ms)
+✔ a value claiming the previous version but made with another key is refused (0.3773ms)
+✔ bad rotation settings fail loudly, not as a vague decryption error (0.4525ms)
+✔ scripts only come from our own site: no inline scripts, no eval, no other domain (XSS, T-4) (2.0313ms)
+✔ no page may frame ours (clickjacking, T-6), and no plugins or <base> tag (1.9351ms)
+✔ fetch and forms only reach our own site (0.1472ms)
+✔ nothing in the policy allows unsafe-inline, unsafe-eval or a wildcard (0.2587ms)
+✔ Permissions-Policy turns off camera, microphone and location (0.2538ms)
+✔ the React page gets the same CSP and Permissions-Policy from vercel.json (0.5261ms)
+{"time":"2026-12-05T09:11:06.982Z","level":"warn","event":"csrf.rejected","requestId":"9809deef-6bde-4738-9205-7f2af71b9114","method":"POST","route":"/api/cups","status":403}
+✔ a write without the X-Requested-With header gets 403, before anything else runs (4333.7305ms)
+{"time":"2026-12-05T09:11:07.062Z","level":"warn","event":"csrf.rejected","requestId":"040a2465-4f48-4368-888c-712965031fd2","method":"POST","route":"/api/auth/logout","status":403}
+✔ a cross-site HTML form (text/plain, no custom header) gets 403 (32.7014ms)
+{"time":"2026-12-05T09:11:07.066Z","level":"warn","event":"csrf.rejected","requestId":"6f46d72a-0054-489f-bfcd-d2e918b8b20e","method":"POST","route":"/api/auth/logout","status":403}
+✔ a wrong header value is refused too (4.8179ms)
+{"time":"2026-12-05T09:11:07.114Z","level":"warn","event":"authz.denied","requestId":"5da77399-362b-4cfc-a47d-996455012ccb","method":"POST","route":"/cups","status":401,"perm":"cups:create","reason":"not-logged-in"}
+✔ with the header, the request goes on to the next checks instead of the CSRF 403 (47.8673ms)
+✔ GET requests need no header (28.3994ms)
+✔ no CORS headers are ever sent, so other sites cannot read or preflight our API (10.2298ms)
+{"time":"2026-12-05T09:11:06.926Z","level":"info","event":"cup.created","requestId":"30b58dcf-488d-4fcb-9a12-d709465f3b3d","target":"cup:7"}
+{"time":"2026-12-05T09:11:07.034Z","level":"info","event":"cup.reported","requestId":"ee58ace7-9101-405b-ae1a-07e6fb11f800","target":"cup:7"}
+{"time":"2026-12-05T09:11:07.125Z","level":"info","event":"cup.drain","requestId":"f5b66387-f63f-4864-b886-e11110a2dd74","actorId":4,"target":"cup:7"}
+✔ cups publish immediately under the assigned handle and only reported cups enter the queue (4488.7575ms)
+{"time":"2026-12-05T09:11:07.232Z","level":"info","event":"cup.created","requestId":"326546a3-c92e-4152-bcd1-885f701cf71d","target":"cup:8"}
+{"time":"2026-12-05T09:11:07.248Z","level":"warn","event":"cup.decrypt-failed","requestId":"85313f67-e189-4a27-87b7-d89870cf7f9d","target":"cup:8"}
+✔ published cups are encrypted and the feed omits tampered ciphertext (74.8208ms)
+{"time":"2026-12-05T09:11:07.262Z","level":"info","event":"cup.created","requestId":"1c8a346c-e681-41b6-ace3-a660402c8ad9","target":"cup:9"}
+{"time":"2026-12-05T09:11:07.270Z","level":"warn","event":"cup.decrypt-failed","requestId":"5c52c25c-97de-44f6-8d65-828d594c3d5c","target":"cup:8"}
+{"time":"2026-12-05T09:11:07.286Z","level":"warn","event":"authz.denied","requestId":"47aa5b33-b516-413b-895f-c3b8b3cf14e9","method":"PUT","route":"/cups/9","status":403,"perm":"cups:edit-own","role":"spiller","reason":"status-change-not-allowed"}
+{"time":"2026-12-05T09:11:07.299Z","level":"warn","event":"authz.denied","requestId":"4b2ade67-acd7-49f0-aaf2-a321553fd591","method":"DELETE","route":"/cups/9","status":403,"reason":"not-owner"}
+{"time":"2026-12-05T09:11:07.338Z","level":"warn","event":"authz.denied","requestId":"9e113b6b-66ad-4eaf-8431-2bd79ec8831d","method":"PUT","route":"/cups/9","status":403,"perm":"cups:edit-own","role":"spiller","reason":"status-change-not-allowed"}
+{"time":"2026-12-05T09:11:07.352Z","level":"info","event":"cup.deleted","requestId":"48c55767-36c6-46ba-91dd-1c1a694fa248","target":"cup:9"}
+✔ a Spiller sees and deletes only their own cups and cannot rewrite published text (109.1254ms)
+{"time":"2026-12-05T09:11:07.366Z","level":"warn","event":"authz.denied","requestId":"9c76ad3f-5c4a-4986-9a35-9afa8cf0a948","method":"DELETE","route":"/cups/1","status":403,"reason":"not-owner"}
+✔ seed cups have no owner, so nobody can edit or delete them (8.8527ms)
+{"time":"2026-12-05T09:11:07.377Z","level":"warn","event":"validation.rejected","requestId":"bee13c06-b8fb-4f73-8ea2-7d4be4820edd","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["status"]}]}
+{"time":"2026-12-05T09:11:07.383Z","level":"warn","event":"validation.rejected","requestId":"40034922-0248-4791-b6bd-9ed3c8ef369c","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["author_tag"]}]}
+{"time":"2026-12-05T09:11:07.391Z","level":"warn","event":"validation.rejected","requestId":"34cc59c0-db29-4e76-8805-8284b6651258","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["authorHandle"]}]}
+{"time":"2026-12-05T09:11:07.398Z","level":"warn","event":"validation.rejected","requestId":"770efdc4-56e6-4219-8914-843917d2b977","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["verdict"]}]}
+✔ a smuggled status, author or verdict in the body is refused (mass assignment) (30.1804ms)
+{"time":"2026-12-05T09:11:07.404Z","level":"warn","event":"cup.decrypt-failed","requestId":"a24ca31e-c380-41e3-b03a-f1dfd0e173cf","target":"cup:8"}
+{"time":"2026-12-05T09:11:07.420Z","level":"warn","event":"cup.decrypt-failed","requestId":"8e86294a-6895-41e1-859e-16b750158f3d","target":"cup:8"}
+{"time":"2026-12-05T09:11:07.432Z","level":"warn","event":"cup.decrypt-failed","requestId":"8dc0fe06-d647-4dc3-9929-203511eee48f","target":"cup:8"}
+{"time":"2026-12-05T09:11:07.448Z","level":"warn","event":"cup.decrypt-failed","requestId":"2b32f578-3536-4cae-86f8-eded3913e506","target":"cup:8"}
+{"time":"2026-12-05T09:11:07.496Z","level":"warn","event":"cup.decrypt-failed","requestId":"037c3e43-17f5-4bec-be11-c5cf91521aa6","target":"cup:8"}
+✔ reactions: one per user per cup, same again takes it back, another kind switches (98.2173ms)
+{"time":"2026-12-05T09:11:07.520Z","level":"info","event":"cup.created","requestId":"2e45763a-5ee7-4979-8104-80b56dd21dbf","target":"cup:10"}
+{"time":"2026-12-05T09:11:07.529Z","level":"info","event":"cup.reported","requestId":"4948b799-6841-4b59-839f-fa2c7b775364","target":"cup:10"}
+{"time":"2026-12-05T09:11:07.538Z","level":"info","event":"cup.reported","requestId":"ba68939e-421d-44ca-a865-8b135a4c430a","target":"cup:10"}
+{"time":"2026-12-05T09:11:07.561Z","level":"info","event":"reports.resolved","requestId":"d1605695-03f9-462a-a926-9c12f0e387b9","actorId":4,"target":"cup:10"}
+✔ reports: anyone logged in, once per cup, stored as a tag; a Moderator resolves them (75.9555ms)
+{"time":"2026-12-05T09:11:07.581Z","level":"info","event":"cup.created","requestId":"a480e0f3-48d4-40bf-971a-87c5906cb89e","target":"cup:11"}
+{"time":"2026-12-05T09:11:07.584Z","level":"warn","event":"authz.denied","requestId":"069bd5f5-7933-4db2-8c7d-8e9b63fc0aab","method":"POST","route":"/cups","status":401,"perm":"cups:create","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:07.591Z","level":"warn","event":"authz.denied","requestId":"d41bdf5a-e516-4196-b7a1-282d0194abee","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.598Z","level":"warn","event":"authz.denied","requestId":"622d9ec7-8c6a-4f4a-8040-0d1e45bc9200","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.603Z","level":"warn","event":"authz.denied","requestId":"f8699034-8b6d-40f3-8e95-b14a261da0a6","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.608Z","level":"warn","event":"authz.denied","requestId":"219468dc-2823-4cf6-b523-78ec8942b4a5","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.612Z","level":"warn","event":"authz.denied","requestId":"e67152b3-753a-4955-baa4-196f70d4b7d6","method":"POST","route":"/cups/11/drain","status":403,"perm":"cups:moderate","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.623Z","level":"warn","event":"authz.denied","requestId":"def41d81-f8ca-47b3-bb46-a6e96001da7e","method":"POST","route":"/cups/11/reports/resolve","status":403,"perm":"reports:resolve","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.628Z","level":"warn","event":"authz.denied","requestId":"339472d7-8ada-46ff-8824-8fddbf69b0d8","method":"GET","route":"/cups/mine","status":403,"perm":"cups:edit-own","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.634Z","level":"warn","event":"authz.denied","requestId":"2dd43a47-e106-4c98-86d2-b966770f5c78","method":"POST","route":"/cups/11/reactions","status":401,"perm":"cups:react","reason":"not-logged-in"}
+✔ each role is refused what it does not have (401 logged out, 403 otherwise) (61.9377ms)
+{"time":"2026-12-05T09:11:07.671Z","level":"warn","event":"authz.denied","requestId":"01e41766-42f8-4185-9baa-064385c69dfe","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.708Z","level":"warn","event":"validation.rejected","requestId":"774134bb-b59a-436f-8a48-eed424697b71","method":"POST","route":"/users/grant-posting","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["role"]}]}
+{"time":"2026-12-05T09:11:07.741Z","level":"info","event":"mfa.step-up","requestId":"1255e897-22d9-4340-bfa7-d8c9d9536a8e","actorId":4,"method":"code","route":"/users/grant-posting"}
+{"time":"2026-12-05T09:11:07.745Z","level":"info","event":"role.changed","requestId":"1255e897-22d9-4340-bfa7-d8c9d9536a8e","actorId":4,"target":"user:5","from":"sipper","to":"spiller"}
+{"time":"2026-12-05T09:11:07.770Z","level":"info","event":"session.ended","requestId":"4bdb25fc-45af-487a-b495-1e1701d2aeae","reason":"revoked"}
+{"time":"2026-12-05T09:11:07.788Z","level":"info","event":"mfa.setup-skipped","requestId":"74bc11f1-b738-4136-bc25-c5815a31e5de","actorId":5,"skipsLeft":2}
+{"time":"2026-12-05T09:11:07.806Z","level":"info","event":"cup.created","requestId":"e3034a52-19ce-4157-91c9-c380a1b9360f","target":"cup:12"}
+✔ a Moderator can grant a Sipper posting access without changing other roles (172.2564ms)
+{"time":"2026-12-05T09:11:07.836Z","level":"info","event":"cup.created","requestId":"6f856e48-6c34-4f01-83a3-6eecd4a3913a","target":"cup:13"}
+{"time":"2026-12-05T09:11:07.856Z","level":"info","event":"cup.reported","requestId":"7744e157-8782-4460-a88c-952ff0c169f8","target":"cup:13"}
+{"time":"2026-12-05T09:11:07.909Z","level":"info","event":"mfa.step-up","requestId":"322da8ab-fee4-41d4-812e-e1382bd16cd2","actorId":4,"method":"grace","route":"/users/revoke-posting"}
+{"time":"2026-12-05T09:11:07.911Z","level":"warn","event":"authz.denied","requestId":"322da8ab-fee4-41d4-812e-e1382bd16cd2","method":"POST","route":"/users/revoke-posting","status":403,"perm":"users:revoke-posting","role":"moderator","reason":"role-change-not-allowed"}
+{"time":"2026-12-05T09:11:07.932Z","level":"info","event":"mfa.step-up","requestId":"617916f1-a094-4641-b22c-9e329cc99e06","actorId":4,"method":"code","route":"/users/revoke-posting"}
+{"time":"2026-12-05T09:11:07.938Z","level":"info","event":"role.changed","requestId":"617916f1-a094-4641-b22c-9e329cc99e06","actorId":4,"target":"user:6","from":"spiller","to":"sipper"}
+{"time":"2026-12-05T09:11:07.962Z","level":"info","event":"session.ended","requestId":"2077e8f5-c56d-4541-8fbb-c46abc375d18","reason":"revoked"}
+{"time":"2026-12-05T09:11:07.972Z","level":"info","event":"mfa.setup-skipped","requestId":"03ebca18-5ca5-4ed1-9d18-e03eeb6c27e0","actorId":6,"skipsLeft":2}
+{"time":"2026-12-05T09:11:07.981Z","level":"warn","event":"authz.denied","requestId":"cd0eea24-5220-4bcc-847d-8b9f10bc8459","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.988Z","level":"info","event":"cup.created","requestId":"070ef3cf-20b0-4c5e-8b6e-f5f781f5b71d","target":"cup:14"}
+{"time":"2026-12-05T09:11:07.998Z","level":"info","event":"cup.reported","requestId":"e71f30bb-6599-43c9-b6c1-f0831e510a6a","target":"cup:14"}
+✔ a Moderator can suspend a Spiller by handle and still receive their anonymous reports (200.539ms)
+✔ calls made while a connection is starting share that one attempt (48.6458ms)
+✔ after a failed start, the next call tries again instead of repeating the old error (4.3956ms)
+﹣ on real Postgres, spill_app cannot change the audit log, the rules or the schema (0.6303ms) # set TEST_DATABASE_URL to a throwaway Postgres to run this (CI does)
+✔ a fresh database builds, records its version, and building again changes nothing (3435.8177ms)
+✔ cups store a public pseudonym without storing an account ID or user foreign key (1844.6112ms)
+✔ a database from the old schema is refused with reset instructions (1484.6424ms)
+✔ the reset drops everything, and the next start rebuilds it (1150.2167ms)
+✔ the v4 upgrade preserves existing cups and reactions, and can be retried (828.808ms)
+✔ v6 grants legacy students posting access while preserving restrictions and staff roles (763.3595ms)
+✔ seed adds demo cups but no users, and the feed query still works (671.2985ms)
+✔ students sign in with Google only; Admins with a password only (492.7813ms)
+✔ blind indexes keep emails and Google accounts unique (412.3149ms)
+✔ handles are short, lower-case and plain (459.9965ms)
+✔ stats attributes exist only with consent, and consent always has a date (478.0805ms)
+✔ MFA cannot be switched on without a secret (425.9885ms)
+✔ cups: no verdict while brewing, one author tag per cup (456.5996ms)
+✔ one report and one reaction per user per cup, stored as tags (475.8518ms)
+✔ v4: a reaction mark records only whether a Witness made it, not who (429.5657ms)
+✔ removing a user removes their sessions and recovery codes (525.2863ms)
+✔ cup times are stored rounded down to the hour, however they arrive (451.6764ms)
+✔ a new cup must start brewing with no verdict, even through raw SQL (513.045ms)
+✔ only legal status moves pass: a drained cup stays drained, a served cup never goes back (457.737ms)
+✔ verdicts change only on served cups, and the author tag never changes (434.0288ms)
+✔ the audit log is append-only: no UPDATE, DELETE or TRUNCATE, even as the owner (493.5162ms)
+✔ the restricted app role can use the app but not change the audit log or the schema (431.7304ms)
+✔ v9 retires legacy roles, invalidates their sessions and keeps aggregate totals on retry (480.6582ms)
+✔ v10 adds the MFA skip counter and the per-session skip flag, keeps data, and is safe to run twice (483.7638ms)
+✔ v11 adds role_version and the append-only role_grants table, keeps data, and is safe to run twice (434.9418ms)
+✔ v12 adds the audit chain columns, keeps old audit rows unchained, and is safe to run twice (401.9928ms)
+﹣ Postgres cancels a query that runs longer than the statement timeout (1.2205ms) # set TEST_DATABASE_URL to a throwaway Postgres to run this (CI does)
+✔ Node can initialize the app’s hybrid-only TLS configuration (6.6276ms)
+✔ pg keeps certificate verification and the TLS policy after parsing a Neon-style URL (2.0703ms)
+✔ URL flags cannot turn off verification or replace TLS settings in direct mode (0.8454ms)
+✔ pool keeps idle connections for 60 s so warm requests skip the TLS handshake (T8) (0.3881ms)
+✔ every reply carries a fresh random request ID, also in the body of errors (73.2912ms)
+✔ a request ID sent by the client is ignored (3.8286ms)
+✔ broken JSON gets a generic 400, with headers, and the body never reaches the log (43.4596ms)
+✔ an oversized body gets a generic 413 (4.208ms)
+✔ error replies never include a stack trace or internal detail (3.3496ms)
+✔ the sign-in starts with state, nonce and PKCE, and asks Google only for openid and email (4381.459ms)
+{"time":"2026-12-05T09:11:07.382Z","level":"info","event":"auth.login","requestId":"fce82567-27f4-4076-b7d3-41fd41aebf40","method":"google","outcome":"success"}
+{"time":"2026-12-05T09:11:07.490Z","level":"info","event":"mfa.setup-skipped","requestId":"9f96bba6-be8e-4f0c-825b-d6c19b41feeb","actorId":1,"skipsLeft":2}
+{"time":"2026-12-05T09:11:07.531Z","level":"info","event":"cup.created","requestId":"44b0a310-7b31-48a3-aa1e-2c9f5da30f2a","target":"cup:7"}
+✔ a first sign-in creates a Spiller who can post after "About you"; Google identity is protected (206.4509ms)
+{"time":"2026-12-05T09:11:07.587Z","level":"info","event":"auth.login","requestId":"5183ac3f-bfa3-4649-8707-ccff49eb0e43","method":"google","outcome":"success"}
+✔ signing in again finds the same account instead of creating another (59.8304ms)
+{"time":"2026-12-05T09:11:07.621Z","level":"warn","event":"auth.login","requestId":"f51d2a3d-7c35-429d-b562-ed1291681b9d","method":"google","outcome":"failure","reason":"bad-state"}
+{"time":"2026-12-05T09:11:07.631Z","level":"warn","event":"auth.login","requestId":"b3466f20-5a5c-464a-9e3e-edc426102b6d","method":"google","outcome":"failure","reason":"bad-state"}
+{"time":"2026-12-05T09:11:07.666Z","level":"warn","event":"auth.login","requestId":"6f60a983-88b8-44e1-8d97-d9e1f0cc7747","method":"google","outcome":"failure","reason":"bad-state"}
+✔ a missing or wrong state, or no flow cookie, is refused (login CSRF) (75.0568ms)
+{"time":"2026-12-05T09:11:07.684Z","level":"info","event":"auth.login","requestId":"14045b63-3b06-4f34-8874-dbfb316cf32c","method":"google","outcome":"success"}
+{"time":"2026-12-05T09:11:07.720Z","level":"warn","event":"auth.login","requestId":"66542830-defc-49d3-afb7-575df33ff7e0","method":"google","outcome":"failure","reason":"token-refused"}
+✔ a replayed callback is refused: the code works only once (53.0922ms)
+{"time":"2026-12-05T09:11:07.728Z","level":"warn","event":"auth.login","requestId":"28510a26-8da4-4c43-82a3-ebac223aa00c","method":"google","outcome":"failure","reason":"claims-refused"}
+{"time":"2026-12-05T09:11:07.759Z","level":"warn","event":"auth.login","requestId":"5464feb4-4a2f-4057-97de-4fff46c8c2f5","method":"google","outcome":"failure","reason":"claims-refused"}
+✔ a token with the wrong nonce or an unverified email is refused (41.3102ms)
+{"time":"2026-12-05T09:11:07.771Z","level":"warn","event":"auth.login","requestId":"98723d85-4e93-4355-be75-8d279b1d9b08","method":"google","outcome":"failure","reason":"cancelled-at-google"}
+{"time":"2026-12-05T09:11:07.798Z","level":"warn","event":"auth.login","requestId":"cc018ecb-53f7-4c5c-b0f2-43dcb6a13790","method":"google","outcome":"failure","reason":"account-unavailable"}
+{"time":"2026-12-05T09:11:07.811Z","level":"warn","event":"auth.login","requestId":"ac811000-b1c3-48db-ac55-93fb0206d026","method":"google","outcome":"failure","reason":"token-refused"}
+✔ cancelling at Google, a disabled account, or a made-up code all fail the same way (50.9682ms)
+{"time":"2026-12-05T09:11:07.817Z","level":"warn","event":"validation.rejected","requestId":"8924bed7-85ce-48d6-9adc-fcba3c377b8b","method":"GET","route":"/auth/google/callback","part":"query","issues":[{"path":"","problem":"unrecognized_keys","fields":["role"]}]}
+✔ unexpected query fields are refused with 400 (4.3216ms)
+✔ vercel.json sends every security header to the React page, with the same values as the API (2.4106ms)
+✔ the page rule covers the page and its files, but not the API (0.3911ms)
+✔ the database gives up before Vercel stops the function (0.2108ms)
+✔ API responses carry every security header plus no-store, errors included (70.3807ms)
+{"time":"2026-12-05T09:11:07.516Z","level":"info","event":"cup.created","requestId":"5fc5fbc8-5a39-4584-ac38-7dd07d52767c","target":"cup:7"}
+{"time":"2026-12-05T09:11:07.592Z","level":"info","event":"cup.reported","requestId":"70c315df-c35a-470e-9276-636e66b5af92","target":"cup:7"}
+{"time":"2026-12-05T09:11:07.617Z","level":"warn","event":"authz.denied","requestId":"6bf1ba22-6bb4-4e63-adff-21c0f772f139","method":"GET","route":"/admin/inspect","status":401,"perm":"data:inspect","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:07.627Z","level":"warn","event":"authz.denied","requestId":"fb6d7839-ed5b-48c0-aa44-e7cf98fd9def","method":"GET","route":"/admin/inspect","status":403,"perm":"data:inspect","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.634Z","level":"warn","event":"authz.denied","requestId":"cbffc888-837c-4d45-b3c8-d92062427d91","method":"GET","route":"/admin/inspect","status":403,"perm":"data:inspect","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.653Z","level":"warn","event":"authz.denied","requestId":"d2109b58-c331-4d22-ab3f-e8b859d1fe3c","method":"GET","route":"/admin/inspect","status":403,"perm":"data:inspect","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:07.697Z","level":"info","event":"data.inspected","requestId":"9bcf6d9b-e515-48ab-ac28-f097221a7c3b","actorId":1}
+✔ only the Admin can open the inspection console: 401 without a session, 403 for every other role (4800.8411ms)
+✔ an Admin session that has not passed the TOTP step is refused (WP 3.1) (7.6327ms)
+{"time":"2026-12-05T09:11:07.717Z","level":"warn","event":"validation.rejected","requestId":"84a4e574-1bd6-4a71-8c59-3ffae85d3217","method":"GET","route":"/admin/inspect","part":"query","issues":[{"path":"","problem":"unrecognized_keys","fields":["decrypt"]}]}
+✔ query parameters are refused, so nothing can ask for more rows or a decrypt flag (10.5415ms)
+{"time":"2026-12-05T09:11:07.728Z","level":"info","event":"data.inspected","requestId":"40033083-37a8-47ee-b5b3-1db0eab93dab","actorId":1}
+✔ the view shows ciphertext only: no plaintext, no password hash, no full tags, no session times (12.5983ms)
+✔ the check catches a field that was stored without encryption (14.0368ms)
+✔ helpers: looksEncrypted and shorten (0.5277ms)
+✔ redacts passwords, cookies, auth headers and codes at any depth (21.1112ms)
+✔ redacts the personal data this app protects (0.2057ms)
+✔ strips newlines and control characters so a value cannot forge a log line (0.2101ms)
+✔ cuts very long strings and long arrays (0.2237ms)
+✔ logs Error details server-side, renaming code to errorCode (0.3134ms)
+✔ logSafe writes exactly one JSON line with the sanitized fields (16.5021ms)
+✔ a server failure gives the client only a generic message and the request ID (1.0008ms)
+✔ a client error keeps its status but never logs the error message (1.4556ms)
+✔ statuses outside 4xx are treated as server errors (0.2767ms)
+✔ if the reply has already started, the error is passed on to Express (0.3205ms)
+✔ every public message is generic (0.1195ms)
+{"time":"2026-12-05T09:11:07.063Z","level":"warn","event":"authz.denied","requestId":"110615dc-ff4e-4a0f-b5c7-38a54295af66","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"moderator","reason":"mfa-required"}
+{"time":"2026-12-05T09:11:07.156Z","level":"warn","event":"authz.denied","requestId":"x","method":"GET","route":"/x","status":403,"perm":"queue:read","role":"moderator","reason":"mfa-required"}
+{"time":"2026-12-05T09:11:07.156Z","level":"warn","event":"authz.denied","requestId":"x","method":"GET","route":"/x","status":403,"perm":"queue:read","role":"moderator","reason":"mfa-required"}
+{"time":"2026-12-05T09:11:07.157Z","level":"warn","event":"authz.denied","requestId":"x","method":"GET","route":"/x","status":403,"perm":"queue:read","role":"moderator","reason":"mfa-required"}
+{"time":"2026-12-05T09:11:07.159Z","level":"warn","event":"authz.denied","requestId":"x","method":"GET","route":"/x","status":403,"perm":"queue:read","role":"moderator","reason":"mfa-required"}
+{"time":"2026-12-05T09:11:07.159Z","level":"warn","event":"authz.denied","requestId":"x","method":"GET","route":"/x","status":403,"perm":"audit:read","role":"admin","reason":"mfa-required"}
+{"time":"2026-12-05T09:11:07.159Z","level":"warn","event":"authz.denied","requestId":"x","method":"GET","route":"/x","status":403,"perm":"audit:read","role":"admin","reason":"mfa-required"}
+{"time":"2026-12-05T09:11:07.159Z","level":"warn","event":"authz.denied","requestId":"x","method":"GET","route":"/x","status":403,"perm":"audit:read","role":"admin","reason":"mfa-required"}
+{"time":"2026-12-05T09:11:07.159Z","level":"warn","event":"authz.denied","requestId":"x","method":"GET","route":"/x","status":403,"perm":"audit:read","role":"admin","reason":"mfa-required"}
+✔ a Moderator without MFA keeps the Sipper base but none of their extra powers (4269.9559ms)
+✔ requirePerm refuses an MFA role's extra powers unless the session passed MFA (fail closed) (3.6072ms)
+{"time":"2026-12-05T09:11:07.173Z","level":"info","event":"mfa.enrol-started","requestId":"e2f7acb9-2e41-4c4e-8ed3-0c2554323c6e","actorId":2}
+{"time":"2026-12-05T09:11:07.270Z","level":"warn","event":"mfa.enrol-confirm","requestId":"dba917e0-266f-4eca-8a4e-29ecf36752f1","actorId":2,"outcome":"wrong-code"}
+{"time":"2026-12-05T09:11:07.308Z","level":"warn","event":"validation.rejected","requestId":"35a16b85-296c-4fb0-9031-2af481c425b2","method":"POST","route":"/mfa/enrol/confirm","part":"body","issues":[{"path":"code","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:07.318Z","level":"warn","event":"validation.rejected","requestId":"02f58e30-6010-4364-a5b9-7a5ac0a58891","method":"POST","route":"/mfa/enrol/confirm","part":"body","issues":[{"path":"code","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:07.340Z","level":"warn","event":"validation.rejected","requestId":"707f81e1-64e7-45cc-847d-0a768e944e74","method":"POST","route":"/mfa/enrol/confirm","part":"body","issues":[{"path":"code","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:07.347Z","level":"warn","event":"validation.rejected","requestId":"bedcd395-7968-484a-9cd0-29d43a34acf5","method":"POST","route":"/mfa/enrol/confirm","part":"body","issues":[{"path":"code","problem":"invalid_type"}]}
+{"time":"2026-12-05T09:11:10.572Z","level":"info","event":"mfa.enrolled","requestId":"4cf3f379-cf36-48ff-89bc-78b06fc694dc","actorId":2}
+✔ enrolment: a QR code, the secret stored only encrypted, and on only after a right code (3432.6119ms)
+✔ once MFA is on, the secret can't be replaced (a stolen session can't swap in another phone) (20.1708ms)
+✔ confirming before starting enrolment is refused (12.9558ms)
+{"time":"2026-12-05T09:11:10.661Z","level":"warn","event":"auth.mfa","requestId":"d710affd-b827-4388-8541-38c9d272595d","actorId":5,"outcome":"failure"}
+{"time":"2026-12-05T09:11:10.684Z","level":"info","event":"auth.mfa","requestId":"22e8a3bf-f237-4788-ac1a-762368201a37","actorId":5,"outcome":"success","method":"totp"}
+✔ DONE WHEN: a new login with MFA on must pass the code before doing anything else (72.8616ms)
+{"time":"2026-12-05T09:11:10.721Z","level":"info","event":"auth.mfa","requestId":"64dfa256-bb58-4cb2-a9a4-dd812695873e","actorId":6,"outcome":"success","method":"totp"}
+{"time":"2026-12-05T09:11:10.731Z","level":"warn","event":"auth.mfa","requestId":"9e36437d-5ee6-41e0-b76b-592d49a45a22","actorId":6,"outcome":"failure"}
+✔ a code proves only this session: another login still has to pass its own step (43.0431ms)
+{"time":"2026-12-05T09:11:10.755Z","level":"info","event":"mfa.enrol-started","requestId":"18e2db10-ae2d-4fcb-9cf2-71667ce50f70","actorId":7}
+{"time":"2026-12-05T09:11:13.118Z","level":"info","event":"mfa.enrolled","requestId":"67777faf-9a48-43a5-afab-9707aa4241dc","actorId":7}
+{"time":"2026-12-05T09:11:13.131Z","level":"info","event":"auth.mfa","requestId":"55b4999c-abe4-4d0e-b88f-64abcfa8cf9c","actorId":7,"outcome":"success","method":"totp"}
+✔ any user may turn MFA on, and then their logins are gated too (2396.3867ms)
+{"time":"2026-12-05T09:11:13.148Z","level":"warn","event":"validation.rejected","requestId":"7265099f-0603-4dc3-97e1-85a7262129ff","method":"POST","route":"/mfa/verify","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["remember"]}]}
+✔ verify is refused without MFA on, and every MFA route needs a login (10.7969ms)
+{"time":"2026-12-05T09:11:13.156Z","level":"warn","event":"auth.mfa","requestId":"3192d9f0-203b-4f46-82b3-abc6ff03a39c","actorId":9,"outcome":"failure"}
+{"time":"2026-12-05T09:11:13.166Z","level":"warn","event":"auth.mfa","requestId":"9956aa7e-604a-4fc6-8691-1c7a1dee80ba","actorId":9,"outcome":"failure"}
+{"time":"2026-12-05T09:11:13.174Z","level":"warn","event":"auth.mfa","requestId":"6da4bacd-4c36-4575-bcc0-5374c373966d","actorId":9,"outcome":"failure"}
+{"time":"2026-12-05T09:11:13.180Z","level":"warn","event":"auth.mfa","requestId":"ef431b28-8d32-4e75-acda-980b0f3e08a9","actorId":9,"outcome":"failure"}
+{"time":"2026-12-05T09:11:13.184Z","level":"warn","event":"auth.mfa","requestId":"20a8780c-8bce-4a97-a93d-ea00193fd787","actorId":9,"outcome":"failure"}
+{"time":"2026-12-05T09:11:13.189Z","level":"warn","event":"ratelimit.blocked","requestId":"e51f019f-37f0-4852-858a-6ca82ec44572","route":"/mfa/verify","scope":"mfa","retryAfter":60}
+✔ wrong codes are rate limited: after 5 in a row even the right code gets 429 (44.2527ms)
+{"time":"2026-12-05T09:11:13.205Z","level":"info","event":"mfa.step-up","requestId":"81e8b8c9-438c-4a96-83fe-e83b3548ace7","actorId":10,"method":"code","route":"/mfa/recovery-codes"}
+{"time":"2026-12-05T09:11:15.617Z","level":"info","event":"auth.mfa","requestId":"67fa5001-6ca2-47cb-a859-c3f111b2083d","actorId":10,"outcome":"success","method":"recovery"}
+✔ recovery codes are issued after fresh TOTP, stored as hashes and consumed once (2432.3765ms)
+{"time":"2026-12-05T09:11:16.130Z","level":"info","event":"auth.login","requestId":"d178fc1d-16ae-4455-8494-39e8f4558426","method":"password","outcome":"success","actorId":11}
+{"time":"2026-12-05T09:11:16.137Z","level":"info","event":"mfa.enrol-started","requestId":"a5b470e3-64bd-4a99-8c93-8391926abd89","actorId":11}
+{"time":"2026-12-05T09:11:18.106Z","level":"info","event":"mfa.enrolled","requestId":"6f2e60f7-754d-4267-9a7e-61ca9c345a87","actorId":11}
+{"time":"2026-12-05T09:11:18.109Z","level":"warn","event":"authz.denied","requestId":"7a0f4659-1c9d-435e-af50-3e2e6480918a","method":"GET","route":"/admin/audit","status":401,"perm":"audit:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:18.366Z","level":"info","event":"auth.login","requestId":"f6cde2ab-c96c-40bb-aaa5-154707adb110","method":"password","outcome":"success","actorId":11}
+{"time":"2026-12-05T09:11:18.373Z","level":"info","event":"auth.mfa","requestId":"4ac43cd5-b116-4f64-9660-153f99658c18","actorId":11,"outcome":"success","method":"totp"}
+{"time":"2026-12-05T09:11:18.605Z","level":"info","event":"auth.login","requestId":"0121375a-7906-4a05-8e1d-05ad71596fa3","method":"password","outcome":"success","actorId":11}
+{"time":"2026-12-05T09:11:18.833Z","level":"info","event":"auth.mfa","requestId":"795b2c55-019a-4d86-8cfc-ed490da42d0f","actorId":11,"outcome":"success","method":"recovery"}
+{"time":"2026-12-05T09:11:18.836Z","level":"warn","event":"authz.denied","requestId":"8288ff95-5ecf-430e-8aa2-b7952e6322f8","method":"GET","route":"/admin/audit","status":401,"perm":"audit:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:18.838Z","level":"warn","event":"authz.denied","requestId":"faa1f2bc-43b7-460c-908c-9fd6eac7a4f0","method":"GET","route":"/admin/audit","status":401,"perm":"audit:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:19.095Z","level":"info","event":"auth.login","requestId":"27261107-ec72-4d77-bf0a-e3ec3d9a3721","method":"password","outcome":"success","actorId":11}
+{"time":"2026-12-05T09:11:19.102Z","level":"warn","event":"auth.mfa","requestId":"d29c9a92-911b-438b-b6c6-dd2776a57e42","actorId":11,"outcome":"failure"}
+✔ live HTTP rehearsal: admin password, enrolment, logout, TOTP login, lost-device recovery and replay (3480.4907ms)
+{"time":"2026-12-05T09:11:07.748Z","level":"info","event":"mfa.setup-skipped","requestId":"8a8a7f0a-317c-4068-a0f1-a1745286db60","actorId":1,"skipsLeft":2}
+{"time":"2026-12-05T09:11:07.806Z","level":"info","event":"cup.reported","requestId":"a09d3c76-06b6-4055-b492-5c9092c13362","target":"cup:1"}
+✔ DEMO: after signing in, an account without MFA sees the setup screen; Skip works, and is counted (4909.3869ms)
+{"time":"2026-12-05T09:11:07.869Z","level":"info","event":"mfa.setup-skipped","requestId":"cc320db9-d62f-4672-b54b-dbc47313b706","actorId":2,"skipsLeft":2}
+{"time":"2026-12-05T09:11:07.882Z","level":"info","event":"mfa.setup-skipped","requestId":"37f061fd-b9ab-4f3a-8546-91a44ae8f801","actorId":2,"skipsLeft":1}
+{"time":"2026-12-05T09:11:07.893Z","level":"info","event":"mfa.setup-skipped","requestId":"b57bd6c3-0166-4beb-a89d-e45403c79c09","actorId":2,"skipsLeft":0}
+{"time":"2026-12-05T09:11:07.932Z","level":"info","event":"mfa.enrol-started","requestId":"7f3ff71a-7bcd-4e67-87b8-e9e09e58777c","actorId":2}
+{"time":"2026-12-05T09:11:10.880Z","level":"info","event":"mfa.enrolled","requestId":"430e70f7-7ae6-4778-a225-1bc42f5690b3","actorId":2}
+{"time":"2026-12-05T09:11:10.896Z","level":"info","event":"cup.reported","requestId":"80e18181-08ec-4205-bba1-f6816ddc0da2","target":"cup:1"}
+✔ 3 sign-ins can skip; the 4th has no Skip and must set MFA up, which then opens the app (3081.8158ms)
+{"time":"2026-12-05T09:11:10.909Z","level":"info","event":"mfa.setup-skipped","requestId":"6343ab7e-70f3-41c9-9e21-e7816275f1f8","actorId":3,"skipsLeft":0}
+✔ the count is on the server: two browsers racing for the last skip get only one (21.4813ms)
+✔ nothing to skip once MFA is on, and Skip needs a session (11.4932ms)
+{"time":"2026-12-05T09:11:10.939Z","level":"info","event":"mfa.setup-skipped","requestId":"801a97fb-08ed-49e2-a5a6-1a1cc72ef39b","actorId":5,"skipsLeft":2}
+{"time":"2026-12-05T09:11:10.944Z","level":"warn","event":"authz.denied","requestId":"d6b799a3-3ec8-4abd-a7d5-f25ae109e64c","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"moderator","reason":"mfa-required"}
+✔ a Moderator who skips can read and react, but still gets no moderation powers without MFA (27.574ms)
+{"time":"2026-12-05T09:11:10.975Z","level":"info","event":"mfa.step-up","requestId":"e94b31c0-68d0-4632-adf6-162967088a08","actorId":6,"method":"code","route":"/admin/users/7/mfa-reset"}
+{"time":"2026-12-05T09:11:10.981Z","level":"info","event":"mfa.reset","requestId":"e94b31c0-68d0-4632-adf6-162967088a08","actorId":6,"target":"user:7"}
+✔ after an Admin resets someone's MFA there is no Skip: they must set up a new authenticator (41.7324ms)
+✔ matches the RFC 6238 test vectors (SHA-1, last 6 digits) (2.2587ms)
+✔ a code for now passes and returns the current time step (1.0474ms)
+✔ one step either side passes (clock drift) and returns the step that matched (0.6087ms)
+✔ a code two steps old or two steps ahead fails (4.9885ms)
+✔ a wrong code fails (1.4584ms)
+✔ anything but exactly 6 digits fails (0.4285ms)
+✔ the same code fails for another user (a different secret) (0.5346ms)
+✔ checkCode refuses a missing secret (0.4319ms)
+✔ newSecret gives a fresh base32 secret and an otpauth link labelled with the handle only (0.6363ms)
+✔ newSecret only takes a handle, so an email never ends up in the authenticator app (0.3251ms)
+✔ qrDataUrl makes a PNG picture of the link, on our own server (33.9646ms)
+✔ a stored secret is v1 ciphertext that never contains the secret, and opens again (10.595ms)
+✔ the four roles are exactly the ones the database allows (3.8081ms)
+✔ every role x permission matches the agreed matrix (0.267ms)
+✔ no role can unmask a poster, under any name (0.2929ms)
+✔ each role adds one group on top of the Sipper base, and none contains another (0.2794ms)
+✔ unknown roles, unknown permissions and inherited property names are refused (0.1329ms)
+✔ the matrix cannot be changed at run time (0.333ms)
+✔ MFA is required for Moderator and Admin only (0.1071ms)
+✔ only the allowed cup status changes pass (0.2005ms)
+✔ a Spiller can edit an own cup only while it is brewing (0.1739ms)
+✔ a Moderator can only grant posting to a Sipper, never demote or reach other roles (0.2218ms)
+✔ an Admin can move students between student roles, but nobody becomes or stops being Admin (0.2013ms)
+✔ requirePerm with a status change but no way to read the status fails at start-up (0.0995ms)
+✔ requirePerm for promote-witness without a way to read roles fails at start-up (0.1756ms)
+✔ not logged in gets 401 with only { error, requestId } (47.4249ms)
+✔ every role reaches a route only if the matrix allows it (25.1029ms)
+✔ an unknown permission name is refused with 403, even for Admin (1.3302ms)
+✔ status changes are checked against the stored status, not the request (5.5302ms)
+✔ role changes are checked against the stored role, not the request (9.1249ms)
+✔ a refusal is logged with role and reason, never with who the user is (8.1956ms)
+✔ key order does not change the bytes (0.8302ms)
+✔ no whitespace, arrays keep their order, nested values work (0.1537ms)
+✔ keys sort by UTF-16 code units, as RFC 8785 says (0.7682ms)
+✔ strings are written like JSON.stringify, including Arabic and control characters (0.1216ms)
+✔ -0 is written as 0 (0.1445ms)
+✔ anything that could be read two ways is refused (0.5804ms)
+✔ an object without a prototype is still a plain object (0.1128ms)
+✔ this Node has both algorithms (what /api/health reports) (2.3414ms)
+✔ environment comes from VERCEL_ENV; anything else is local (0.3192ms)
+✔ PQ-01: an authentic artifact is accepted, with both families valid (2.4683ms)
+✔ the signed body binds context, suite, env, type, subject, version and both key ids (0.5502ms)
+✔ an artifact survives a JSON round trip (as it would through the database) (2.0239ms)
+✔ payload edited after signing (moderator -> admin) is rejected by both families (2.4434ms)
+✔ moving a grant to another user is rejected (3.5254ms)
+✔ PQ-04 / PQ-05: removing either signature is rejected (2 of 2, never 1 of 2) (3.0375ms)
+✔ PQ-06: corrupting both signatures is rejected (6.4414ms)
+✔ swapping the two signatures is rejected (0.7609ms)
+✔ a signature that is not base64 counts as missing (1.448ms)
+✔ PQ-07: an artifact signed with untrusted keys is rejected (1509.3275ms)
+✔ PQ-08: an older valid grant is rejected when a newer version is required (1286.3622ms)
+✔ PQ-09: with only the ML-DSA key stolen, the forgery fails on SLH-DSA (5.5465ms)
+✔ PQ-10: with only the SLH-DSA key stolen, the forgery fails on ML-DSA (1074.6392ms)
+✔ PQ-13: a preview artifact is rejected in production, even if the keys were shared by mistake (1095.099ms)
+✔ PQ-14: an artifact whose key was revoked is rejected (2.4398ms)
+✔ PQ-15: downgrades are rejected (another suite, a missing family, or a family we do not know) (1.0598ms)
+✔ wrong context, extra fields and malformed artifacts are rejected (3.19ms)
+✔ signArtifact refuses bad fields and the wrong kind of key (2.0763ms)
+✔ private keys load from env vars, and errors name the variable, never the value (2.4278ms)
+✔ the trust file refuses a relabelled key, a key of the wrong family and a bad status (2.2084ms)
+✔ gen-pq-keys writes a valid trust file, prints private keys only to stdout, and can revoke (1335.4657ms)
+✔ /api/health reports both algorithms as true/false only (1403.1753ms)
+✔ until "About you" is done, a new student can do nothing else (403) (4751.515ms)
+✔ birth year only (no stats): stored encrypted, no stats fields, then the account works (70.319ms)
+✔ with consent: faculty, year and gender are required and stored encrypted with a consent date (22.6869ms)
+{"time":"2026-12-05T09:11:08.026Z","level":"warn","event":"validation.rejected","requestId":"f80dfc35-0773-49d9-a952-58683c11c863","method":"POST","route":"/me/profile","part":"body","issues":[{"path":"statsConsent","problem":"custom"}]}
+{"time":"2026-12-05T09:11:08.045Z","level":"warn","event":"validation.rejected","requestId":"f99e3080-9716-4cc1-ba09-b97a5dab3eb2","method":"POST","route":"/me/profile","part":"body","issues":[{"path":"statsConsent","problem":"custom"}]}
+{"time":"2026-12-05T09:11:08.054Z","level":"warn","event":"validation.rejected","requestId":"6d780f49-a55f-4959-987f-5a6be0c0b018","method":"POST","route":"/me/profile","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["role"]}]}
+✔ stats fields without consent, or consent without all three, are refused (400) (49.1004ms)
+{"time":"2026-12-05T09:11:08.081Z","level":"info","event":"account.refused-under-18","requestId":"cd59b243-6367-4d59-9e5f-a53c5b4d607e"}
+✔ under 18: refused, and the new account and its session are deleted (51.9452ms)
+✔ withdrawing consent erases faculty, year and gender; opting in later works too (38.4852ms)
+✔ backoff: five free failures, then 1, 5 and 15 minutes (3925.9221ms)
+✔ the 6th failed login in a row gets 429 with Retry-After and only { error, requestId } (290.8262ms)
+✔ the block grows to 5 minutes after the next failure, and a success clears the count (113.5931ms)
+✔ the table holds no raw IP addresses, only HMAC tags (17.2987ms)
+✔ limits apply per IP and per account (153.2126ms)
+✔ off Vercel, a forged X-Real-IP header cannot dodge the limit (56.7647ms)
+✔ a block is never logged with the IP or the account (76.885ms)
+✔ old counters are pruned, active blocks are kept (22.668ms)
+✔ a scope must be a short plain name (1.408ms)
+{"time":"2026-12-05T09:11:02.993Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.995Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:react","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.995Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:report","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"stats:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"stats:read","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"stats:read","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:create","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:create","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:create","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:edit-own","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:edit-own","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.996Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:edit-own","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:edit-own","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:edit-own","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:edit-own","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:edit-own","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:edit-own","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:delete-own","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:delete-own","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:delete-own","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:delete-own","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.997Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:react","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"queue:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"queue:read","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"queue:read","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"cups:moderate","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:moderate","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:moderate","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:moderate","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"reports:resolve","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"reports:resolve","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"reports:resolve","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"reports:resolve","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"users:grant-posting","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:grant-posting","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:grant-posting","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:grant-posting","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"users:revoke-posting","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.998Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:revoke-posting","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:revoke-posting","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:revoke-posting","role":"admin","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"audit:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"audit:read","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"audit:read","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"audit:read","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:02.999Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":401,"perm":"data:inspect","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"data:inspect","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"data:inspect","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"data:inspect","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:moderate","role":"moderator","reason":"status-change-not-allowed"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:moderate","role":"moderator","reason":"status-change-not-allowed"}
+{"time":"2026-12-05T09:11:03.000Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:edit-own","role":"spiller","reason":"status-change-not-allowed"}
+{"time":"2026-12-05T09:11:03.001Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:verdict","role":"verifier","reason":"unknown-permission"}
+{"time":"2026-12-05T09:11:03.001Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:promote-witness","role":"moderator","reason":"unknown-permission"}
+{"time":"2026-12-05T09:11:03.001Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:promote-witness","role":"moderator","reason":"unknown-permission"}
+{"time":"2026-12-05T09:11:03.001Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"admin","reason":"role-change-not-allowed"}
+{"time":"2026-12-05T09:11:03.001Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"users:manage","role":"admin","reason":"role-change-not-allowed"}
+{"time":"2026-12-05T09:11:03.001Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"author:unmask","role":"admin","reason":"unknown-permission"}
+{"time":"2026-12-05T09:11:03.001Z","level":"warn","event":"authz.denied","requestId":"rbac-test","method":"POST","route":"/test","status":403,"perm":"cups:read","role":"__proto__","reason":"role-lacks-permission"}
+✔ every route uses a permission that exists (25.755ms)
+✔ every permission is covered by at least one route, so the suite tests all of them (0.2285ms)
+✔ no unmask permission exists for any role (0.3133ms)
+✔ GET /api/posts (cups:read) matches the matrix for every role (2.0432ms)
+✔ POST /api/cups/:id/reactions (cups:react) matches the matrix for every role (0.2513ms)
+✔ POST /api/cups/:id/report (cups:report) matches the matrix for every role (0.236ms)
+✔ GET /api/stats (stats:read) matches the matrix for every role (0.2637ms)
+✔ POST /api/cups (cups:create) matches the matrix for every role (0.2985ms)
+✔ GET /api/cups/mine (cups:edit-own) matches the matrix for every role (0.2297ms)
+✔ PUT /api/cups/:id (cups:edit-own) matches the matrix for every role (0.3339ms)
+✔ DELETE /api/cups/:id (cups:delete-own) matches the matrix for every role (0.1561ms)
+✔ POST /api/cups/:id/witness (cups:react) matches the matrix for every role (0.3121ms)
+✔ GET /api/queue (queue:read) matches the matrix for every role (0.2073ms)
+✔ POST /api/cups/:id/drain (cups:moderate) matches the matrix for every role (0.1594ms)
+✔ POST /api/cups/:id/reports/resolve (reports:resolve) matches the matrix for every role (0.1463ms)
+✔ POST /api/users/grant-posting (users:grant-posting) matches the matrix for every role (0.3002ms)
+✔ POST /api/users/revoke-posting (users:revoke-posting) matches the matrix for every role (0.2343ms)
+✔ GET /api/admin/users (users:manage) matches the matrix for every role (0.1674ms)
+✔ POST /api/users/:id/role (users:manage) matches the matrix for every role (0.1723ms)
+✔ POST /api/admin/users/:id/disable (users:manage) matches the matrix for every role (0.1944ms)
+✔ GET /api/admin/audit (audit:read) matches the matrix for every role (0.1661ms)
+✔ POST /api/admin/users/:id/mfa-reset (users:manage) matches the matrix for every role (0.1588ms)
+✔ POST /api/admin/users/:id/revoke-sessions (users:manage) matches the matrix for every role (0.1289ms)
+✔ POST /api/admin/roles/sipper/revoke-sessions (users:manage) matches the matrix for every role (0.2123ms)
+✔ GET /api/admin/inspect (data:inspect) matches the matrix for every role (0.131ms)
+✔ refused: a Moderator serves a drained cup again (0.1453ms)
+✔ refused: a Moderator drains an already drained cup (0.088ms)
+✔ refused: a Spiller edits a served cup (moderation bypass, T-2) (0.0732ms)
+✔ refused: a Verifier gives a verdict on a brewing cup (0.0599ms)
+✔ refused: a Moderator acts on a cup that does not exist (0.0556ms)
+✔ refused: a Moderator "promotes" a Verifier to Witness (silent demotion, E2) (0.065ms)
+✔ refused: a Moderator promotes a Sipper to Moderator (0.0699ms)
+✔ refused: an Admin makes a student Admin (0.1418ms)
+✔ refused: an Admin demotes an Admin (0.0918ms)
+✔ refused: an unknown permission name is refused even for Admin (0.0632ms)
+✔ refused: an unknown role is refused (0.0732ms)
+{"time":"2026-12-05T09:11:08.161Z","level":"info","event":"cup.created","requestId":"d72af3a8-5259-40a0-b090-d26c8ca59991","target":"cup:7"}
+✔ before anyone reports, the cup is not reported for anyone (4922.6907ms)
+{"time":"2026-12-05T09:11:08.227Z","level":"info","event":"cup.reported","requestId":"2da53c56-d21b-4eef-b36b-8a6b75169f44","target":"cup:7"}
+✔ after reporting, the reporter sees reportedByMe and nobody else does (94.5569ms)
+{"time":"2026-12-05T09:11:08.322Z","level":"info","event":"cup.reported","requestId":"1f60a718-b015-416c-8a1f-69c4a627013c","target":"cup:7"}
+✔ reporting twice is still idempotent and the flag stays true (30.4283ms)
+{"time":"2026-12-05T09:11:08.347Z","level":"info","event":"reports.resolved","requestId":"f05909d8-bee5-4a68-80e8-1da0de70d80a","actorId":4,"target":"cup:7"}
+✔ the flag stays after a Moderator resolves the reports (you still cannot report it again) (61.8913ms)
+{"time":"2026-12-05T09:11:08.411Z","level":"info","event":"cup.reported","requestId":"ab17a179-d1df-4a9d-a47a-b7ec1b73d29b","target":"cup:7"}
+✔ the feed never leaks the reporter, a report count, or any tag (58.2706ms)
+✔ retention is 3 days (4765.8144ms)
+{"time":"2026-12-05T09:11:08.150Z","level":"info","event":"cron.prune","requestId":"e4ec185d-565b-4112-b899-28c0d5611622","cupsDeleted":1}
+✔ the cron deletes a cup older than 3 days with its reactions and marks, and keeps newer cups (143.1205ms)
+✔ a cup just under 3 days old stays (3.9962ms)
+✔ a drained cup is deleted after 3 days too (4.4062ms)
+✔ an old cup with an open report stays until the report is dealt with (7.3807ms)
+✔ PQ_ENFORCE: unset or off is off, monitor is monitor, anything else (even a typo) is enforce (4415.2202ms)
+✔ with PQ_ENFORCE off, an unsigned Moderator works as before (CI and other tests) (143.453ms)
+{"time":"2026-12-05T09:11:08.134Z","level":"warn","event":"pq.grant.invalid","requestId":"844c5e88-8d7f-4af9-9b5e-aa60c998ac16","actorId":2,"role":"moderator","mode":"enforce","reason":"no signed grant"}
+{"time":"2026-12-05T09:11:08.142Z","level":"warn","event":"pq.grant.invalid","requestId":"adecdd9c-79e8-4705-a2d3-cb83507aa39f","actorId":2,"role":"moderator","mode":"enforce","reason":"no signed grant"}
+✔ PQ-02: a user made Moderator straight in the database has only Sipper powers (32.318ms)
+{"time":"2026-12-05T09:11:08.169Z","level":"warn","event":"pq.grant.invalid","requestId":"743e9d4e-8c1a-4127-afe0-71e7d209717b","actorId":3,"role":"moderator","mode":"monitor","reason":"no signed grant"}
+✔ monitor mode only logs: the unsigned Moderator keeps their powers (58.0156ms)
+{"time":"2026-12-05T09:11:08.233Z","level":"warn","event":"pq.grant.invalid","requestId":"20643d79-ba73-432d-9354-df6ba37a8c96","actorId":4,"role":"admin","mode":"enforce","reason":"no signed grant"}
+{"time":"2026-12-05T09:11:08.234Z","level":"warn","event":"authz.denied","requestId":"20643d79-ba73-432d-9354-df6ba37a8c96","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+✔ an unsigned Admin cannot use the Admin pages in enforce mode (52.2976ms)
+{"time":"2026-12-05T09:11:09.641Z","level":"info","event":"mfa.step-up","requestId":"fa48d2fd-1c2a-407b-b415-3591b896260a","actorId":5,"method":"code","route":"/users/6/role"}
+{"time":"2026-12-05T09:11:10.685Z","level":"info","event":"role.changed","requestId":"fa48d2fd-1c2a-407b-b415-3591b896260a","actorId":5,"target":"user:6","from":"spiller","to":"moderator"}
+✔ an Admin role change stores a signed grant, and the new Moderator gets their powers (2457.4391ms)
+{"time":"2026-12-05T09:11:11.620Z","level":"info","event":"mfa.step-up","requestId":"67d5d54f-dd0e-4900-92aa-165f27421674","actorId":7,"method":"code","route":"/users/8/role"}
+{"time":"2026-12-05T09:11:12.470Z","level":"info","event":"role.changed","requestId":"67d5d54f-dd0e-4900-92aa-165f27421674","actorId":7,"target":"user:8","from":"spiller","to":"moderator"}
+{"time":"2026-12-05T09:11:12.486Z","level":"info","event":"mfa.step-up","requestId":"343456a6-ee80-4d9e-a990-7f2379b63a6f","actorId":7,"method":"code","route":"/users/8/role"}
+{"time":"2026-12-05T09:11:13.203Z","level":"info","event":"role.changed","requestId":"343456a6-ee80-4d9e-a990-7f2379b63a6f","actorId":7,"target":"user:8","from":"moderator","to":"sipper"}
+{"time":"2026-12-05T09:11:13.212Z","level":"warn","event":"pq.grant.invalid","requestId":"741c6ac1-c5df-46b8-8e70-93c0fd1cdd3e","actorId":8,"role":"moderator","mode":"enforce","reason":"expected version 1"}
+{"time":"2026-12-05T09:11:13.212Z","level":"warn","event":"authz.denied","requestId":"741c6ac1-c5df-46b8-8e70-93c0fd1cdd3e","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+✔ PQ-08: after a demotion, putting the old Moderator version back gives nothing (2502.6462ms)
+{"time":"2026-12-05T09:11:13.830Z","level":"info","event":"mfa.step-up","requestId":"837653cd-6784-46d9-97ad-8e3bd90824da","actorId":9,"method":"code","route":"/users/10/role"}
+{"time":"2026-12-05T09:11:14.454Z","level":"info","event":"role.changed","requestId":"837653cd-6784-46d9-97ad-8e3bd90824da","actorId":9,"target":"user:10","from":"spiller","to":"sipper"}
+✔ grants are append-only while the user exists, but go when the account is deleted (1243.6644ms)
+{"time":"2026-12-05T09:11:15.091Z","level":"info","event":"mfa.step-up","requestId":"8a1a254f-a87b-446f-8893-4072e1b318bf","actorId":11,"method":"code","route":"/users/12/role"}
+{"time":"2026-12-05T09:11:15.681Z","level":"info","event":"role.changed","requestId":"8a1a254f-a87b-446f-8893-4072e1b318bf","actorId":11,"target":"user:12","from":"spiller","to":"sipper"}
+{"time":"2026-12-05T09:11:15.692Z","level":"warn","event":"pq.grant.invalid","requestId":"545140bd-dfbe-4fc9-bcd9-1a6ef22eb912","actorId":12,"role":"moderator","mode":"enforce","reason":"mldsa: signature does not verify"}
+{"time":"2026-12-05T09:11:15.692Z","level":"warn","event":"authz.denied","requestId":"545140bd-dfbe-4fc9-bcd9-1a6ef22eb912","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+✔ a grant edited in the database fails its signatures (with the trigger out of the way) (1237.0531ms)
+{"time":"2026-12-05T09:11:16.359Z","level":"info","event":"mfa.step-up","requestId":"c0a91c99-16ec-4d99-acbc-65872ab005d3","actorId":13,"method":"code","route":"/users/14/role"}
+{"time":"2026-12-05T09:11:16.975Z","level":"info","event":"role.changed","requestId":"c0a91c99-16ec-4d99-acbc-65872ab005d3","actorId":13,"target":"user:14","from":"spiller","to":"moderator"}
+✔ PQ-16: two role changes at once leave one consistent, signed state (1291.3489ms)
+{"time":"2026-12-05T09:11:17.626Z","level":"info","event":"mfa.step-up","requestId":"05b96163-c404-4738-ae25-8ce553cc6908","actorId":15,"method":"code","route":"/users/16/role"}
+{"time":"2026-12-05T09:11:17.629Z","level":"error","event":"request.failed","requestId":"05b96163-c404-4738-ae25-8ce553cc6908","method":"POST","route":"/api/users/16/role","status":500,"error":{"name":"Error","message":"PQ_SLHDSA_PRIVATE_KEY is not set (run: npm run pq-keys -- <env>)","stack":"Error: PQ_SLHDSA_PRIVATE_KEY is not set (run: npm run pq-keys -- <env>)     at loadPrivateKeys (file:///G:/University/Data%20Privacy/SpillTheTea/backend/pq/dualSign.js:102:27)     at signingKeys (file:///G:/University/Data%20Privacy/SpillTheTea/backend/roleGrants.js:66:18)     at recordGrant (file:///G:/University/Data%20Privacy/SpillTheTea/backend/roleGrants.js:99:5)     at file:///G:/University/Data%20Privacy/SpillTheTea/backend/routes/admin.js:101:13     at process.processTicksAndRejections (…[cut]"}}
+✔ if the signing keys are missing, the role change fails and nothing changes (647.5484ms)
+{"time":"2026-12-05T09:11:18.367Z","level":"info","event":"mfa.step-up","requestId":"554aac38-ce85-49a0-96f3-0c801af3521a","actorId":17,"method":"code","route":"/users/18/role"}
+{"time":"2026-12-05T09:11:18.941Z","level":"info","event":"role.changed","requestId":"554aac38-ce85-49a0-96f3-0c801af3521a","actorId":17,"target":"user:18","from":"spiller","to":"moderator"}
+{"time":"2026-12-05T09:11:18.952Z","level":"warn","event":"pq.grant.invalid","requestId":"5c67625c-5266-4310-b38e-caa65d20ae4a","actorId":18,"role":"moderator","mode":"enforce","reason":"mldsa: key 067e0fc7f2786891 is not trusted"}
+{"time":"2026-12-05T09:11:18.952Z","level":"warn","event":"authz.denied","requestId":"5c67625c-5266-4310-b38e-caa65d20ae4a","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:21.414Z","level":"warn","event":"pq.grant.invalid","requestId":"8efafd75-96a6-4efa-bfb5-b16ff7260487","actorId":18,"role":"moderator","mode":"enforce","reason":"mldsa: key 067e0fc7f2786891 is not trusted"}
+{"time":"2026-12-05T09:11:21.415Z","level":"warn","event":"authz.denied","requestId":"8efafd75-96a6-4efa-bfb5-b16ff7260487","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+✔ grants signed with keys that are not in the trust file are refused (5308.7693ms)
+{"time":"2026-12-05T09:11:23.483Z","level":"info","event":"mfa.step-up","requestId":"ea35bcdd-941a-4542-8dcf-4150b5b1a2f1","actorId":20,"method":"code","route":"/users/21/role"}
+{"time":"2026-12-05T09:11:24.004Z","level":"info","event":"role.changed","requestId":"ea35bcdd-941a-4542-8dcf-4150b5b1a2f1","actorId":20,"target":"user:21","from":"spiller","to":"sipper"}
+{"time":"2026-12-05T09:11:24.551Z","level":"warn","event":"pq.grant.invalid","requestId":"ecbbe390-8b43-4c41-950a-117629429fff","actorId":21,"role":"moderator","mode":"enforce","reason":"signed role is not moderator"}
+{"time":"2026-12-05T09:11:24.551Z","level":"warn","event":"authz.denied","requestId":"ecbbe390-8b43-4c41-950a-117629429fff","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+✔ bootstrap signs accounts with no grant yet, refuses tampered ones, and is safe to run twice (1631.2545ms)
+{"time":"2026-12-05T09:11:25.066Z","level":"info","event":"mfa.step-up","requestId":"ae2127a6-99dd-4410-a432-8876e3dc7bde","actorId":22,"method":"code","route":"/users/23/role"}
+{"time":"2026-12-05T09:11:25.558Z","level":"info","event":"role.changed","requestId":"ae2127a6-99dd-4410-a432-8876e3dc7bde","actorId":22,"target":"user:23","from":"spiller","to":"moderator"}
+{"time":"2026-12-05T09:11:25.566Z","level":"info","event":"mfa.step-up","requestId":"ee532dc5-aff5-4531-bc28-efa09944ae14","actorId":22,"method":"code","route":"/users/23/role"}
+{"time":"2026-12-05T09:11:26.102Z","level":"info","event":"role.changed","requestId":"ee532dc5-aff5-4531-bc28-efa09944ae14","actorId":22,"target":"user:23","from":"moderator","to":"sipper"}
+{"time":"2026-12-05T09:11:26.111Z","level":"info","event":"mfa.step-up","requestId":"c9ee6ac9-2d70-4f73-adf3-d3df27fbef0d","actorId":22,"method":"code","route":"/users/23/role"}
+{"time":"2026-12-05T09:11:26.624Z","level":"info","event":"role.changed","requestId":"c9ee6ac9-2d70-4f73-adf3-d3df27fbef0d","actorId":22,"target":"user:23","from":"sipper","to":"spiller"}
+✔ a rewound role_version cannot make the next grant collide with an old one (2051.731ms)
+{"time":"2026-12-05T09:11:27.167Z","level":"info","event":"mfa.step-up","requestId":"6546474e-5fe2-4a33-bae0-55924ba7bbb9","actorId":24,"method":"code","route":"/users/25/role"}
+{"time":"2026-12-05T09:11:27.671Z","level":"info","event":"role.changed","requestId":"6546474e-5fe2-4a33-bae0-55924ba7bbb9","actorId":24,"target":"user:25","from":"spiller","to":"moderator"}
+✔ a preview grant is refused by a server running as production (PQ-13) (1048.6674ms)
+{"time":"2026-12-05T09:11:08.026Z","level":"info","event":"cup.created","requestId":"1627461e-bdb9-4714-82d6-c917b02aa398","target":"cup:7"}
+✔ before: every encrypted value is on v1, and the columns found include users and posts (4629.2605ms)
+✔ a wrong old key stops the rotation before anything changes (78.562ms)
+✔ a dry run counts what would change and changes nothing (90.4774ms)
+✔ during the rotation the app reads old (v1) and new (v2) values side by side (8.6326ms)
+✔ DEMO: rotation re-encrypts every value under the new key, and the app still reads them (170.7766ms)
+✔ PEPPER is unchanged, so the writer still owns their cup after the rotation (16.5214ms)
+✔ running it again changes nothing (safe to retry) (74.5555ms)
+✔ the rotation never puts plaintext in its result (30.7855ms)
+{"time":"2026-12-05T09:11:09.258Z","level":"info","event":"mfa.step-up","requestId":"c5f3cdb8-0410-49e2-8313-3f61b60538b6","actorId":1,"method":"code","route":"/admin/users/2/mfa-reset"}
+{"time":"2026-12-05T09:11:09.266Z","level":"info","event":"mfa.reset","requestId":"c5f3cdb8-0410-49e2-8313-3f61b60538b6","actorId":1,"target":"user:2"}
+{"time":"2026-12-05T09:11:09.317Z","level":"info","event":"mfa.enrol-started","requestId":"6b847e32-1fe4-453d-a352-0e2e7ac9fc2d","actorId":2}
+{"time":"2026-12-05T09:11:12.072Z","level":"info","event":"mfa.enrolled","requestId":"9b7ae4c5-dfa9-4751-a289-8b2d50a45b74","actorId":2}
+✔ DEMO: Reset MFA ends the Moderator's sessions, and they must enrol again before moderating (8309.86ms)
+{"time":"2026-12-05T09:11:12.103Z","level":"info","event":"mfa.step-up","requestId":"2da799a9-4bdf-4e8d-93f7-bf4b6fbddb34","actorId":4,"method":"code","route":"/admin/users/1/mfa-reset"}
+{"time":"2026-12-05T09:11:12.123Z","level":"info","event":"mfa.step-up","requestId":"533bc59f-985b-43c6-b407-256dac45c5c2","actorId":5,"method":"code","route":"/admin/users/999999/mfa-reset"}
+{"time":"2026-12-05T09:11:12.131Z","level":"warn","event":"validation.rejected","requestId":"63fe297c-82f5-4ec4-8bf9-14ba4a8402bf","method":"POST","route":"/admin/users/3/mfa-reset","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["force"]}]}
+{"time":"2026-12-05T09:11:12.134Z","level":"warn","event":"authz.denied","requestId":"99837f46-2a4b-440d-b521-fd393c76e3c9","method":"POST","route":"/admin/users/3/mfa-reset","status":401,"perm":"users:manage","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:12.145Z","level":"warn","event":"authz.denied","requestId":"e96e4208-771e-4d21-8b8d-4375d682b848","method":"POST","route":"/admin/users/3/mfa-reset","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:12.153Z","level":"warn","event":"authz.denied","requestId":"425733e4-565f-426f-b9ba-bde709922226","method":"POST","route":"/admin/users/3/mfa-reset","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:12.161Z","level":"warn","event":"authz.denied","requestId":"b032d130-19ee-4bd5-9a4e-a508c83c802b","method":"POST","route":"/admin/users/3/mfa-reset","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+✔ Reset MFA: never for an Admin, 404 for no such user, and only the Admin may use it (90.1394ms)
+{"time":"2026-12-05T09:11:12.186Z","level":"info","event":"mfa.step-up","requestId":"51ea0c5c-f830-46db-addf-083a74ffd242","actorId":1,"method":"code","route":"/admin/users/9/revoke-sessions"}
+{"time":"2026-12-05T09:11:12.189Z","level":"info","event":"sessions.revoked","requestId":"51ea0c5c-f830-46db-addf-083a74ffd242","actorId":1,"target":"user:9"}
+{"time":"2026-12-05T09:11:12.218Z","level":"info","event":"mfa.step-up","requestId":"1dcabc32-5323-4331-9308-d79111a9f353","actorId":1,"method":"code","route":"/admin/users/999999/revoke-sessions"}
+{"time":"2026-12-05T09:11:12.228Z","level":"warn","event":"authz.denied","requestId":"d966d695-6878-4b92-bcf5-699f40edd390","method":"POST","route":"/admin/users/10/revoke-sessions","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+✔ Revoke sessions signs one user out on every device, and only them (59.0049ms)
+{"time":"2026-12-05T09:11:12.245Z","level":"info","event":"mfa.step-up","requestId":"17b54c41-8263-4062-9e10-c14fc5f90a78","actorId":1,"method":"code","route":"/admin/users/12/revoke-sessions"}
+{"time":"2026-12-05T09:11:12.248Z","level":"info","event":"sessions.revoked","requestId":"17b54c41-8263-4062-9e10-c14fc5f90a78","actorId":1,"target":"user:12"}
+{"time":"2026-12-05T09:11:12.266Z","level":"info","event":"mfa.step-up","requestId":"d14dfd4c-10c0-4c43-801e-e1977acc0fed","actorId":13,"method":"code","route":"/admin/users/13/revoke-sessions"}
+{"time":"2026-12-05T09:11:12.269Z","level":"info","event":"sessions.revoked","requestId":"d14dfd4c-10c0-4c43-801e-e1977acc0fed","actorId":13,"target":"user:13"}
+✔ an Admin account can be signed out too (a stolen Admin session), including your own (48.6083ms)
+{"time":"2026-12-05T09:11:12.300Z","level":"info","event":"mfa.step-up","requestId":"5f83acb5-e4b5-4295-a71c-cedac3ea7d48","actorId":1,"method":"code","route":"/admin/roles/sipper/revoke-sessions"}
+{"time":"2026-12-05T09:11:12.302Z","level":"info","event":"sessions.revoked","requestId":"5f83acb5-e4b5-4295-a71c-cedac3ea7d48","actorId":1,"target":"role:sipper","accounts":3}
+✔ Revoke a role signs out everyone with that role, and nobody else (40.4606ms)
+{"time":"2026-12-05T09:11:12.327Z","level":"info","event":"mfa.step-up-locked","requestId":"fb665552-eb13-4ece-b868-2f76cc989ebb","actorId":1}
+✔ Revoke sessions (one user or a whole role) needs a fresh authenticator code, or nobody is signed out (23.6966ms)
+{"time":"2026-12-05T09:11:12.346Z","level":"warn","event":"validation.rejected","requestId":"de9a911a-5866-41f7-b5ba-8e71006a0e90","method":"POST","route":"/admin/roles/unmask/revoke-sessions","part":"params","issues":[{"path":"role","problem":"invalid_value"}]}
+{"time":"2026-12-05T09:11:12.348Z","level":"warn","event":"validation.rejected","requestId":"b950dfca-847d-4dec-bfe4-ec53dcaaf0c4","method":"POST","route":"/admin/roles/Admin/revoke-sessions","part":"params","issues":[{"path":"role","problem":"invalid_value"}]}
+{"time":"2026-12-05T09:11:12.351Z","level":"warn","event":"validation.rejected","requestId":"20cc2c1a-ae87-4605-9dd8-be5b91e9b308","method":"POST","route":"/admin/roles/__proto__/revoke-sessions","part":"params","issues":[{"path":"role","problem":"invalid_value"}]}
+{"time":"2026-12-05T09:11:12.354Z","level":"warn","event":"validation.rejected","requestId":"168dba37-2d7e-4629-9726-878f05274253","method":"POST","route":"/admin/roles/all/revoke-sessions","part":"params","issues":[{"path":"role","problem":"invalid_value"}]}
+{"time":"2026-12-05T09:11:12.358Z","level":"warn","event":"authz.denied","requestId":"70923cf8-a394-4021-8f1c-1c16b5ba3e57","method":"POST","route":"/admin/roles/sipper/revoke-sessions","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:12.359Z","level":"warn","event":"authz.denied","requestId":"126984d8-6639-47c6-adfc-1c73eb97cc0d","method":"POST","route":"/admin/roles/sipper/revoke-sessions","status":401,"perm":"users:manage","reason":"not-logged-in"}
+✔ Revoke a role: unknown roles are 400, and only the Admin may use it (19.5056ms)
+✔ the audit page filters the runbook actions (10.7106ms)
+✔ a valid session cookie makes /api/me answer with the role, and nothing identifying (4035.7021ms)
+✔ no cookie, a junk cookie or an unknown token: 401 (24.345ms)
+✔ the database keeps only the SHA-256 of the token, never the token (5.3588ms)
+{"time":"2026-12-05T09:11:08.987Z","level":"info","event":"session.ended","requestId":"26ffb7ea-e3aa-4637-adb4-54da881361e1","reason":"timeout"}
+✔ 30 minutes without a request: the session is gone (401) and its row deleted (26.8218ms)
+{"time":"2026-12-05T09:11:09.024Z","level":"info","event":"session.ended","requestId":"54090340-db19-4822-8b1f-fded4350ef4b","reason":"timeout"}
+✔ 12 hours after login the session ends, even if it was used a minute ago (30.0121ms)
+✔ signing a user out everywhere (role change, password change) kills every session at once (27.3999ms)
+{"time":"2026-12-05T09:11:09.076Z","level":"info","event":"session.ended","requestId":"469d1b4d-0fe7-449b-8d76-52e432abe6eb","reason":"revoked"}
+✔ a disabled account is signed out on its next request (27.3569ms)
+✔ logout deletes the session on the server, so a copied cookie stops working too (18.9902ms)
+✔ a student who has not filled in "About you" gets no permissions yet (16.2848ms)
+✔ readCookie finds the right cookie among several (0.3772ms)
+✔ a good anonymised file parses, and its k and groups are counted (3230.3207ms)
+✔ wrong or extra columns are refused (an extra column could be an email or an id) (0.7124ms)
+✔ values that are not generalised are refused: the anonymiser did not run (0.356ms)
+✔ an error names the line, never the value (0.4122ms)
+✔ DONE WHEN: a file with a group under k is refused and nothing is loaded (3.741ms)
+✔ k below 2 is refused (0.2501ms)
+✔ a good file replaces the table in one go; a later bad file leaves the old rows alone (19.4186ms)
+{"time":"2026-12-05T09:11:09.193Z","level":"warn","event":"authz.denied","requestId":"d95d5058-f8b8-4e1c-b0cb-1d431a2f57cd","method":"GET","route":"/stats","status":401,"perm":"stats:read","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:09.227Z","level":"warn","event":"authz.denied","requestId":"b255fe24-6acf-4f0b-afae-6ca3f7877811","method":"GET","route":"/stats","status":403,"perm":"stats:read","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:09.237Z","level":"warn","event":"authz.denied","requestId":"608db202-3dfa-4a5e-81fc-c0881a851195","method":"GET","route":"/stats","status":403,"perm":"stats:read","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:09.246Z","level":"warn","event":"authz.denied","requestId":"5bd0aa62-9d30-441e-bfc2-e8a549af87b0","method":"GET","route":"/stats","status":403,"perm":"stats:read","role":"moderator","reason":"mfa-required"}
+✔ GET /api/stats allows only Admins and Moderators with MFA (136.6808ms)
+✔ GET /api/stats gives generalised groups with their role mix (15.4342ms)
+✔ a group under k that reached the table some other way is still not shown (23.1051ms)
+{"time":"2026-12-05T09:11:09.326Z","level":"warn","event":"validation.rejected","requestId":"ece8bf00-c580-4975-9333-3f47f9e9916e","method":"GET","route":"/stats","part":"query","issues":[{"path":"","problem":"unrecognized_keys","fields":["raw"]}]}
+✔ unexpected query fields are refused (18.6987ms)
+{"time":"2026-12-05T09:11:10.421Z","level":"info","event":"mfa.step-up","requestId":"e1de474e-af25-4c1a-9b26-9c9fc01e5c1c","actorId":1,"method":"code","route":"/admin/users/2/revoke-sessions"}
+{"time":"2026-12-05T09:11:10.426Z","level":"info","event":"sessions.revoked","requestId":"e1de474e-af25-4c1a-9b26-9c9fc01e5c1c","actorId":1,"target":"user:2"}
+{"time":"2026-12-05T09:11:10.440Z","level":"info","event":"mfa.step-up","requestId":"c1c29ff5-65e6-47f2-a1e1-ae6d951a4fd9","actorId":1,"method":"grace","route":"/admin/users/3/revoke-sessions"}
+{"time":"2026-12-05T09:11:10.442Z","level":"info","event":"sessions.revoked","requestId":"c1c29ff5-65e6-47f2-a1e1-ae6d951a4fd9","actorId":1,"target":"user:3"}
+✔ DEMO: one code, then 5 minutes of account actions without being asked again (2163.8949ms)
+{"time":"2026-12-05T09:11:10.475Z","level":"info","event":"mfa.step-up","requestId":"76233778-001b-427b-a834-fb4d43a0c020","actorId":4,"method":"code","route":"/admin/users/5/revoke-sessions"}
+{"time":"2026-12-05T09:11:10.479Z","level":"info","event":"sessions.revoked","requestId":"76233778-001b-427b-a834-fb4d43a0c020","actorId":4,"target":"user:5"}
+✔ the window is fixed: actions do not extend it, and after 5 minutes a code is needed again (43.0627ms)
+{"time":"2026-12-05T09:11:10.516Z","level":"info","event":"mfa.step-up","requestId":"6f4697b4-7174-4dbd-8ff7-3c5e721266c9","actorId":6,"method":"code","route":"/admin/users/7/revoke-sessions"}
+{"time":"2026-12-05T09:11:10.519Z","level":"info","event":"sessions.revoked","requestId":"6f4697b4-7174-4dbd-8ff7-3c5e721266c9","actorId":6,"target":"user:7"}
+{"time":"2026-12-05T09:11:10.545Z","level":"info","event":"mfa.step-up","requestId":"8de89ffb-d53a-41e4-984d-61bfc71824bb","actorId":6,"method":"code","route":"/admin/users/7/revoke-sessions"}
+{"time":"2026-12-05T09:11:10.548Z","level":"info","event":"sessions.revoked","requestId":"8de89ffb-d53a-41e4-984d-61bfc71824bb","actorId":6,"target":"user:7"}
+{"time":"2026-12-05T09:11:10.557Z","level":"info","event":"mfa.step-up-locked","requestId":"712a9d0c-425a-4108-bd08-7f4f95299ab1","actorId":6}
+✔ "Ask me every time" (X-MFA-Remember: 0) and "Lock now" both end the window (72.4862ms)
+{"time":"2026-12-05T09:11:10.589Z","level":"info","event":"mfa.step-up","requestId":"239684aa-ad9b-4346-8146-3c010c9461e6","actorId":8,"method":"code","route":"/admin/users/9/revoke-sessions"}
+{"time":"2026-12-05T09:11:10.594Z","level":"info","event":"sessions.revoked","requestId":"239684aa-ad9b-4346-8146-3c010c9461e6","actorId":8,"target":"user:9"}
+✔ the window belongs to one session: the same Admin in another browser still needs a code (37.3883ms)
+{"time":"2026-12-05T09:11:10.625Z","level":"info","event":"mfa.step-up","requestId":"2ed89904-6860-4a77-bce7-8104ba4bf8bc","actorId":10,"method":"code","route":"/admin/users/11/revoke-sessions"}
+{"time":"2026-12-05T09:11:10.630Z","level":"info","event":"sessions.revoked","requestId":"2ed89904-6860-4a77-bce7-8104ba4bf8bc","actorId":10,"target":"user:11"}
+{"time":"2026-12-05T09:11:10.665Z","level":"info","event":"mfa.step-up","requestId":"a6716148-53e2-4a7d-af50-9ede3d188233","actorId":10,"method":"code","route":"/mfa/recovery-codes"}
+{"time":"2026-12-05T09:11:13.040Z","level":"info","event":"mfa.step-up","requestId":"be20ba67-e417-4cfc-8e7a-f9a4b0fa34fe","actorId":10,"method":"grace","route":"/admin/users/11/revoke-sessions"}
+{"time":"2026-12-05T09:11:13.041Z","level":"info","event":"sessions.revoked","requestId":"be20ba67-e417-4cfc-8e7a-f9a4b0fa34fe","actorId":10,"target":"user:11"}
+✔ credential changes always need a new code, even inside the window, and leave the window as it was (2437.5177ms)
+{"time":"2026-12-05T09:11:13.055Z","level":"info","event":"mfa.step-up","requestId":"37fec524-b4b7-4aa2-a638-97ba25df4853","actorId":12,"method":"code","route":"/admin/users/13/revoke-sessions"}
+{"time":"2026-12-05T09:11:13.057Z","level":"info","event":"sessions.revoked","requestId":"37fec524-b4b7-4aa2-a638-97ba25df4853","actorId":12,"target":"user:13"}
+✔ a wrong code inside the window is still refused (a code, when sent, is always checked) (19.0748ms)
+{"time":"2026-12-05T09:11:13.070Z","level":"warn","event":"authz.denied","requestId":"8f67a234-35e7-46bb-928e-58385c744b59","method":"POST","route":"/admin/users/15/revoke-sessions","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+✔ roles without the permission get nothing from a window: requirePerm still refuses (8.9426ms)
+{"time":"2026-12-05T09:11:10.344Z","level":"info","event":"cup.created","requestId":"a2bc6952-7f57-4eb6-966e-08fc9a470e23","target":"cup:7"}
+{"time":"2026-12-05T09:11:10.356Z","level":"info","event":"cup.created","requestId":"7f4bc8f2-1a71-480a-af12-5ba5c3d784ef","target":"cup:8"}
+{"time":"2026-12-05T09:11:10.364Z","level":"info","event":"cup.created","requestId":"e4145d9a-ec90-47dd-a399-54c4770f41af","target":"cup:9"}
+{"time":"2026-12-05T09:11:10.370Z","level":"info","event":"cup.created","requestId":"478c239d-5b09-4c06-8535-b1be0af62389","target":"cup:10"}
+{"time":"2026-12-05T09:11:10.380Z","level":"info","event":"cup.created","requestId":"6ce733cc-d38a-46d2-a3c4-e947295c6d49","target":"cup:11"}
+{"time":"2026-12-05T09:11:10.387Z","level":"info","event":"cup.created","requestId":"6be17c8f-4ae4-481b-b417-05dad07c66b5","target":"cup:12"}
+{"time":"2026-12-05T09:11:10.397Z","level":"info","event":"cup.created","requestId":"a22142a5-cfff-4bdf-b1cc-320f12e29ccd","target":"cup:13"}
+{"time":"2026-12-05T09:11:10.408Z","level":"info","event":"cup.created","requestId":"38d97c50-6bf1-4a87-bd37-a9f7c3a13681","target":"cup:14"}
+{"time":"2026-12-05T09:11:10.419Z","level":"info","event":"cup.created","requestId":"706f2c03-e19d-499b-bb7f-894d8f60f43b","target":"cup:15"}
+{"time":"2026-12-05T09:11:10.429Z","level":"info","event":"cup.created","requestId":"0672ccc7-33ad-4f34-a3e3-57af0d518948","target":"cup:16"}
+{"time":"2026-12-05T09:11:10.437Z","level":"warn","event":"ratelimit.blocked","requestId":"2365ef9e-1fc3-48e4-8f7b-f072efb1f7f1","route":"/cups","scope":"cups-create","retryAfter":3600}
+{"time":"2026-12-05T09:11:10.455Z","level":"info","event":"cup.created","requestId":"d82437b9-d70b-4b7e-a76e-78d72b43df1b","target":"cup:17"}
+✔ DEMO: a Spiller can post 10 cups an hour; the 11th gets 429 with Retry-After, and is not saved (2321.8556ms)
+{"time":"2026-12-05T09:11:10.470Z","level":"info","event":"cup.created","requestId":"7363876d-658a-4472-8b55-34b5f5233bf9","target":"cup:18"}
+{"time":"2026-12-05T09:11:10.478Z","level":"info","event":"cup.created","requestId":"0150d6f2-6c97-4429-81a4-ea49068013f6","target":"cup:19"}
+{"time":"2026-12-05T09:11:10.487Z","level":"info","event":"cup.created","requestId":"41039525-efea-4695-95de-8cfa9194e0cb","target":"cup:20"}
+{"time":"2026-12-05T09:11:10.495Z","level":"info","event":"cup.created","requestId":"f99f7a8c-1fb2-42f9-b47c-1a939c838929","target":"cup:21"}
+{"time":"2026-12-05T09:11:10.504Z","level":"info","event":"cup.created","requestId":"1e6e27cd-bf52-4843-b64e-3b9715512ff9","target":"cup:22"}
+{"time":"2026-12-05T09:11:10.512Z","level":"info","event":"cup.created","requestId":"678dc707-5553-4707-a188-4efa40868c7e","target":"cup:23"}
+{"time":"2026-12-05T09:11:10.519Z","level":"info","event":"cup.created","requestId":"512375dd-9dc0-4495-979e-69e00a387031","target":"cup:24"}
+{"time":"2026-12-05T09:11:10.528Z","level":"info","event":"cup.created","requestId":"e72e0b92-ac6b-421d-98f6-997c358bf862","target":"cup:25"}
+{"time":"2026-12-05T09:11:10.537Z","level":"info","event":"cup.created","requestId":"b7f77776-a6d0-4a92-97f9-2bea75adbf12","target":"cup:26"}
+{"time":"2026-12-05T09:11:10.545Z","level":"info","event":"cup.created","requestId":"97ca03e4-7a2b-4c1f-a91b-90a0f949bc6d","target":"cup:27"}
+{"time":"2026-12-05T09:11:10.556Z","level":"warn","event":"ratelimit.blocked","requestId":"815a5dde-0ae6-4edd-aeaf-1b0e37d9f41e","route":"/cups","scope":"cups-create","retryAfter":3600}
+{"time":"2026-12-05T09:11:10.566Z","level":"info","event":"cup.created","requestId":"69bbdb3c-4e64-4f8d-ba7e-fc92933a289e","target":"cup:28"}
+✔ the window ends: an hour later the same Spiller can post again (109.1142ms)
+{"time":"2026-12-05T09:11:10.582Z","level":"info","event":"cup.reported","requestId":"a73e6e69-a38f-4357-84c1-36459fc932bb","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.591Z","level":"info","event":"cup.reported","requestId":"8a95ef61-489d-4dae-9aeb-9ab198aa94ca","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.598Z","level":"info","event":"cup.reported","requestId":"76446fe2-4245-4926-a439-43e5b8e16b16","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.605Z","level":"info","event":"cup.reported","requestId":"c5045f3e-dd04-45f8-ae48-44c16657b938","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.612Z","level":"info","event":"cup.reported","requestId":"ffcb5f70-e069-46cc-b3ee-462e8d2eecd3","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.619Z","level":"info","event":"cup.reported","requestId":"4a49e295-557f-4ec2-bee4-235420ac0715","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.629Z","level":"info","event":"cup.reported","requestId":"7a2e2fd0-45dd-43b8-9d34-bd6bd1fbc92d","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.636Z","level":"info","event":"cup.reported","requestId":"530c955e-fc29-40ca-ac18-0e1fb77f8ba4","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.643Z","level":"info","event":"cup.reported","requestId":"1dc23c99-8bb1-4b92-bcac-380ef6c221d5","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.651Z","level":"info","event":"cup.reported","requestId":"2d2f6461-d859-4f62-afeb-d1b8ca58d4a5","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.659Z","level":"info","event":"cup.reported","requestId":"bf389a2b-cb70-4d42-b592-1cd627abd40e","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.670Z","level":"info","event":"cup.reported","requestId":"1466d94e-502e-4a9c-8753-9a8236f80563","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.677Z","level":"info","event":"cup.reported","requestId":"5c458c88-324e-4773-8c66-698d12596b92","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.686Z","level":"info","event":"cup.reported","requestId":"643f6c25-e02b-429e-8c81-18bcb9cdac43","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.693Z","level":"info","event":"cup.reported","requestId":"c594e047-4925-4072-b3bb-639d115fe5f4","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.701Z","level":"info","event":"cup.reported","requestId":"44737508-8588-478b-bec2-07e80d709115","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.710Z","level":"info","event":"cup.reported","requestId":"ac9a36c8-2a1d-4c2b-8dea-784d15c0f2ab","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.718Z","level":"info","event":"cup.reported","requestId":"9233013e-fb4b-4917-9c70-706bb2c0fa2b","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.725Z","level":"info","event":"cup.reported","requestId":"bdf96643-779d-44e9-adf5-c08095a195b7","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.731Z","level":"info","event":"cup.reported","requestId":"64432ade-12a8-413c-8ca6-aeaa9b6ee039","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.736Z","level":"warn","event":"ratelimit.blocked","requestId":"f240ad17-f0b1-42b7-a65d-f01776daaa82","route":"/cups/1/report","scope":"cups-report","retryAfter":3600}
+{"time":"2026-12-05T09:11:11.240Z","level":"info","event":"cup.witnessed","requestId":"8d6ad17e-6a54-4f9a-9325-c7fd1d3df81e","target":"cup:1"}
+{"time":"2026-12-05T09:11:11.245Z","level":"warn","event":"ratelimit.blocked","requestId":"ef99fb47-ad1c-4a12-901d-ec697827f8eb","route":"/cups/1/witness","scope":"cups-react","retryAfter":60}
+{"time":"2026-12-05T09:11:11.248Z","level":"warn","event":"ratelimit.blocked","requestId":"817944c7-8745-481c-b11b-5ae9262a5bc3","route":"/cups/1/reactions","scope":"cups-react","retryAfter":60}
+✔ reports are limited per account, and reactions and witness taps share one budget (681.5424ms)
+{"time":"2026-12-05T09:11:11.257Z","level":"warn","event":"authz.denied","requestId":"20cfd386-93f0-4c82-8109-e0d193b16c20","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.262Z","level":"warn","event":"authz.denied","requestId":"d15d21da-8720-4464-a158-85fed5e84e79","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.265Z","level":"warn","event":"authz.denied","requestId":"22b458b7-a300-4013-837b-bd69c75df3b8","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.269Z","level":"warn","event":"authz.denied","requestId":"87131583-9503-41af-90d9-01dc44b5e600","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.272Z","level":"warn","event":"authz.denied","requestId":"2ed08ef6-8759-4aca-945e-25ffafb4b07b","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.275Z","level":"warn","event":"authz.denied","requestId":"f2132a9b-1a78-45ec-a675-58fb26b8b630","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.278Z","level":"warn","event":"authz.denied","requestId":"80d38b23-fab6-40ad-91fb-50e228c0e843","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.281Z","level":"warn","event":"authz.denied","requestId":"6ce8689e-318f-4be6-9eb8-2a722f9a046c","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.284Z","level":"warn","event":"authz.denied","requestId":"f1f9679e-d074-4e1f-b702-0268169df64d","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.288Z","level":"warn","event":"authz.denied","requestId":"324c5f5c-82dd-4645-b805-8a3816688640","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.292Z","level":"warn","event":"authz.denied","requestId":"33843628-8776-410e-a0b3-4a6541691479","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.295Z","level":"warn","event":"authz.denied","requestId":"f6755311-70ef-4dc6-99d1-f76789c4225c","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.297Z","level":"warn","event":"authz.denied","requestId":"f7184ac7-e823-4e16-9201-84733854f147","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.300Z","level":"warn","event":"authz.denied","requestId":"f5237305-1101-4e03-aab7-d06faf52e1e9","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.303Z","level":"warn","event":"authz.denied","requestId":"3b9c24c6-3403-4065-8ccf-c4fd36089d79","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:11.304Z","level":"warn","event":"authz.denied","requestId":"367500fc-eb1c-4321-8ffa-1c1fceb1db9d","method":"POST","route":"/cups","status":401,"perm":"cups:create","reason":"not-logged-in"}
+✔ someone without the right is refused before anything is counted (401 / 403, never 429) (56.9788ms)
+{"time":"2026-12-05T09:11:11.313Z","level":"info","event":"cup.created","requestId":"d68d89e9-1bc0-445f-8bf5-2fa970ee8ae9","target":"cup:29"}
+✔ privacy: throttle rows hold an HMAC tag, never a user id or handle (8.8927ms)
+✔ ids: only plain positive whole numbers that fit a SERIAL column (5.9019ms)
+✔ a cup is just its text: trimmed, 1 to 1000 characters, no control characters (3.7987ms)
+✔ Arabic cups are welcome, but hidden direction overrides are refused (Trojan Source / spoofing) (0.501ms)
+✔ mass assignment: extra fields are refused, never silently dropped (2.4206ms)
+✔ fixed choices are enums (1.1435ms)
+✔ validate() with a misspelt part name fails at start-up (0.6582ms)
+✔ DONE WHEN: creating a cup with "status":"served" in the body gets 400 (88.2157ms)
+✔ DONE WHEN: a text/plain body gets 415, on the real app too (19.3112ms)
+✔ a valid cup gets through, and the route sees only the cleaned copy (3.4889ms)
+✔ a write with no body is fine (fetch sends Content-Length: 0); ids arrive as numbers (3.761ms)
+✔ bad ids and unexpected query strings get 400 (8.1173ms)
+✔ a refusal is logged as a validation anomaly, with field names but never the values (3.4817ms)
+{"time":"2026-12-05T09:11:10.671Z","level":"info","event":"cup.witnessed","requestId":"491ed7b1-7d39-4f02-aa4d-ade60377d91c","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.685Z","level":"info","event":"cup.witnessed","requestId":"e9ecdf0e-9cb8-4770-8b50-d5df66d75840","target":"cup:1"}
+✔ a Sipper and a Spiller can say they saw a cup; the feed counts them (2018.189ms)
+✔ the feed tells you whether YOU marked it, and only you (27.8015ms)
+{"time":"2026-12-05T09:11:10.732Z","level":"info","event":"cup.unwitnessed","requestId":"38a14ae8-ac11-44f8-825d-e0d12f13dd27","target":"cup:1"}
+{"time":"2026-12-05T09:11:10.747Z","level":"info","event":"cup.witnessed","requestId":"fdbdebe4-c688-4116-9129-c99b77bb7bb1","target":"cup:1"}
+✔ tapping again takes it back; one mark per person per cup (33.1158ms)
+{"time":"2026-12-05T09:11:10.779Z","level":"info","event":"cup.witnessed","requestId":"9800f72b-a1aa-41f0-96ce-481587460486","target":"cup:1"}
+✔ witnessing is separate from reacting: you can do both (36.1786ms)
+{"time":"2026-12-05T09:11:10.795Z","level":"info","event":"cup.created","requestId":"007e97aa-924f-4c77-8f86-50926ab2ea35","target":"cup:7"}
+{"time":"2026-12-05T09:11:10.807Z","level":"info","event":"cup.witnessed","requestId":"86e69262-a80a-4148-bf5d-d3f195558013","target":"cup:7"}
+✔ you can't witness your own cup (20.4498ms)
+{"time":"2026-12-05T09:11:10.815Z","level":"info","event":"cup.created","requestId":"30f472bb-8fdf-4f77-87a0-8bce0271bd3e","target":"cup:8"}
+{"time":"2026-12-05T09:11:10.822Z","level":"info","event":"cup.drain","requestId":"dedd01c1-e40f-48a1-8e26-4112220164d9","actorId":4,"target":"cup:8"}
+{"time":"2026-12-05T09:11:10.839Z","level":"warn","event":"authz.denied","requestId":"d3545870-293b-4484-afc9-ce76da9a639b","method":"POST","route":"/cups/1/witness","status":401,"perm":"cups:react","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:10.844Z","level":"warn","event":"validation.rejected","requestId":"980e8195-f9dd-484b-b177-068a84ca92ca","method":"POST","route":"/cups/1/witness","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["user"]}]}
+✔ only served cups, only logged in, and no body (35.9542ms)
+✔ privacy: only an HMAC tag is stored, no user id and no time, and nothing goes to the audit log (21.3057ms)
+{"time":"2026-12-05T09:11:10.875Z","level":"info","event":"cup.created","requestId":"1dc25a70-da93-449b-a58d-0cd7ea26ddc0","target":"cup:9"}
+{"time":"2026-12-05T09:11:10.881Z","level":"info","event":"cup.witnessed","requestId":"63448e40-2e4d-4fc4-90b8-7ef176816a9a","target":"cup:9"}
+{"time":"2026-12-05T09:11:10.887Z","level":"info","event":"cup.deleted","requestId":"908acc85-55ca-4d93-972b-b10ce043bbe5","target":"cup:9"}
+✔ a deleted cup takes its witness marks with it (22.7254ms)
+✔ MIGRATE_V8 turns a v7 database into v8, keeps its data, and is safe to run twice (746.7677ms)
+✔ V-ASVS-01: every API response carries HSTS, nosniff, a strict CSP and no-store (2160.6571ms)
+✔ V-ASVS-02: vercel.json gives the React page exactly the same security headers as the API (1.0441ms)
+{"time":"2026-12-05T09:11:10.818Z","level":"info","event":"cup.created","requestId":"f79209c6-0c9c-4154-bb68-b3c92ce8af9f","target":"cup:7"}
+{"time":"2026-12-05T09:11:10.826Z","level":"warn","event":"validation.rejected","requestId":"d627cc27-87a9-450a-bbba-291bdebd4efc","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["status"]}]}
+{"time":"2026-12-05T09:11:10.831Z","level":"warn","event":"validation.rejected","requestId":"a22375e8-4e79-4694-8551-4fdd48d3d0bf","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["author_tag"]}]}
+{"time":"2026-12-05T09:11:10.837Z","level":"warn","event":"validation.rejected","requestId":"9d18edb5-de1b-497a-911f-58cdb2111141","method":"POST","route":"/cups","part":"body","issues":[{"path":"","problem":"unrecognized_keys","fields":["role"]}]}
+{"time":"2026-12-05T09:11:10.843Z","level":"warn","event":"validation.rejected","requestId":"fcfdf12d-5b34-48c4-b33d-0a28bbeb64bb","method":"POST","route":"/cups","part":"body","issues":[{"path":"content","problem":"invalid_type"}]}
+{"time":"2026-12-05T09:11:10.848Z","level":"warn","event":"validation.rejected","requestId":"b8c58daf-4091-45fb-8c44-710b0332126a","method":"POST","route":"/cups","part":"body","issues":[{"path":"content","problem":"too_big"}]}
+{"time":"2026-12-05T09:11:10.853Z","level":"warn","event":"validation.rejected","requestId":"40158ced-bea8-4240-9f78-cd153b877c72","method":"POST","route":"/cups","part":"body","issues":[{"path":"content","problem":"invalid_type"}]}
+{"time":"2026-12-05T09:11:10.854Z","level":"warn","event":"request.rejected","requestId":"38589625-9859-4673-9bb9-667fb35ab482","method":"POST","route":"/api/cups","status":415,"type":"not-json"}
+✔ V-ASVS-03: Zod schemas reject unknown fields, wrong types, oversize input and non-JSON bodies (59.4775ms)
+{"time":"2026-12-05T09:11:10.869Z","level":"warn","event":"validation.rejected","requestId":"56dabdc9-a53c-4138-a312-a57358390883","method":"DELETE","route":"/cups/'%20OR%20'1'%3D'1","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:10.875Z","level":"warn","event":"validation.rejected","requestId":"b087ab95-6e6e-4ce8-9e3c-4d6917834414","method":"DELETE","route":"/cups/1%3B%20DROP%20TABLE%20posts%3B--","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:10.880Z","level":"warn","event":"validation.rejected","requestId":"fe5dcfe6-b63d-457b-9524-24bae023b54e","method":"DELETE","route":"/cups/1%20OR%201%3D1","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:10.884Z","level":"warn","event":"validation.rejected","requestId":"bd37a383-23bb-4b18-aa54-301037a2808d","method":"DELETE","route":"/cups/1'%20UNION%20SELECT%20email_enc%20FROM%20users--","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:10.889Z","level":"warn","event":"validation.rejected","requestId":"cb03f5c3-7768-4b05-bba3-48f6cb9620a4","method":"DELETE","route":"/cups/')%3B%20DELETE%20FROM%20users%3B--","part":"params","issues":[{"path":"id","problem":"invalid_format"}]}
+{"time":"2026-12-05T09:11:10.895Z","level":"info","event":"cup.created","requestId":"adcecea2-4ee5-4224-8bb5-c5cf3bbddd87","target":"cup:8"}
+{"time":"2026-12-05T09:11:10.902Z","level":"info","event":"cup.created","requestId":"7b0ea5ad-dd37-49c1-920e-f420daa3a7ff","target":"cup:9"}
+{"time":"2026-12-05T09:11:10.909Z","level":"info","event":"cup.created","requestId":"24c285d3-470b-453c-bc2e-cfde05973788","target":"cup:10"}
+{"time":"2026-12-05T09:11:10.914Z","level":"info","event":"cup.created","requestId":"2a8fc47d-42cf-4676-ac3a-ad0c88c5ad64","target":"cup:11"}
+{"time":"2026-12-05T09:11:10.920Z","level":"info","event":"cup.created","requestId":"5bb7efb2-0591-40f7-b014-2ed87118df2d","target":"cup:12"}
+{"time":"2026-12-05T09:11:11.247Z","level":"warn","event":"auth.login","requestId":"10eb739c-4a8d-40bf-90da-71846bc2e4af","method":"password","outcome":"failure"}
+✔ V-ASVS-04: SQL injection payloads are rejected by the schema or stored as plain data (394.7769ms)
+{"time":"2026-12-05T09:11:11.560Z","level":"warn","event":"auth.login","requestId":"39177367-13dc-4051-ab56-2b80c2982669","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:11.845Z","level":"warn","event":"auth.login","requestId":"73cefb24-012f-4519-97a8-be866a479244","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:12.163Z","level":"warn","event":"auth.login","requestId":"23956e2d-d961-4dfa-b772-42427f43c142","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:12.468Z","level":"warn","event":"auth.login","requestId":"7478ceb1-f16f-43e0-b27e-678434d6836b","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:12.747Z","level":"warn","event":"auth.login","requestId":"1f8c81c2-a5ad-4da0-b461-ace71c3e272e","method":"password","outcome":"failure"}
+{"time":"2026-12-05T09:11:12.750Z","level":"warn","event":"ratelimit.blocked","requestId":"fe45ec29-a0aa-4cab-8f44-42f382fc2b86","route":"/auth/admin/login","scope":"login","retryAfter":60}
+✔ V-ASVS-05: the 6th failed admin login in a row gets 429 with Retry-After (1501.1254ms)
+{"time":"2026-12-05T09:11:12.760Z","level":"info","event":"cup.created","requestId":"2371e6ba-cf36-4906-a563-fc31a6b2b594","target":"cup:13"}
+{"time":"2026-12-05T09:11:12.764Z","level":"warn","event":"authz.denied","requestId":"be6b6e23-fcd5-4f9e-b7a8-b1750b021be9","method":"DELETE","route":"/cups/13","status":403,"reason":"not-owner"}
+{"time":"2026-12-05T09:11:12.768Z","level":"warn","event":"authz.denied","requestId":"2caf892c-8cb6-4608-8997-ccdbb072919a","method":"PUT","route":"/cups/13","status":403,"perm":"cups:edit-own","role":"spiller","reason":"status-change-not-allowed"}
+{"time":"2026-12-05T09:11:12.774Z","level":"info","event":"cup.deleted","requestId":"5fb3ebe9-2989-4771-bdd7-3323428120b3","target":"cup:13"}
+✔ V-ASVS-06: IDOR: a spiller cannot delete or edit another spiller's cup (23.3248ms)
+{"time":"2026-12-05T09:11:12.783Z","level":"warn","event":"authz.denied","requestId":"16a94138-583e-46ae-bc5a-874e04e7bdee","method":"POST","route":"/cups","status":401,"perm":"cups:create","reason":"not-logged-in"}
+{"time":"2026-12-05T09:11:12.788Z","level":"warn","event":"authz.denied","requestId":"8d69ba80-4f7a-4fd0-8ec7-3b2ecaa532a5","method":"POST","route":"/cups","status":403,"perm":"cups:create","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:12.792Z","level":"warn","event":"authz.denied","requestId":"4ec984b9-4fe6-408c-9278-2020693f856a","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:12.796Z","level":"warn","event":"authz.denied","requestId":"1511d7c7-cd7a-4e4c-8908-870f0684b666","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"spiller","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:12.800Z","level":"warn","event":"authz.denied","requestId":"42a2727e-36ed-4f71-905d-834caa11af96","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:12.803Z","level":"warn","event":"authz.denied","requestId":"49421bae-a680-4412-99fa-784a754d0ab3","method":"GET","route":"/admin/inspect","status":403,"perm":"data:inspect","role":"moderator","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:11:12.805Z","level":"warn","event":"csrf.rejected","requestId":"75880ffe-72fa-49e4-a098-e761f70fda4a","method":"POST","route":"/api/cups","status":403}
+✔ V-ASVS-07: lower roles are blocked from higher-role routes in the API, not just the UI (31.1817ms)
+✔ V-PQC-01: ML-KEM-768 encapsulate/decapsulate round trip gives both sides the same 32-byte secret (4.1855ms)
+✔ V-PQC-02: the hybrid secret needs BOTH halves: X25519 and ML-KEM-768 secrets are combined (1.9442ms)
+✔ V-PQC-03: a tampered ML-KEM ciphertext never yields the real secret (implicit rejection) (0.8114ms)
+✔ V-PQC-04: every encapsulation is fresh (no two runs give the same secret or ciphertext) (12.2216ms)
+✔ V-PQC-05: the database TLS options complete a verified TLS 1.3 handshake over X25519MLKEM768 (58.655ms)
+✔ V-PQC-06: downgrades fail: a classical-only client or a TLS 1.2 client cannot connect (20.8541ms)
+✔ V-PQC-07: a certificate we do not trust is refused even over the hybrid group (8.6218ms)
+✔ V-PQC-08: dual signature verifies, and any single bit flip in body or either signature is rejected (1406.5505ms)
+✔ V-PQC-09: AES-256-GCM uses a unique 96-bit IV per encryption (10,000 runs, same plaintext) (260.8647ms)
+✔ V-PQC-10: a single bit flip in the IV, tag or ciphertext is rejected with a generic error (1.6119ms)
+ℹ tests 419
+ℹ suites 0
+ℹ pass 416
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 25507.8525
+
+✖ failing tests:
+
+test at backend\crypto.test.js:145:1
+✖ ipTag hides the address, is stable per IP, and is separate from the other tags (0.7696ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /203|113/. Input:
+  
+  'c3d3eb2f0ec161a4cb98d96707f1a9a2ef60d5e94e7e37ce4c203604cc7a4b46'
+  
+      at TestContext.<anonymous> (file:///G:/University/Data%20Privacy/SpillTheTea/backend/crypto.test.js:148:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1306:25)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'c3d3eb2f0ec161a4cb98d96707f1a9a2ef60d5e94e7e37ce4c203604cc7a4b46',
+    expected: /203|113/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+exit 1

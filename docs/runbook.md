@@ -151,14 +151,131 @@ a stolen `DATA_KEY` would expose every TOTP secret, email and cup at once. The r
 
 ## 5. Scenarios C to H (C–G Habiba, WP 5.5; H Moaaz)
 
-- **C: suspected key exposure** (`DATA_KEY` or `PEPPER`): rotate `DATA_KEY` with
-  `docs/key-rotation.md`, then **Sign out a whole role** once per role, review the audit log, breach
-  check. Explains why `PEPPER` isn't rotated.
-- **D: k turned out too low**: stop exports, raise k, re-run `analytics/k_anonymity.py`, reload with
-  `npm run load-stats`, delete the old export.
-- **E: site under a flood attack**: Vercel and Neon usage graphs, Attack Challenge Mode, Firewall rule.
+C, D and E use the same roles (section 1), timeline (section 2) and breach decision (section 6) as A and B.
 
-*(Habiba fills these in; they use the same timeline, roles and section 6.)*
+### Scenario C: a secret key may have leaked (`DATA_KEY` or `PEPPER`)
+
+*Our two app secrets live only in Vercel environment variables and our own `.env` files. `DATA_KEY`
+encrypts the TOTP secrets and cup text (AES-256-GCM). `PEPPER` makes every HMAC tag: who wrote a cup,
+who reported or reacted, the Google sign-in id, the email blind index and IP tags. Since schema v13 the
+six account fields are sealed to the offline ML-KEM key instead, so they are not affected by either.*
+
+**Detect (T+0–10).** Any of:
+- gitleaks fails in CI (the `secrets` job) on a PR, or a teammate sees a key in a commit, chat,
+  screenshot or log;
+- a laptop with a `.env` file is lost, or someone else may have used the Vercel account (the Vercel
+  dashboard's **Activity** list shows who changed environment variables and when);
+- scenario H fires with `kind: cup` (the posts table has leaked, so the attacker may want the key too).
+
+The lead writes down **which** secret, where it was seen and since when.
+
+**Contain (T+10–25): `DATA_KEY`.**
+1. Rotate it now, following `docs/key-rotation.md` steps 1–6: new key with `node scripts/gen-keys.js`,
+   old key into `DATA_KEY_PREVIOUS` in Vercel, redeploy, then
+   `node --env-file=.env scripts/rotate-data-key.js --dry-run` and the real run, which must end with
+   `"remaining":0`. Then delete `DATA_KEY_PREVIOUS` and redeploy. The site stays up the whole time.
+2. **Sign out a whole role** for each of the four roles (Admin tab, one fresh code covers all four inside
+   5 minutes). Do `admin` last, because it signs you out too. A stolen key often comes with stolen
+   sessions.
+3. Reset the database password in Neon and update `DATABASE_URL` in Vercel: a key is only useful
+   together with the data, so cut off access to the data as well.
+
+**Contain (T+10–25): `PEPPER`.** `PEPPER` is **not** rotated, and the reason matters. A new pepper
+changes every tag, so `googleSubTag` no longer matches and **every student is locked out of their
+account**, and no one can prove they wrote their cups. We have no tool for it, on purpose. Instead:
+1. Reset the database password in Neon and update `DATABASE_URL` in Vercel. The pepper alone reveals
+   nothing: an attacker needs it **and** a copy of the database to recompute tags.
+2. Run scenario G's check (`npm run verify-artifacts -- --env production`) and look at the audit log and
+   Neon's **Monitoring** page for queries we didn't make, to decide whether the database was copied.
+3. If the database may also have been copied, assume authorship of the cups in it can be worked out
+   (try every user id against every cup's tag). That breaks the app's main promise, so it is a breach
+   (section 6). The 3-day retention limits it: only cups from the last 3 days are in the database, and
+   Neon keeps history for only 6 hours.
+
+**Fix and verify (T+25–45).**
+1. `node --env-file=.env scripts/rotate-data-key.js --dry-run` now reports 0 values left on the old
+   version. Old ciphertext copied before the rotation still opens with the old key, so the
+   rotation protects the future; it can't undo a copy already taken.
+2. The feed and an Admin page load; one staff sign-in with TOTP works (proves the TOTP secrets were
+   re-encrypted correctly).
+3. Find how the key leaked (commit, chat, laptop) and close that path: remove it from git history if it
+   was committed (gitleaks must pass), revoke the chat message, wipe the laptop's `.env`.
+
+**Decide (T+45–60).** Section 6. A leaked key with no sign the data was copied: record it, no
+notification. A key **plus** a database copy: breach, 72-hour clock. For `PEPPER` say in the notice
+whether authorship may be exposed.
+
+### Scenario D: Campus Stats could identify someone (k too low)
+
+*Campus Stats shows only groups of at least k = 5 students (`analytics/k_anonymity.py`, checked again by
+`backend/stats.js` when loading). The danger is a group that is too small or where everyone has the same
+role (a homogeneity attack: "every Y5+ Engineering woman is a Spiller").*
+
+**Detect (T+0–10).** Any of:
+- `npm run load-stats` refuses a file (a group under k) or lists **homogeneous groups** in its output;
+- the Python step prints a "k after" value below the agreed k, or someone notices a very small or
+  one-role group on the **Campus stats** page;
+- a student says they can recognise themselves or a friend.
+
+**Contain (T+10–25).**
+1. **Take the table down.** Neon Console → **SQL Editor** (owner role): `DELETE FROM campus_stats;`
+   The page then shows no groups. Record it in the incident log, because it is not done by a logged-in
+   actor. Only Moderators and the Admin (after MFA) can see the page at all, so exposure is already
+   limited to staff.
+2. **Stop new exports.** No one makes or loads a new export until the fix is agreed. Since schema v13
+   the raw attributes can only be opened with the offline account key, so the key holder simply does
+   not run it.
+3. Note how long the bad table was up. Viewing stats is not written to the audit log, and Vercel keeps
+   request logs for only about an hour, so we can't list which staff saw it: say so in the review
+   (and it is a reason to add a `stats.read` audit event, see Fix step 4).
+
+**Fix and verify (T+25–45).**
+1. Re-run the transform with a higher k: `python analytics/k_anonymity.py export.csv --k 10 --out
+   stats_anonymised.csv`. Never lower k to fill the page: if no group reaches k, nothing is written,
+   and that is the correct result.
+2. Load it: `npm run load-stats -- stats_anonymised.csv --k 10`. It must load with **no** homogeneous
+   groups listed; if some are, merge them (for example faculty → `Other`) or leave them out.
+3. **Delete the raw export** (`export*.csv`) and any old anonymised files from every laptop. They hold
+   real student data and are never kept.
+4. Add the bad case as a test in `analytics/tests` so the transform refuses it next time, and consider
+   auditing `GET /api/stats` so the next incident can say who viewed the page.
+
+**Decide (T+45–60).** If a group really did point to one student, their role was disclosed to staff: a
+small breach under section 6, recorded and judged by how sensitive it was. If not, record it as a near
+miss.
+
+### Scenario E: the site is under a flood attack
+
+*Many requests at once, to take the site down or to burn through our free Vercel and Neon limits
+("denial of wallet"). Our own defences: per-IP and per-account rate limits on login and MFA (5 tries,
+then 429 with back-off), throttles on writes (10 cups/hour, 20 reports/hour, 60 reactions/minute per
+user), a 20 kB body limit, and a 5 s database timeout.*
+
+**Detect (T+0–10).** Any of:
+- the site is slow or `/api/health` fails;
+- Vercel → project → **Observability** (or **Usage**) shows a spike in requests or function time;
+- Neon → **Monitoring** shows compute or connections at the limit;
+- Vercel logs are full of `ratelimit.blocked` warnings or `security.decoy-path` (someone scanning).
+
+**Contain (T+10–25).**
+1. Vercel → project → **Firewall** → turn on **Attack Challenge Mode**. Every visitor gets a browser
+   check first; bots fail it and real students pass. It is free on our plan.
+2. If one IP range or one path is behind it (the logs show the `route`), add a Firewall rule that blocks
+   or rate-limits it, for example deny that IP range, or limit `/api/auth/admin/login`.
+3. If Neon is running out of compute, check that our rate limits are working (429s in the logs). Do **not**
+   raise Neon's limits: on the free plan that is the cost the attacker wants.
+
+**Fix and verify (T+25–45).**
+1. Watch the graphs for 10 minutes: requests back to normal, `/api/health` returns 200, a normal sign-in
+   and the feed work with the challenge on.
+2. Turn Attack Challenge Mode off once traffic is normal (it slows first visits), but keep any Firewall
+   rule that blocked a real source.
+3. If an API route had no limit and was used in the flood, add one in `backend/rateLimit.js` with a test,
+   through a normal PR.
+
+**Decide (T+45–60).** A flood alone is an availability incident, not a personal-data breach. Write the
+review (section 7). If it hid another attack (logins tried during the flood), run the audit-log review
+from scenario B for those accounts.
 
 ### Scenario F: signed role grants (PQ-ACIL, Habiba)
 
@@ -300,7 +417,7 @@ Blameless: about what failed, not who.
 
 ```
 Incident:            <name>, <date>
-Scenario:            A / B / C / D / E
+Scenario:            A / B / C / D / E / F / G / H
 Detected at / by:    <time> / <attack suite, audit log, user report>
 Contained at:        <time>   (T+<minutes>)
 Fixed and verified:  <time>   (T+<minutes>)   RTO met? yes / no

@@ -1,0 +1,37 @@
+Dual-family signature proof of concept (PQ-ACIL Milestone A)
+Node v24.16.0, OpenSSL 3.5.6, suite ml-dsa-65+slh-dsa-sha2-192s
+
+ID      Expected  Result   ML-DSA  SLH-DSA  Scenario / reason
+PQ-01   ACCEPT    ACCEPT   valid   valid   Authentic artifact
+A-1     REJECT    REJECT   BAD     BAD     Payload edited after signing (moderator -> admin)
+                                           reason: mldsa: signature does not verify
+A-2     REJECT    REJECT   BAD     BAD     Moved to another user (user:42 -> user:43)
+                                           reason: expected subject user:42
+PQ-04   REJECT    REJECT   -       valid   ML-DSA signature removed
+                                           reason: mldsa: signature missing
+PQ-05   REJECT    REJECT   valid   -       SLH-DSA signature removed
+                                           reason: slhdsa: signature missing
+PQ-06   REJECT    REJECT   BAD     BAD     Both signatures corrupted
+                                           reason: mldsa: signature does not verify
+A-3     REJECT    REJECT   BAD     BAD     Signatures swapped between families
+                                           reason: mldsa: signature does not verify
+PQ-07   REJECT    REJECT   -       -       Signed with the attacker's own keys
+                                           reason: mldsa: key ac20cdc639fd665e is not trusted
+PQ-08   REJECT    REJECT   valid   valid   Replay of an older valid grant (version 2)
+                                           reason: version older than 3
+PQ-09   REJECT    REJECT   valid   BAD     Only the ML-DSA key stolen: forged with it, old SLH-DSA signature copied
+                                           reason: slhdsa: signature does not verify
+PQ-10   REJECT    REJECT   BAD     valid   Only the SLH-DSA key stolen: forged with it, old ML-DSA signature copied
+                                           reason: mldsa: signature does not verify
+PQ-13   REJECT    REJECT   -       -       Preview artifact (preview keys) used in production
+                                           reason: signed for preview, this is production
+PQ-14   REJECT    REJECT   valid   valid   Authentic artifact, but its keys were revoked
+                                           reason: mldsa: key 072c560bf4963496 is revoked
+PQ-15a  REJECT    REJECT   BAD     -       Downgrade: suite says ML-DSA only, SLH-DSA signature dropped
+                                           reason: suite must be ml-dsa-65+slh-dsa-sha2-192s
+PQ-15b  REJECT    REJECT   valid   -       Downgrade: extra classical Ed25519 signature offered instead
+                                           reason: unknown signature(s): ed25519
+
+15/15 as expected. Took 2.6 s.
+Signature sizes: ML-DSA-65 3309 B, SLH-DSA-SHA2-192s 16224 B.
+exit 0

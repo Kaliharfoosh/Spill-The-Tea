@@ -6,7 +6,7 @@
 // adds ONE capability group on top. docs/permissions.md explains why each role differs from Sipper.
 //
 // What is deliberately missing: there is no permission to unmask a poster, for any role. Posts have
-// no user_id, so there is nothing to unmask, and there is no route for it either (CLAUDE.md rule 1).
+// no user_id, so there is nothing to unmask, and there is no route for it either (project rule 1).
 
 import { logSafe, publicMessage } from './log.js';
 
@@ -150,7 +150,7 @@ export function requirePerm(perm, { to, statusOf, roleOf, newRoleOf } = {}) {
 }
 
 // Refuse, log it, and tell the client nothing beyond "Please log in" / "Not allowed".
-// We log the role but never who the user is (CLAUDE.md rule 6); every 403 is an audit event (ASVS-LOG-01).
+// We log the role but never who the user is (project rule 6); every 403 is an audit event (ASVS-LOG-01).
 function deny(req, res, status, perm, reason, role) {
   logSafe('authz.denied', { requestId: req.id, method: req.method, route: req.path, status, perm, role, reason }, 'warn');
   return res.status(status).json({ error: publicMessage(status), requestId: req.id });

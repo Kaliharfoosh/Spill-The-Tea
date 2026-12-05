@@ -1,0 +1,114 @@
+✔ every new row is linked to the one before it, and the chain checks out (649.2334ms)
+✔ rows from before v12 (no hash) are allowed only before the chain starts (404.3752ms)
+✔ editing a row breaks its hash (375.1081ms)
+✔ deleting, inserting or reordering rows breaks the links (1091.9019ms)
+✔ writes at the same moment still form one unbroken chain (the advisory lock) (392.5407ms)
+✔ a failed insert writes nothing and leaves the chain intact (395.0583ms)
+✔ the Merkle root changes when any row changes, and leaves and nodes cannot be confused (1.3894ms)
+✔ a checkpoint is dual-signed and matches the untouched log (1010.2474ms)
+✔ rewriting the log and recomputing every hash passes the chain but fails the signed checkpoint (846.467ms)
+✔ deleting the newest covered rows is caught by the checkpoint count (840.1993ms)
+✔ a fake checkpoint, a moved checkpoint, or one from another environment is refused (1371.103ms)
+✔ checkpoints refuse a broken chain, and keys that are not in the trust file (400.2545ms)
+✔ a later checkpoint that covers fewer rows than an earlier one is reported (1354.3369ms)
+✔ checkpoint files are numbered, read back in order, and never overwritten (861.4747ms)
+✔ Node can initialize the app’s hybrid-only TLS configuration (4.2874ms)
+✔ pg keeps certificate verification and the TLS policy after parsing a Neon-style URL (1.3788ms)
+✔ URL flags cannot turn off verification or replace TLS settings in direct mode (0.4694ms)
+✔ pool keeps idle connections for 60 s so warm requests skip the TLS handshake (T8) (0.251ms)
+✔ key order does not change the bytes (0.5918ms)
+✔ no whitespace, arrays keep their order, nested values work (0.1077ms)
+✔ keys sort by UTF-16 code units, as RFC 8785 says (0.5663ms)
+✔ strings are written like JSON.stringify, including Arabic and control characters (0.0844ms)
+✔ -0 is written as 0 (0.3221ms)
+✔ anything that could be read two ways is refused (0.6741ms)
+✔ an object without a prototype is still a plain object (0.1324ms)
+✔ this Node has both algorithms (what /api/health reports) (0.8594ms)
+✔ environment comes from VERCEL_ENV; anything else is local (0.1148ms)
+✔ PQ-01: an authentic artifact is accepted, with both families valid (1.1505ms)
+✔ the signed body binds context, suite, env, type, subject, version and both key ids (0.2327ms)
+✔ an artifact survives a JSON round trip (as it would through the database) (0.8912ms)
+✔ payload edited after signing (moderator -> admin) is rejected by both families (0.9078ms)
+✔ moving a grant to another user is rejected (1.7036ms)
+✔ PQ-04 / PQ-05: removing either signature is rejected (2 of 2, never 1 of 2) (1.4996ms)
+✔ PQ-06: corrupting both signatures is rejected (0.8727ms)
+✔ swapping the two signatures is rejected (0.2728ms)
+✔ a signature that is not base64 counts as missing (0.6706ms)
+✔ PQ-07: an artifact signed with untrusted keys is rejected (492.4032ms)
+✔ PQ-08: an older valid grant is rejected when a newer version is required (496.4306ms)
+✔ PQ-09: with only the ML-DSA key stolen, the forgery fails on SLH-DSA (1.466ms)
+✔ PQ-10: with only the SLH-DSA key stolen, the forgery fails on ML-DSA (484.6973ms)
+✔ PQ-13: a preview artifact is rejected in production, even if the keys were shared by mistake (487.6945ms)
+✔ PQ-14: an artifact whose key was revoked is rejected (1.0914ms)
+✔ PQ-15: downgrades are rejected (another suite, a missing family, or a family we do not know) (0.4185ms)
+✔ wrong context, extra fields and malformed artifacts are rejected (1.4379ms)
+✔ signArtifact refuses bad fields and the wrong kind of key (0.7774ms)
+✔ private keys load from env vars, and errors name the variable, never the value (1.0898ms)
+✔ the trust file refuses a relabelled key, a key of the wrong family and a bad status (1.0678ms)
+✔ gen-pq-keys writes a valid trust file, prints private keys only to stdout, and can revoke (736.4573ms)
+✔ /api/health reports both algorithms as true/false only (894.4915ms)
+✔ PQ_ENFORCE: unset or off is off, monitor is monitor, anything else (even a typo) is enforce (812.3112ms)
+✔ with PQ_ENFORCE off, an unsigned Moderator works as before (CI and other tests) (36.1696ms)
+{"time":"2026-12-05T09:10:08.598Z","level":"warn","event":"pq.grant.invalid","requestId":"fae97084-171d-4179-b0ba-477ab72a3dbc","actorId":2,"role":"moderator","mode":"enforce","reason":"no signed grant"}
+{"time":"2026-12-05T09:10:08.601Z","level":"warn","event":"pq.grant.invalid","requestId":"4b10d60d-fbbe-4696-a48c-9bee18120fbd","actorId":2,"role":"moderator","mode":"enforce","reason":"no signed grant"}
+✔ PQ-02: a user made Moderator straight in the database has only Sipper powers (11.4179ms)
+{"time":"2026-12-05T09:10:08.607Z","level":"warn","event":"pq.grant.invalid","requestId":"8ae7218b-6825-4550-ae9b-8a08f3e89210","actorId":3,"role":"moderator","mode":"monitor","reason":"no signed grant"}
+✔ monitor mode only logs: the unsigned Moderator keeps their powers (6.6ms)
+{"time":"2026-12-05T09:10:08.615Z","level":"warn","event":"pq.grant.invalid","requestId":"ba6522cf-d66e-44ca-a42a-05da55c5b4d7","actorId":4,"role":"admin","mode":"enforce","reason":"no signed grant"}
+{"time":"2026-12-05T09:10:08.615Z","level":"warn","event":"authz.denied","requestId":"ba6522cf-d66e-44ca-a42a-05da55c5b4d7","method":"GET","route":"/admin/users","status":403,"perm":"users:manage","role":"sipper","reason":"role-lacks-permission"}
+✔ an unsigned Admin cannot use the Admin pages in enforce mode (6.905ms)
+{"time":"2026-12-05T09:10:09.129Z","level":"info","event":"mfa.step-up","requestId":"b99df479-5eab-4595-8701-dbccf41b32f5","actorId":5,"method":"code","route":"/users/6/role"}
+{"time":"2026-12-05T09:10:09.629Z","level":"info","event":"role.changed","requestId":"b99df479-5eab-4595-8701-dbccf41b32f5","actorId":5,"target":"user:6","from":"spiller","to":"moderator"}
+✔ an Admin role change stores a signed grant, and the new Moderator gets their powers (1028.259ms)
+{"time":"2026-12-05T09:10:10.147Z","level":"info","event":"mfa.step-up","requestId":"c651f213-5349-4647-8ca8-b1abfa2a67ca","actorId":7,"method":"code","route":"/users/8/role"}
+{"time":"2026-12-05T09:10:10.639Z","level":"info","event":"role.changed","requestId":"c651f213-5349-4647-8ca8-b1abfa2a67ca","actorId":7,"target":"user:8","from":"spiller","to":"moderator"}
+{"time":"2026-12-05T09:10:10.649Z","level":"info","event":"mfa.step-up","requestId":"bf926ab5-9ba1-4100-897f-a39a8583c459","actorId":7,"method":"code","route":"/users/8/role"}
+{"time":"2026-12-05T09:10:11.168Z","level":"info","event":"role.changed","requestId":"bf926ab5-9ba1-4100-897f-a39a8583c459","actorId":7,"target":"user:8","from":"moderator","to":"sipper"}
+{"time":"2026-12-05T09:10:11.179Z","level":"warn","event":"pq.grant.invalid","requestId":"f5db5a16-50f9-41b7-87db-0e95cdb8a490","actorId":8,"role":"moderator","mode":"enforce","reason":"expected version 1"}
+{"time":"2026-12-05T09:10:11.179Z","level":"warn","event":"authz.denied","requestId":"f5db5a16-50f9-41b7-87db-0e95cdb8a490","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+✔ PQ-08: after a demotion, putting the old Moderator version back gives nothing (1537.4639ms)
+{"time":"2026-12-05T09:10:11.743Z","level":"info","event":"mfa.step-up","requestId":"6f7f74d5-6d5b-4c7b-ba4e-698a77b7fdc2","actorId":9,"method":"code","route":"/users/10/role"}
+{"time":"2026-12-05T09:10:12.252Z","level":"info","event":"role.changed","requestId":"6f7f74d5-6d5b-4c7b-ba4e-698a77b7fdc2","actorId":9,"target":"user:10","from":"spiller","to":"sipper"}
+✔ grants are append-only while the user exists, but go when the account is deleted (1073.7064ms)
+{"time":"2026-12-05T09:10:12.755Z","level":"info","event":"mfa.step-up","requestId":"10d998bf-0a08-480c-ad1c-a2646eccbdc1","actorId":11,"method":"code","route":"/users/12/role"}
+{"time":"2026-12-05T09:10:13.243Z","level":"info","event":"role.changed","requestId":"10d998bf-0a08-480c-ad1c-a2646eccbdc1","actorId":11,"target":"user:12","from":"spiller","to":"sipper"}
+{"time":"2026-12-05T09:10:13.251Z","level":"warn","event":"pq.grant.invalid","requestId":"8bc07c57-204b-4206-9b0b-e009644ccac1","actorId":12,"role":"moderator","mode":"enforce","reason":"mldsa: signature does not verify"}
+{"time":"2026-12-05T09:10:13.251Z","level":"warn","event":"authz.denied","requestId":"8bc07c57-204b-4206-9b0b-e009644ccac1","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+✔ a grant edited in the database fails its signatures (with the trigger out of the way) (997.4726ms)
+{"time":"2026-12-05T09:10:13.746Z","level":"info","event":"mfa.step-up","requestId":"a1e8a647-26d3-4a76-acc3-21a484e874e4","actorId":13,"method":"code","route":"/users/14/role"}
+{"time":"2026-12-05T09:10:14.229Z","level":"info","event":"role.changed","requestId":"a1e8a647-26d3-4a76-acc3-21a484e874e4","actorId":13,"target":"user:14","from":"spiller","to":"moderator"}
+✔ PQ-16: two role changes at once leave one consistent, signed state (985.5267ms)
+{"time":"2026-12-05T09:10:14.734Z","level":"info","event":"mfa.step-up","requestId":"d3e10883-3aa3-4f04-ac15-7cd428c6a987","actorId":15,"method":"code","route":"/users/16/role"}
+{"time":"2026-12-05T09:10:14.736Z","level":"error","event":"request.failed","requestId":"d3e10883-3aa3-4f04-ac15-7cd428c6a987","method":"POST","route":"/api/users/16/role","status":500,"error":{"name":"Error","message":"PQ_SLHDSA_PRIVATE_KEY is not set (run: npm run pq-keys -- <env>)","stack":"Error: PQ_SLHDSA_PRIVATE_KEY is not set (run: npm run pq-keys -- <env>)     at loadPrivateKeys (file:///G:/University/Data%20Privacy/SpillTheTea/backend/pq/dualSign.js:102:27)     at signingKeys (file:///G:/University/Data%20Privacy/SpillTheTea/backend/roleGrants.js:66:18)     at recordGrant (file:///G:/University/Data%20Privacy/SpillTheTea/backend/roleGrants.js:99:5)     at file:///G:/University/Data%20Privacy/SpillTheTea/backend/routes/admin.js:101:13     at process.processTicksAndRejections (…[cut]"}}
+✔ if the signing keys are missing, the role change fails and nothing changes (499.4674ms)
+{"time":"2026-12-05T09:10:15.278Z","level":"info","event":"mfa.step-up","requestId":"ef48ce9a-401d-4814-af1d-20ab12cb938f","actorId":17,"method":"code","route":"/users/18/role"}
+{"time":"2026-12-05T09:10:15.767Z","level":"info","event":"role.changed","requestId":"ef48ce9a-401d-4814-af1d-20ab12cb938f","actorId":17,"target":"user:18","from":"spiller","to":"moderator"}
+{"time":"2026-12-05T09:10:15.773Z","level":"warn","event":"pq.grant.invalid","requestId":"7e951b2a-532f-455b-bc21-c79a5467f561","actorId":18,"role":"moderator","mode":"enforce","reason":"mldsa: key 555ae8417cc7a0b1 is not trusted"}
+{"time":"2026-12-05T09:10:15.773Z","level":"warn","event":"authz.denied","requestId":"7e951b2a-532f-455b-bc21-c79a5467f561","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+{"time":"2026-12-05T09:10:17.775Z","level":"warn","event":"pq.grant.invalid","requestId":"aa79fd34-e4b5-4619-ae64-d8ac6d667532","actorId":18,"role":"moderator","mode":"enforce","reason":"mldsa: key 555ae8417cc7a0b1 is not trusted"}
+{"time":"2026-12-05T09:10:17.775Z","level":"warn","event":"authz.denied","requestId":"aa79fd34-e4b5-4619-ae64-d8ac6d667532","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+✔ grants signed with keys that are not in the trust file are refused (4526.3922ms)
+{"time":"2026-12-05T09:10:19.763Z","level":"info","event":"mfa.step-up","requestId":"4e1ef401-6e4b-49bc-9986-b7a8c07f9955","actorId":20,"method":"code","route":"/users/21/role"}
+{"time":"2026-12-05T09:10:20.253Z","level":"info","event":"role.changed","requestId":"4e1ef401-6e4b-49bc-9986-b7a8c07f9955","actorId":20,"target":"user:21","from":"spiller","to":"sipper"}
+{"time":"2026-12-05T09:10:20.793Z","level":"warn","event":"pq.grant.invalid","requestId":"424ae70b-ea17-4ae0-b43e-630fdbd56cc8","actorId":21,"role":"moderator","mode":"enforce","reason":"signed role is not moderator"}
+{"time":"2026-12-05T09:10:20.793Z","level":"warn","event":"authz.denied","requestId":"424ae70b-ea17-4ae0-b43e-630fdbd56cc8","method":"GET","route":"/queue","status":403,"perm":"queue:read","role":"sipper","reason":"role-lacks-permission"}
+✔ bootstrap signs accounts with no grant yet, refuses tampered ones, and is safe to run twice (1555.3497ms)
+{"time":"2026-12-05T09:10:21.319Z","level":"info","event":"mfa.step-up","requestId":"744524dc-5849-417b-bbc6-a91b400c582a","actorId":22,"method":"code","route":"/users/23/role"}
+{"time":"2026-12-05T09:10:21.807Z","level":"info","event":"role.changed","requestId":"744524dc-5849-417b-bbc6-a91b400c582a","actorId":22,"target":"user:23","from":"spiller","to":"moderator"}
+{"time":"2026-12-05T09:10:21.815Z","level":"info","event":"mfa.step-up","requestId":"36d2aa2e-fc9e-4259-b301-9b1f5e108ae2","actorId":22,"method":"code","route":"/users/23/role"}
+{"time":"2026-12-05T09:10:22.302Z","level":"info","event":"role.changed","requestId":"36d2aa2e-fc9e-4259-b301-9b1f5e108ae2","actorId":22,"target":"user:23","from":"moderator","to":"sipper"}
+{"time":"2026-12-05T09:10:22.310Z","level":"info","event":"mfa.step-up","requestId":"49cf9166-ce45-4df3-b1d0-1a382c5586ac","actorId":22,"method":"code","route":"/users/23/role"}
+{"time":"2026-12-05T09:10:22.810Z","level":"info","event":"role.changed","requestId":"49cf9166-ce45-4df3-b1d0-1a382c5586ac","actorId":22,"target":"user:23","from":"sipper","to":"spiller"}
+✔ a rewound role_version cannot make the next grant collide with an old one (1993.8257ms)
+{"time":"2026-12-05T09:10:23.309Z","level":"info","event":"mfa.step-up","requestId":"77d4b3b9-b876-408f-8360-3e64fd51d539","actorId":24,"method":"code","route":"/users/25/role"}
+{"time":"2026-12-05T09:10:23.798Z","level":"info","event":"role.changed","requestId":"77d4b3b9-b876-408f-8360-3e64fd51d539","actorId":24,"target":"user:25","from":"spiller","to":"moderator"}
+✔ a preview grant is refused by a server running as production (PQ-13) (988.3429ms)
+ℹ tests 64
+ℹ suites 0
+ℹ pass 64
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16488.4517
+exit 0

@@ -1,0 +1,8 @@
+Re-run of backend/crypto.test.js after the full-suite failure, 2026-12-05 09:11 UTC
+ℹ tests 24 ℹ pass 24 ℹ fail 0
+ℹ tests 24 ℹ pass 24 ℹ fail 0
+ℹ tests 24 ℹ pass 24 ℹ fail 0
+
+Cause: the test uses a random PEPPER per run; the assertion doesNotMatch(tag, /203|113/) fails
+whenever the 64-char hex HMAC happens to contain the digits 203 or 113 (roughly 1 run in 30).
+It is a flaw in the test's assertion, not in ipTag(): the tag is a keyed HMAC and never the raw IP.

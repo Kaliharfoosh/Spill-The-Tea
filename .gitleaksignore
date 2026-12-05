@@ -5,3 +5,17 @@
 # 2026-12-05, Habiba: test value 'bm90IGEga2V5' is base64 for "not a key", used to check that
 # loadPrivateKeys() refuses junk. Rewritten in the next commit so it is no longer a literal.
 90f2ef2b586e4a57ee88f7179c85a783a354c159:backend/pq/dualSign.test.js:generic-api-key:212
+
+# 2026-12-05, Habiba: X25519MLKEM768 is the public name of the hybrid post-quantum TLS group
+# (X25519 + ML-KEM-768), not a secret. The generic rule fires when that name follows the word
+# "key" and a colon in a comment or in handshake output, because the name looks random enough.
+# Lines: a test comment, TLS handshake evidence, the PQ TLS plan, and the first wording of this note.
+574d2b9a728671405ba184c0a86533e8ab02b0c4:tests/verification/pqc.test.js:generic-api-key:5
+b2bc22c341f37990d482d3b8a1b7fd40877aed4f:evidence/report-2026-12-05/09-wire-handshake.txt:generic-api-key:6
+b2bc22c341f37990d482d3b8a1b7fd40877aed4f:evidence/report-2026-12-05/09-wire-handshake.txt:generic-api-key:17
+b2bc22c341f37990d482d3b8a1b7fd40877aed4f:evidence/report-2026-12-05/09-wire-handshake.txt:generic-api-key:36
+b2bc22c341f37990d482d3b8a1b7fd40877aed4f:evidence/report-2026-12-05/09-wire-handshake.txt:generic-api-key:47
+8f5d39ea19e6c0d92a79fb4e47f607ffdb2544ae:docs/tls-pqc-plan.html:generic-api-key:212
+8f5d39ea19e6c0d92a79fb4e47f607ffdb2544ae:docs/tls-pqc-plan.html:generic-api-key:325
+2ecb0d633ec9b82e8da63249199d196da4d73a83:.gitleaksignore:generic-api-key:10
+2ecb0d633ec9b82e8da63249199d196da4d73a83:.gitleaksignore:generic-api-key:11

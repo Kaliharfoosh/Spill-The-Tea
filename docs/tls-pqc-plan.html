@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spill The Tea: TLS 1.3 + Hybrid Post-Quantum Plan</title>
+<style>
+/* Same tea palette as docs/PLAN.html. No web fonts, so the file works offline. */
+:root {
+  --bg: #f7efe4; --surface: #fffaf3; --ink: #2b1d14; --muted: #7a6656; --line: #e6d7c4;
+  --accent: #b5452f; --accent-soft: #f6dcd3; --ok: #2f7a4f; --ok-soft: #dcefe2;
+  --warn: #9a6b12; --warn-soft: #f5e8c8; --bad: #a3312a; --bad-soft: #f6d6d2;
+  --habiba: #b5452f; --habiba-soft: #f6dcd3; --mayan: #23708a; --mayan-soft: #d5e9f0;
+  --moaaz: #6a4a99; --moaaz-soft: #e7def4; --all: #6f5d4f; --all-soft: #ece1d4;
+  --display: Georgia, "Times New Roman", serif;
+  --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --shadow: 0 1px 2px rgba(43,29,20,.06), 0 6px 18px rgba(43,29,20,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1410; --surface: #251c16; --ink: #f3e8dc; --muted: #b09c8a; --line: #3a2d24;
+    --accent: #e8775c; --accent-soft: #3d241c; --ok: #7fcf9e; --ok-soft: #1f3327;
+    --warn: #e3b75a; --warn-soft: #3a2f17; --bad: #f08a80; --bad-soft: #40201d;
+    --habiba: #ee8a70; --habiba-soft: #42261e; --mayan: #6cc0dc; --mayan-soft: #17323c;
+    --moaaz: #b79be6; --moaaz-soft: #2f2440; --all: #c8b4a2; --all-soft: #33281f;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.6 var(--body); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.2; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+p + p { margin-top: .6em; }
+a { color: var(--accent); }
+code { font-family: var(--mono); font-size: .86em; background: var(--all-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { font-family: var(--mono); font-size: 12.8px; line-height: 1.5; background: var(--all-soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: .6em 0 0; }
+pre code { background: none; padding: 0; font-size: inherit; }
+ul, ol { margin: .4em 0 0; padding-left: 1.25em; }
+li + li { margin-top: .25em; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+td.num { font-variant-numeric: tabular-nums; }
+
+.shell { max-width: 1160px; margin: 0 auto; padding: 32px 20px 80px; display: grid; grid-template-columns: 230px 1fr; gap: 36px; }
+@media (max-width: 860px) { .shell { grid-template-columns: 1fr; } nav.rail { position: static !important; } }
+nav.rail { position: sticky; top: 24px; align-self: start; font-size: 14px; }
+nav.rail h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-family: var(--body); margin-bottom: 8px; }
+nav.rail ol { list-style: none; padding: 0; margin: 0; }
+nav.rail li { margin: 0; }
+nav.rail a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+nav.rail a:hover { background: var(--all-soft); }
+nav.rail .sub a { padding-left: 20px; color: var(--muted); font-size: 13.5px; }
+
+main > section { margin-top: 44px; }
+main > section:first-child { margin-top: 0; }
+h1 { font-size: 34px; }
+h2 { font-size: 24px; margin-bottom: 14px; }
+h3 { font-size: 18px; }
+.lede { color: var(--muted); font-size: 16.5px; margin-top: 10px; max-width: 70ch; }
+.meta { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; box-shadow: var(--shadow); }
+.card + .card { margin-top: 16px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.stat b { display: block; font-family: var(--display); font-size: 20px; }
+.stat span { color: var(--muted); font-size: 13.5px; }
+
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; white-space: nowrap; }
+.ok { background: var(--ok-soft); color: var(--ok); }
+.warn { background: var(--warn-soft); color: var(--warn); }
+.bad { background: var(--bad-soft); color: var(--bad); }
+.neutral { background: var(--all-soft); color: var(--all); }
+.o-habiba { background: var(--habiba-soft); color: var(--habiba); }
+.o-mayan { background: var(--mayan-soft); color: var(--mayan); }
+.o-moaaz { background: var(--moaaz-soft); color: var(--moaaz); }
+
+.callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 10px 10px 0; margin-top: 14px; }
+.callout.okc { border-color: var(--ok); background: var(--ok-soft); }
+.callout.warnc { border-color: var(--warn); background: var(--warn-soft); }
+
+/* Data-path diagram built from boxes so it follows the theme. */
+.path { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: stretch; margin-top: 12px; }
+@media (max-width: 700px) { .path { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); justify-self: center; } }
+.node { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 14px; }
+.node b { display: block; font-family: var(--display); font-size: 16px; margin-bottom: 4px; }
+.arrow { align-self: center; color: var(--muted); font-size: 22px; }
+.leg { font-size: 13px; margin-top: 6px; }
+
+.task { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); margin-top: 18px; overflow: hidden; }
+.task > header { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; }
+.task > header h3 { flex: 1 1 320px; }
+.task .tid { font-family: var(--mono); color: var(--accent); font-size: 14px; margin-right: 6px; }
+.task .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.task .body { padding: 14px 20px 18px; }
+.task dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px 16px; margin: 0; }
+@media (max-width: 600px) { .task dl { grid-template-columns: 1fr; } }
+.task dt { font-weight: 600; color: var(--muted); font-size: 13.5px; }
+.task dd { margin: 0; }
+.task details { margin-top: 12px; }
+.task summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.checks { list-style: none; padding: 0; }
+.checks li::before { content: "☐ "; color: var(--muted); }
+
+.small { font-size: 13.5px; color: var(--muted); }
+footer { margin-top: 56px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+<nav class="rail" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#summary">1. Summary</a></li>
+    <li><a href="#explain">2. What hybrid PQC TLS is</a></li>
+    <li><a href="#today">3. Spill The Tea today (measured)</a></li>
+    <li><a href="#findings">4. Findings that shape the plan</a></li>
+    <li><a href="#tasks">5. Tasks</a></li>
+    <li class="sub"><a href="#t1">T1 TLS probe script</a></li>
+    <li class="sub"><a href="#t2">T2 Browser evidence</a></li>
+    <li class="sub"><a href="#t3">T3 TLS policy module</a></li>
+    <li class="sub"><a href="#t4">T4 Pin the Neon link</a></li>
+    <li class="sub"><a href="#t5">T5 Runtime + CI guard</a></li>
+    <li class="sub"><a href="#t6">T6 Docs, threat model, log</a></li>
+    <li class="sub"><a href="#t7">T7 Local HTTPS (optional)</a></li>
+    <li class="sub"><a href="#t8">T8 Reuse DB connections</a></li>
+    <li><a href="#safety">6. Will it break anything?</a></li>
+    <li><a href="#dont">7. Things not to do</a></li>
+    <li><a href="#demo">8. Demo and viva script</a></li>
+    <li><a href="#sources">9. Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- ============================================================ -->
+<section id="summary">
+  <h1>TLS 1.3 with hybrid post-quantum key exchange</h1>
+  <p class="lede">A task-by-task plan to add, pin and prove <code>X25519MLKEM768</code> (TLS 1.3 hybrid key exchange) on every Spill The Tea connection we control, without changing how the app behaves for users or teammates.</p>
+  <p class="meta">Written 3 December 2026 against <code>main</code> at <code>5ddb9c7</code>. Extends WP 3.3 (encryption in transit, owner Moaaz). Measurements were taken from this machine (Node 24.16.0, OpenSSL 3.5.6) and with <code>openssl s_client</code> (OpenSSL 3.5+).</p>
+
+  <div class="grid2" style="margin-top:20px">
+    <div class="stat"><b><span class="pill ok">Already on</span></b><span>Browser → Vercel: TLS 1.3 with X25519MLKEM768. Vercel turned it on by default on 7 Nov 2025. We confirmed it today.</span></div>
+    <div class="stat"><b><span class="pill ok">Accepted</span></b><span>App → Neon: <code>openssl s_client</code> reports "Negotiated TLS1.3 group: X25519MLKEM768" when only that group is offered.</span></div>
+    <div class="stat"><b><span class="pill warn">Not pinned</span></b><span>Our code sets no TLS version or groups, and the <code>ssl</code> options in <code>poolOptions()</code> are silently ignored (Finding F2).</span></div>
+    <div class="stat"><b><span class="pill neutral">8 tasks</span></b><span>T1–T6 and T8 are small, safe, and roughly one afternoon in total. T7 (local HTTPS) is optional.</span></div>
+  </div>
+
+  <div class="callout okc">
+    <b>Bottom line.</b> We don't have to build post-quantum TLS: the platform already does it. What we can add is (1) <b>proof</b> we can show live, (2) <b>pinning</b> on the database link so it can't quietly fall back, (3) a fix for a latent TLS bug in <code>poolOptions()</code>, (4) <b>fewer handshakes</b> through connection reuse (T8), and (5) docs and threat-model updates for the report. None of the tasks touch routes, the schema, sessions, MFA or the frontend.
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="explain">
+  <h2>2. What hybrid PQC TLS is (viva version)</h2>
+  <div class="card">
+    <p><b>The threat: "harvest now, decrypt later".</b> Someone records today's encrypted traffic and keeps it. If a large quantum computer appears later, Shor's algorithm breaks the elliptic-curve key exchange (X25519, P-256) and they can decrypt the recording. Cups, emails and session cookies sent today would then be exposed.</p>
+    <p><b>The fix: a hybrid key exchange.</b> In the TLS 1.3 handshake, client and server run two key exchanges at once:</p>
+    <ul>
+      <li><b>X25519</b>: classical elliptic-curve Diffie-Hellman, well understood.</li>
+      <li><b>ML-KEM-768</b>: the NIST post-quantum key-encapsulation standard (FIPS 203, formerly Kyber).</li>
+    </ul>
+    <p style="margin-top:.6em">The two shared secrets are concatenated and fed into the TLS key schedule. An attacker has to break <b>both</b> to read the traffic. If ML-KEM turns out to have a flaw, X25519 still protects us. If a quantum computer breaks X25519, ML-KEM still protects us.</p>
+    <p><b>Names and numbers.</b> The TLS group is <code>X25519MLKEM768</code>, codepoint <code>0x11EC</code> (4588). It is specified in <i>draft-ietf-tls-ecdhe-mlkem</i>, which the IESG approved in June 2026, and builds on RFC 10024 (hybrid design for TLS 1.3). It works <b>only in TLS 1.3</b>. A TLS 1.2 connection always falls back to classical ECDHE.</p>
+    <p><b>What it does not cover.</b> Certificates are still classical (our live certificate is RSA-2048 from Google Trust Services, and Neon's uses RSA-PSS). That is acceptable: a signature only has to resist forgery <i>at the moment of the handshake</i>, so recording traffic now gains an attacker nothing. Post-quantum certificates (ML-DSA) are not yet usable in the browser Web PKI.</p>
+    <p><b>Cost.</b> The ClientHello grows by about 1.2 KB (the ML-KEM public key) and the server's reply by about 1.1 KB (the ML-KEM ciphertext). We measured no difference in handshake time (T8).</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="today">
+  <h2>3. Spill The Tea today (measured, not assumed)</h2>
+  <p>Each hop of a request, who controls its TLS settings, and what we measured on 3 Dec 2026:</p>
+  <div class="path">
+    <div class="node"><b>Browser</b>Chrome 131+, Firefox 132+, Safari 26+ offer X25519MLKEM768 by default.</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>Vercel edge (fra1)</b>Terminates TLS for <code>spill-the-tea-jet.vercel.app</code>. <span class="pill ok">PQ hybrid</span><div class="leg small">Vercel controls this. It can't be configured from <code>vercel.json</code>.</div></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>Function (Node)</b><code>api/index.js</code> → Express. Makes two kinds of outgoing call:<div class="leg">→ <b>Neon</b> (pg, pooler, eu-central-1) <span class="pill ok">accepts PQ</span> <span class="pill warn">not pinned</span><br>→ <b>Google OAuth</b> <span class="pill ok">PQ hybrid by default</span></div></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3 style="margin-bottom:8px">Probe results</h3>
+    <table>
+      <thead><tr><th>Target</th><th>Client offered</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td><code>spill-the-tea-jet.vercel.app</code></td><td>X25519MLKEM768 only, TLS 1.3</td><td><span class="pill ok">TLSv1.3</span> TLS_AES_128_GCM_SHA256, certificate valid</td></tr>
+        <tr><td><code>spill-the-tea-jet.vercel.app</code></td><td>X25519 only</td><td>TLSv1.3, X25519 (still accepted for older clients)</td></tr>
+        <tr><td><code>spill-the-tea-jet.vercel.app</code></td><td>TLS 1.2 max</td><td><span class="pill warn">TLSv1.2</span> ECDHE-RSA-AES128-GCM, classical. Vercel still allows 1.2 and we can't turn it off.</td></tr>
+        <tr><td>Neon (<code>*.c-7.eu-central-1.aws.neon.tech</code>)</td><td><code>openssl s_client -starttls postgres -groups X25519MLKEM768 -tls1_3</code></td><td><span class="pill ok">TLSv1.3</span> TLS_AES_256_GCM_SHA384, <b>Negotiated TLS1.3 group: X25519MLKEM768</b></td></tr>
+        <tr><td>Neon</td><td>X25519 only / P-256 only (Node, pg)</td><td>OK: classical groups also accepted</td></tr>
+        <tr><td><code>accounts.google.com</code>, <code>oauth2.googleapis.com</code></td><td>X25519MLKEM768 only</td><td><span class="pill ok">TLSv1.3</span> TLS_AES_256_GCM_SHA384</td></tr>
+      </tbody>
+    </table>
+    <p class="small" style="margin-top:8px">Method: Node <code>tls.connect({ ecdhCurve: 'X25519MLKEM768', minVersion: 'TLSv1.3' })</code> and <code>openssl s_client</code>. If the server didn't support the group, the handshake would fail with <code>handshake_failure</code>. A successful handshake is the proof.</p>
+    <p class="small" style="margin-top:6px">About the <code>s_client</code> "unable to get local issuer certificate" line: the Windows OpenSSL build ships no trusted-root list. Add <code>-CAstore "org.openssl.winstore://"</code> (or <code>-CAfile cacert.pem</code>) to get <code>Verification: OK</code>. The app's own connection verifies the certificate through Node's built-in root list.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="findings">
+  <h2>4. Findings that shape the plan</h2>
+
+  <div class="card">
+    <h3>F1. Node can't <em>report</em> the hybrid group, so prove it by restricting it <span class="pill warn">gotcha</span></h3>
+    <p style="margin-top:6px"><code>socket.getEphemeralKeyInfo()</code> returns <code>{}</code> when X25519MLKEM768 was negotiated. It only names classical groups (<code>{"type":"ECDH","name":"X25519"}</code>). So a script that prints "key exchange: X25519MLKEM768" from that call would be lying. The honest test is: <b>offer only X25519MLKEM768</b>. If the handshake succeeds, the server negotiated it. T1 uses this method. In the browser, Chrome DevTools → Security shows the group by name (T2), and so does <code>openssl s_client</code> 3.5+.</p>
+  </div>
+
+  <div class="card">
+    <h3>F2. <code>poolOptions().ssl</code> is ignored today <span class="pill bad">latent bug</span></h3>
+    <p style="margin-top:6px">In pg 8.23, <code>connection-parameters.js</code> does <code>Object.assign({}, config, parse(connectionString))</code>. Neon's URL contains <code>?sslmode=require&amp;channel_binding=require</code>, and <code>pg-connection-string</code> turns <code>sslmode</code> into <code>ssl = {}</code>, which <b>overwrites</b> our <code>ssl: { rejectUnauthorized: true }</code>. Any <code>ecdhCurve</code> or <code>minVersion</code> we add would be dropped in the same way. I confirmed this: with <code>sslmode</code> in the URL, a "X25519 only" request still negotiated the default hybrid group. With it removed, the restriction applied.</p>
+    <p>Today this is safe by luck: pg 8 treats <code>sslmode=require</code> as <code>verify-full</code>. pg prints a warning that <b>pg 9 will switch to libpq semantics, where <code>require</code> does not check the certificate</b>. A routine <code>npm update</code> to pg 9 would then silently turn off certificate checking on the database link. T4 fixes both problems.</p>
+    <p class="small">Also, <code>channel_binding=require</code> in the URL is ignored by pg, which uses its own <code>enableChannelBinding</code> option. Removing it from the parsed URL changes nothing.</p>
+  </div>
+
+  <div class="card">
+    <h3>F3. Runtime versions are fine, but guard them anyway <span class="pill ok">ok</span></h3>
+    <p style="margin-top:6px">ML-KEM needs OpenSSL 3.5. Node 22.20.0+ (Sept 2025) and Node 24 bundle it. CI uses <code>setup-node</code> with <code>node-version: 22</code>, which resolves to the latest 22.x, so it is covered. Vercel says every Node version it supports can do X25519MLKEM768. <code>package.json</code> still allows <code>"node": "&gt;=20"</code>, though, and Node 20 bundles OpenSSL 3.0. There, a hard-coded <code>ecdhCurve: 'X25519MLKEM768'</code> throws <code>Failed to set ECDH curve</code>, and every database connection would fail. So T3 <b>detects</b> support instead of assuming it.</p>
+  </div>
+
+  <div class="card">
+    <h3>F4. Local dev is plain HTTP, and that's fine <span class="pill neutral">info</span></h3>
+    <p style="margin-top:6px"><code>npm run dev</code> serves on <code>http://localhost:5173</code> and proxies <code>/api</code> to <code>http://localhost:3001</code>. Browsers treat localhost as a secure context, so the <code>__Host-sid</code> Secure cookie works, and the Google OAuth redirect URI is registered for <code>http://localhost:5173</code>. Switching dev to HTTPS would break Google sign-in until a new redirect URI is added. That is why T7 is optional and opt-in, and <code>npm run dev</code> stays exactly as it is.</p>
+  </div>
+
+  <div class="card">
+    <h3>F5. Don't commit a test certificate or private key <span class="pill warn">gotcha</span></h3>
+    <p style="margin-top:6px">A loopback TLS unit test needs a key pair. A committed PEM private key would trip the <code>secrets</code> (gitleaks, full history) CI job and block every merge. Tests therefore check configuration only, and real handshakes are proven by the probe script against live hosts (T1).</p>
+  </div>
+
+  <div class="card">
+    <h3>F6. The cost is opening connections, not the post-quantum handshake <span class="pill ok">measured</span></h3>
+    <p style="margin-top:6px">A new Neon connection takes about 6 round trips (TCP, Postgres SSLRequest, TLS, two SCRAM login steps, startup). A query on an open connection takes 1. The hybrid group adds no measurable time (table in T8), because both handshake flights still fit in TCP's initial congestion window. pg-pool, however, closes idle connections after <b>10 s</b> by default, so a request arriving more than 10 s after the previous one on a warm instance pays the full connection cost again. T8 fixes that.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="tasks">
+  <h2>5. Tasks</h2>
+  <p>Do them in order: T1 and T2 need no code changes and already give report evidence. T8 changes the same function as T4, so do it right after T4, as its own commit. Each task is one commit on your own branch (<code>habiba</code> / <code>mayan</code> / <code>moaaz</code>) and one PR. Run <code>npm test</code> and <code>npm run build</code> before each PR, and wait for green CI. Owners are suggestions: WP 3.3 belongs to Moaaz, and the standards table to Habiba.</p>
+
+  <!-- T1 -->
+  <article class="task" id="t1">
+    <header>
+      <h3><span class="tid">T1</span>TLS probe script: <code>npm run tls-check</code></h3>
+      <div class="tags"><span class="pill o-moaaz">Moaaz</span><span class="pill neutral">~45 min</span><span class="pill ok">zero app risk</span></div>
+    </header>
+    <div class="body">
+      <dl>
+        <dt>Goal</dt><dd>One command that proves, live and repeatably, which TLS version and key exchange each hop negotiates. This is the main evidence for the report and the demo.</dd>
+        <dt>Files</dt><dd>new <code>scripts/tls-check.js</code>; <code>package.json</code> (one script line); output saved to <code>evidence/3.3-tls-pqc.txt</code></dd>
+        <dt>Checks</dt><dd>
+          <ol>
+            <li>Site, offer <b>X25519MLKEM768 only</b> + TLS 1.3 → must succeed (PQ proven).</li>
+            <li>Site, offer <b>X25519 only</b> → succeeds (shows the classical fallback still exists for old clients).</li>
+            <li>Site, <b>TLS 1.2 max</b> → shows classical ECDHE (explains why PQ needs 1.3).</li>
+            <li>Google OAuth hosts, PQ only → must succeed.</li>
+            <li>Neon, PQ only, only if <code>DATABASE_URL</code> is set. Prints only the host suffix, never the URL.</li>
+          </ol></dd>
+        <dt>Done when</dt><dd><code>npm run tls-check</code> prints PASS for 1, 4 and 5 on Node ≥ 22.20, and the output is saved in <code>evidence/</code>. Save the <code>openssl s_client</code> run against Neon next to it as <code>evidence/3.3-neon-pqc-openssl.txt</code>.</dd>
+        <dt>Controls</dt><dd>ASVS-HDR-01 (HTTPS everywhere), spec 3.1 Transport Layer (TLS on all external and internal connections). Evidence for row 3.1 of the standards coverage table (kept by Habiba).</dd>
+      </dl>
+      <details>
+        <summary>Code sketch</summary>
+<pre><code>// scripts/tls-check.js - prove which TLS version and key exchange each hop negotiates (WP 3.3).
+// Why "offer only one group": Node's getEphemeralKeyInfo() returns {} for hybrid groups, so we
+// can't read the group back. If the handshake succeeds while we offer ONLY X25519MLKEM768,
+// the server must have used it.
+import tls from 'node:tls';
+
+const SITE = 'spill-the-tea-jet.vercel.app';
+const PQ = 'X25519MLKEM768';
+
+function probe(host, port, opts) {
+  return new Promise((resolve) =&gt; {
+    const s = tls.connect({ host, port, servername: host, ...opts }, () =&gt; {
+      resolve({ ok: s.authorized, protocol: s.getProtocol(), cipher: s.getCipher().name });
+      s.end();
+    });
+    s.setTimeout(8000, () =&gt; { s.destroy(); resolve({ ok: false, error: 'timeout' }); });
+    s.on('error', (e) =&gt; resolve({ ok: false, error: e.code || 'error' }));
+  });
+}
+
+const checks = [
+  ['site  PQ hybrid only (must pass)', SITE, 443, { ecdhCurve: PQ, minVersion: 'TLSv1.3' }],
+  ['site  classical X25519 only',      SITE, 443, { ecdhCurve: 'X25519' }],
+  ['site  TLS 1.2 client',             SITE, 443, { maxVersion: 'TLSv1.2' }],
+  ['google OAuth PQ only (must pass)', 'oauth2.googleapis.com', 443, { ecdhCurve: PQ, minVersion: 'TLSv1.3' }],
+];
+for (const [label, host, port, opts] of checks) {
+  const r = await probe(host, port, opts);
+  console.log(r.ok ? 'PASS' : 'FAIL', label.padEnd(36), r.protocol ?? '', r.cipher ?? r.error);
+}
+// Neon: use pg (Postgres starts TLS after an SSLRequest, so plain tls.connect won't work).
+// Remove sslmode from the URL or pg ignores our ssl options (Finding F2). Never print the URL.</code></pre>
+        <p class="small">The Neon part opens a <code>pg.Client</code> with <code>ssl: { rejectUnauthorized: true, ecdhCurve: PQ, minVersion: 'TLSv1.3' }</code>, runs <code>SELECT 1</code> and prints only <code>new URL(url).hostname.split('.').slice(-3).join('.')</code>. Add <code>"tls-check": "node --env-file-if-exists=.env scripts/tls-check.js"</code> to <code>package.json</code>.</p>
+      </details>
+      <details>
+        <summary>Why this can't break anything</summary>
+        <p style="margin-top:6px">It is a standalone script. Nothing imports it, it adds no dependency, and it is not run by <code>npm test</code> (which runs <code>*.test.js</code> only), so CI never calls the network or the database. It only reads.</p>
+      </details>
+    </div>
+  </article>
+
+  <!-- T2 -->
+  <article class="task" id="t2">
+    <header>
+      <h3><span class="tid">T2</span>Browser evidence and fill in <code>docs/tls.md</code></h3>
+      <div class="tags"><span class="pill o-moaaz">Moaaz</span><span class="pill neutral">~20 min</span><span class="pill ok">docs only</span></div>
+    </header>
+    <div class="body">
+      <dl>
+        <dt>Goal</dt><dd>A screenshot a marker understands at a glance, plus the empty table rows in <code>docs/tls.md §1</code>.</dd>
+        <dt>Steps</dt><dd>
+          <ol>
+            <li>Open <code>https://spill-the-tea-jet.vercel.app</code> in Chrome, press F12, open the <b>Security</b> tab (under »), then <b>Main origin</b>.</li>
+            <li>The Connection line should read <b>TLS 1.3, X25519MLKEM768, AES_128_GCM</b>. Save the screenshot as <code>evidence/tls-pqc-chrome.png</code>.</li>
+            <li>In <code>docs/tls.md §1</code> fill in Issued to / Issued by (Google Trust Services WR1) / Valid until (29 Jan 2027) / Protocol, and add a row <b>Key exchange: X25519MLKEM768 (hybrid post-quantum)</b>.</li>
+          </ol></dd>
+        <dt>Done when</dt><dd>The screenshot is in <code>evidence/</code> and §1 of <code>docs/tls.md</code> has no "(fill in)" left.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <!-- T3 -->
+  <article class="task" id="t3">
+    <header>
+      <h3><span class="tid">T3</span>One TLS policy module: <code>backend/tlsPolicy.js</code></h3>
+      <div class="tags"><span class="pill o-habiba">Habiba</span><span class="pill neutral">~40 min</span><span class="pill ok">new file, nothing uses it yet</span></div>
+    </header>
+    <div class="body">
+      <dl>
+        <dt>Goal</dt><dd>One place that says "TLS 1.3 minimum, hybrid PQ first", the same way <code>securityHeaders.js</code> is the one place for headers. It detects whether the running Node can do ML-KEM, so it can never crash an older runtime (F3).</dd>
+        <dt>Files</dt><dd>new <code>backend/tlsPolicy.js</code>, new <code>backend/tlsPolicy.test.js</code></dd>
+        <dt>Done when</dt><dd>Tests pass on Node 22 and 24. <code>tlsGroups()</code> always includes a classical fallback. The module has no side effects at import time.</dd>
+        <dt>Controls</dt><dd>Spec 3.1 Transport Layer; ASVS-HDR-01.</dd>
+      </dl>
+      <details>
+        <summary>Code sketch</summary>
+<pre><code>// TLS policy for connections our code opens (WP 3.3). The browser -&gt; Vercel hop is Vercel's,
+// not ours: Vercel already uses TLS 1.3 + X25519MLKEM768 there (docs/tls.md section 7).
+//
+// X25519MLKEM768 = hybrid key exchange: classical X25519 + post-quantum ML-KEM-768 (FIPS 203).
+// Traffic recorded today stays safe even if a future quantum computer breaks X25519
+// ("harvest now, decrypt later"), and it is still safe if ML-KEM is ever broken.
+import tls from 'node:tls';
+
+export const MIN_TLS_VERSION = 'TLSv1.3'; // hybrid groups exist only in TLS 1.3
+export const PQ_GROUP = 'X25519MLKEM768';
+
+// Needs OpenSSL 3.5 (Node 22.20+ / 24). On older Node, setting the group throws, so test first
+// instead of crashing every database connection.
+let cached;
+export function pqSupported() {
+  if (cached === undefined) {
+    try { tls.createSecureContext({ ecdhCurve: PQ_GROUP }); cached = true; }
+    catch { cached = false; }
+  }
+  return cached;
+}
+
+// Preference order, colon-separated (OpenSSL format). Hybrid first. X25519 and P-256 remain as
+// fallbacks, so a server change can never take the site down.
+export function tlsGroups() {
+  return pqSupported() ? `${PQ_GROUP}:X25519:P-256` : 'X25519:P-256';
+}</code></pre>
+<pre><code>// backend/tlsPolicy.test.js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import tls from 'node:tls';
+import { tlsGroups, pqSupported, MIN_TLS_VERSION, PQ_GROUP } from './tlsPolicy.js';
+
+test('minimum version is TLS 1.3', () =&gt; assert.equal(MIN_TLS_VERSION, 'TLSv1.3'));
+test('always keeps a classical fallback', () =&gt; assert.match(tlsGroups(), /X25519(:|$)/));
+test('hybrid group comes first when supported', () =&gt; {
+  if (pqSupported()) assert.ok(tlsGroups().startsWith(PQ_GROUP + ':'));
+  else assert.ok(!tlsGroups().includes(PQ_GROUP));
+});
+test('OpenSSL accepts the group list as written', () =&gt; {
+  assert.doesNotThrow(() =&gt; tls.createSecureContext({ ecdhCurve: tlsGroups(), minVersion: MIN_TLS_VERSION }));
+});</code></pre>
+      </details>
+    </div>
+  </article>
+
+  <!-- T4 -->
+  <article class="task" id="t4">
+    <header>
+      <h3><span class="tid">T4</span>Pin TLS 1.3 + hybrid PQ on the Neon link (and fix F2)</h3>
+      <div class="tags"><span class="pill o-habiba">Habiba</span><span class="pill neutral">~1 h incl. testing</span><span class="pill warn">touches DB connection: test carefully</span></div>
+    </header>
+    <div class="body">
+      <dl>
+        <dt>Goal</dt><dd>Make <code>poolOptions()</code> actually control TLS. Certificate checking becomes explicit (and survives pg 9), the minimum is TLS 1.3, and hybrid PQ is preferred.</dd>
+        <dt>Files</dt><dd><code>backend/db/connection.js</code> (only <code>poolOptions</code>); a test added to <code>backend/db/timeout.test.js</code> or a new <code>backend/db/tls.test.js</code></dd>
+        <dt>Done when</dt><dd>
+          <ul class="checks">
+            <li>New unit test passes: for a URL with <code>sslmode=require&amp;channel_binding=require</code>, <code>poolOptions()</code> returns a connection string without <code>sslmode</code>, <code>ssl.rejectUnauthorized === true</code>, <code>ssl.minVersion === 'TLSv1.3'</code>, and <code>ssl.ecdhCurve === tlsGroups()</code>.</li>
+            <li>Existing <code>timeout.test.js</code> still passes. It spreads <code>poolOptions()</code> and then sets <code>ssl: false</code> for CI Postgres, which still works.</li>
+            <li>Locally with <code>DATABASE_URL</code> set to Neon: <code>npm run dev</code> → <code>/api/health</code> returns <code>{"ok":true,"database":"neon"}</code>, login + feed work, and the pg <code>sslmode</code> deprecation warning is gone.</li>
+            <li><code>npm run tls-check</code> → Neon PQ check PASS.</li>
+            <li>After merge, the Vercel preview deployment loads the feed (that proves Neon is reachable from the function).</li>
+          </ul></dd>
+        <dt>Rollback</dt><dd>Revert the one commit. No schema, data or env change is involved.</dd>
+        <dt>Controls</dt><dd>Spec 3.1 Transport Layer ("TLS 1.2/1.3 across all external and internal connections": we go stricter, 1.3 only, on the link we control); ASVS-HDR-01.</dd>
+      </dl>
+      <details>
+        <summary>Code sketch</summary>
+<pre><code>import { MIN_TLS_VERSION, tlsGroups } from '../tlsPolicy.js';
+
+// pg lets settings in the URL override this object (pg 8.23: Object.assign(config, parse(url))).
+// Neon's URL carries ?sslmode=require, which would replace our ssl options with {}. So we take
+// sslmode out of the URL and say exactly what we want here. This also keeps certificate checks
+// on when pg 9 changes what sslmode=require means.
+function withoutSslMode(connectionString) {
+  try {
+    const url = new URL(connectionString);
+    url.searchParams.delete('sslmode');
+    return url.toString();
+  } catch {
+    return connectionString; // not a URL (e.g. key=value form): leave it alone
+  }
+}
+
+export function poolOptions(connectionString) {
+  return {
+    connectionString: withoutSslMode(connectionString),
+    ssl: {
+      rejectUnauthorized: true,     // check Neon's certificate (stops a man in the middle)
+      minVersion: MIN_TLS_VERSION,  // TLS 1.3 only on the database link
+      ecdhCurve: tlsGroups(),       // hybrid post-quantum key exchange first (X25519MLKEM768)
+    },
+    max: 3,
+    statement_timeout: STATEMENT_TIMEOUT_MS,
+    connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+  };
+}</code></pre>
+      </details>
+      <details>
+        <summary>Why this won't break anything</summary>
+        <ul style="margin-top:6px">
+          <li><b>Neon accepts TLS 1.3 and X25519MLKEM768</b>: measured above, with the exact options used here.</li>
+          <li><b>Fallback kept</b>: if Neon ever drops ML-KEM, X25519 is negotiated instead and the app keeps running. We deliberately don't make the database link PQ-only.</li>
+          <li><b>Old Node</b>: <code>tlsGroups()</code> leaves the PQ group out when it isn't supported, so there is no <code>Failed to set ECDH curve</code> crash.</li>
+          <li><b>PGlite (local, tests, CI)</b> never calls <code>poolOptions()</code>. It is used only when <code>DATABASE_URL</code> is set. The existing tests are unaffected.</li>
+          <li><b>CI Postgres</b> (<code>timeout.test.js</code>, <code>roles.test.js</code>) overrides <code>ssl: false</code>. Its URL has no <code>sslmode</code>, so <code>withoutSslMode</code> does nothing there.</li>
+          <li><b>Channel binding</b>: <code>channel_binding=require</code> stays in the URL. pg ignores it today and still will.</li>
+          <li><b>Runbook / scripts</b> (<code>db-reset</code>, <code>inspect</code>, <code>rotate-data-key</code>, <code>migrate-*</code>) all go through <code>getDb()</code>. Check with <code>grep -rn "new pg\.\|pg.Pool\|pg.Client" scripts backend</code>. Any script that builds its own pool should switch to <code>poolOptions()</code> in the same PR.</li>
+        </ul>
+      </details>
+    </div>
+  </article>
+
+  <!-- T5 -->
+  <article class="task" id="t5">
+    <header>
+      <h3><span class="tid">T5</span>Runtime guard: Node version on Vercel and in CI</h3>
+      <div class="tags"><span class="pill o-mayan">Mayan</span><span class="pill neutral">~20 min</span><span class="pill ok">config only</span></div>
+    </header>
+    <div class="body">
+      <dl>
+        <dt>Goal</dt><dd>Make sure every place the API runs has OpenSSL 3.5, so the PQ group is actually offered and doesn't just fall back.</dd>
+        <dt>Steps</dt><dd>
+          <ol>
+            <li><b>Vercel</b>: Project → Settings → General → <b>Node.js Version</b>: check it is 22.x or 24.x (24.x recommended). It is a dashboard setting, not a code change.</li>
+            <li><b>package.json</b>: change <code>"engines": { "node": "&gt;=20" }</code> to <code>"&gt;=22.20"</code>. Node 20 reached end of life in April 2026 and has no ML-KEM. Check first that every teammate runs <code>node -v</code> ≥ 22.20, because <code>npm ci</code> only warns about engines and doesn't fail.</li>
+            <li><b>CI</b> (<code>.github/workflows/ci.yml</code>, job <code>test</code>): add one step after setup-node:
+<pre><code>      - name: Show TLS library (hybrid PQ needs OpenSSL 3.5+)
+        run: node -e "const t=require('tls');console.log('OpenSSL',process.versions.openssl);t.createSecureContext({ecdhCurve:'X25519MLKEM768'});console.log('X25519MLKEM768 supported')"</code></pre>
+            It fails loudly if a runner ever gets an old OpenSSL. Leave <code>node-version: 22</code> as it is.</li>
+          </ol></dd>
+        <dt>Done when</dt><dd>CI log shows "X25519MLKEM768 supported", and the Vercel setting is noted in BUILD_LOG.</dd>
+        <dt>Risk</dt><dd>Low. The CI step is read-only. The engines bump only produces a warning for anyone on Node 20, and that person should upgrade anyway.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <!-- T6 -->
+  <article class="task" id="t6">
+    <header>
+      <h3><span class="tid">T6</span>Docs, threat model, coverage table, build log</h3>
+      <div class="tags"><span class="pill o-habiba">Habiba</span><span class="pill o-moaaz">Moaaz</span><span class="pill neutral">~45 min</span><span class="pill ok">docs only</span></div>
+    </header>
+    <div class="body">
+      <dl>
+        <dt>Files</dt><dd>
+          <ul>
+            <li><code>docs/tls.md</code>: new <b>§7 Post-quantum hybrid key exchange</b>: what it is (the §2 text above, shortened), the probe table, the <code>npm run tls-check</code> and <code>openssl s_client</code> output, the T8 timing table, and the limitations (TLS 1.2 clients still get classical ECDHE; certificates are still classical; the Vercel edge is Vercel's setting). Update §5 with the new <code>poolOptions</code> lines (no password).</li>
+            <li><code>docs/threat-model.md</code>: change row I5 from "TLS 1.2+" to "TLS 1.3 (1.2 allowed by Vercel for old clients), hybrid X25519MLKEM768". Add a new information-disclosure row: <i>"Recorded traffic decrypted later by a quantum computer (harvest now, decrypt later)"</i>. Control: hybrid PQ key exchange on all TLS 1.3 hops, mapped to 3.3.</li>
+            <li>Standards coverage table (kept by Habiba, not committed) row 3.1: add "TLS 1.3 + X25519MLKEM768 on Vercel edge, Neon and Google; pinned on the Neon link". Evidence: <code>evidence/3.3-tls-pqc.txt</code>, <code>evidence/3.3-neon-pqc-openssl.txt</code>, <code>evidence/tls-pqc-chrome.png</code>.</li>
+            <li><code>BUILD_LOG.md</code>: one row per merged task (date, who, what, why) with the control IDs.</li>
+            <li><code>docs/runbook.md</code> (optional, adds to the contingency mark): scenario "a database connection fails after a TLS change". Detect: <code>/api/health</code> 500 and the Vercel log shows a TLS error. Contain: roll back the Vercel deployment (Deployments → previous → Promote). Recover: revert the T4 commit, run <code>npm run tls-check</code>.</li>
+          </ul></dd>
+        <dt>Report</dt><dd>Section 3 (Tools applied) gets a short paragraph and the screenshot; Section 2 (threat context) names the HNDL threat. About 80–120 words in total.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <!-- T7 -->
+  <article class="task" id="t7">
+    <header>
+      <h3><span class="tid">T7</span>Optional: local HTTPS with our own TLS 1.3 + PQ settings (<code>npm run dev:tls</code>)</h3>
+      <div class="tags"><span class="pill o-moaaz">Moaaz</span><span class="pill neutral">~1.5 h</span><span class="pill warn">stretch, do last</span></div>
+    </header>
+    <div class="body">
+      <dl>
+        <dt>Why bother</dt><dd>On Vercel the platform chooses the TLS settings. This task shows a server where <b>we</b> set <code>minVersion: 'TLSv1.3'</code> and the groups ourselves, and where a TLS 1.2 client is refused, which Vercel won't do. It makes a good live demo, but only do it if the other tasks are done.</dd>
+        <dt>Design</dt><dd>
+          <ul>
+            <li>New <code>frontend/vite.tls.config.js</code> that imports the normal config and adds <code>server.https</code>. New script <code>"dev:tls"</code> runs <code>vite frontend --config frontend/vite.tls.config.js</code> together with the API, the same way <code>dev</code> does. <b><code>npm run dev</code>, <code>vite.config.js</code> and <code>.claude/launch.json</code> stay exactly as they are.</b> A separate config file avoids <code>VAR=1</code> syntax, which doesn't work in Windows shells.</li>
+            <li>Certificate: <code>mkcert -install</code> then <code>mkcert -key-file certs/localhost-key.pem -cert-file certs/localhost.pem localhost 127.0.0.1</code>. Add <code>certs/</code> to <code>.gitignore</code> <b>in the same commit</b> so gitleaks never sees a key (F5).</li>
+            <li>The Vite proxy to the API stays <code>http://localhost:3001</code>. That hop never leaves the machine.</li>
+          </ul>
+<pre><code>// frontend/vite.tls.config.js - opt-in HTTPS dev server: TLS 1.3 only, hybrid PQ first.
+import fs from 'node:fs';
+import { defineConfig, mergeConfig } from 'vite';
+import base from './vite.config.js';
+import { MIN_TLS_VERSION, tlsGroups } from '../backend/tlsPolicy.js';
+
+export default mergeConfig(base, defineConfig({
+  server: {
+    https: {
+      key: fs.readFileSync(new URL('../certs/localhost-key.pem', import.meta.url)),
+      cert: fs.readFileSync(new URL('../certs/localhost.pem', import.meta.url)),
+      minVersion: MIN_TLS_VERSION, // a TLS 1.2 client gets "protocol version" alert
+      ecdhCurve: tlsGroups(),
+    },
+  },
+}));</code></pre></dd>
+        <dt>Side effects to handle</dt><dd>
+          <ul>
+            <li><b>Google sign-in</b>: add <code>https://localhost:5173/api/auth/google/callback</code> as a second Authorised redirect URI in Google Cloud. Set <code>APP_URL=https://localhost:5173</code> only while using <code>dev:tls</code>, and put it back afterwards. Otherwise sign in as Admin (password login) for the demo.</li>
+            <li><b>Cookies</b>: <code>__Host-sid</code> is Secure, so it works on HTTPS too. Nothing changes.</li>
+            <li><b>Mixed content</b>: the page still loads Google Fonts over HTTPS, so there is none.</li>
+          </ul></dd>
+        <dt>Done when</dt><dd>Chrome on <code>https://localhost:5173</code> shows TLS 1.3 / X25519MLKEM768 in DevTools, <code>curl.exe --tls-max 1.2 -k https://localhost:5173</code> is refused, and <code>npm run dev</code> works exactly as before.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <!-- T8 -->
+  <article class="task" id="t8">
+    <header>
+      <h3><span class="tid">T8</span>Reuse database connections: keep idle connections warm for 60 s</h3>
+      <div class="tags"><span class="pill o-habiba">Habiba</span><span class="pill neutral">~30 min</span><span class="pill ok">one option, low risk</span></div>
+    </header>
+    <div class="body">
+      <dl>
+        <dt>Problem</dt><dd>Larger post-quantum handshakes are sometimes said to cost extra round trips on short-lived connections. We measured it: <b>they don't</b>, here. What does cost time is opening a connection at all. pg-pool's default <code>idleTimeoutMillis</code> is <b>10 000 ms</b> (<code>node_modules/pg-pool/index.js:99</code>), so a warm Vercel instance drops its connections after 10 s idle, and the next request pays TCP + TLS + SCRAM login again (F6).</dd>
+        <dt>Measurement</dt><dd>
+          <p>From this PC to Neon (pooler, eu-central-1), median of 7 fresh connections per row, two rounds:</p>
+          <table style="margin-top:8px">
+            <thead><tr><th>Group</th><th>TLS done</th><th>Connection ready (TLS + login)</th><th><code>SELECT 1</code> on an open connection</th></tr></thead>
+            <tbody>
+              <tr><td>X25519 (classical)</td><td class="num">116–119 ms</td><td class="num">351–358 ms</td><td class="num">57–58 ms</td></tr>
+              <tr><td>X25519MLKEM768 (hybrid)</td><td class="num">116–118 ms</td><td class="num">351–356 ms</td><td class="num">57–58 ms</td></tr>
+            </tbody>
+          </table>
+          <p class="small" style="margin-top:8px">Same within noise. A new connection costs about 6 round trips, a query on an open one costs 1. In production, Vercel <code>fra1</code> and Neon <code>eu-central-1</code> are both in Frankfurt (round trip about 1–2 ms), so the absolute numbers are far smaller. The ratio stays the same.</p>
+        </dd>
+        <dt>Why no extra round trip</dt><dd>TCP may send about 10 segments (~14 KB, RFC 6928 initial window) before waiting for an acknowledgement. With the hybrid group the client's first flight is about 1.5 KB and the server's (ServerHello with the 1088-byte ML-KEM ciphertext, plus the RSA certificate chain) is about 5–6 KB. Both fit in one window. The congestion-window problem appears with <b>post-quantum certificates</b> (ML-DSA keys and signatures are several KB each, several per chain). Those aren't deployed yet, so it's a good viva point but not a problem for this app today.</dd>
+        <dt>Change</dt><dd>One line in <code>poolOptions()</code> (<code>backend/db/connection.js</code>), as its own commit after T4:
+<pre><code>    max: 3,
+    // Keep idle connections for 60 s (pg-pool default: 10 s). Opening one costs ~6 round trips
+    // (TCP, SSLRequest, TLS 1.3 hybrid handshake, SCRAM login); reusing one costs none, so warm
+    // requests skip the handshake entirely. Neon's pooler endpoint accepts thousands of clients.
+    idleTimeoutMillis: 60_000,
+    statement_timeout: STATEMENT_TIMEOUT_MS,</code></pre></dd>
+        <dt>Test</dt><dd>Add to the T4 test (or <code>timeout.test.js</code>): <code>assert.equal(poolOptions('postgres://u:p@h/db').idleTimeoutMillis, 60_000)</code>. Then locally with Neon: run <code>npm run dev</code>, load the feed, wait 20 s, and load it again. The second load should be as fast as an instant reload; before the change it paid the reconnect.</dd>
+        <dt>Done when</dt><dd><code>npm test</code> and <code>npm run build</code> pass, the feed works on a Vercel preview, and in Neon's dashboard (Monitoring → Connections) the connection count stays small (at most 3 per warm instance).</dd>
+        <dt>Rollback</dt><dd>Delete the line (pg-pool goes back to its 10 s default).</dd>
+        <dt>Controls</dt><dd>ASVS-API-01 (timeouts: <code>statement_timeout</code> 5 s and <code>connectionTimeoutMillis</code> 5 s are unchanged and still below Vercel's 10 s <code>maxDuration</code>).</dd>
+      </dl>
+      <details>
+        <summary>Why this won't break anything</summary>
+        <ul style="margin-top:6px">
+          <li><b>Pool stays small</b>: <code>max: 3</code> is unchanged, so one instance never holds more than 3 connections, idle or busy.</li>
+          <li><b>Neon limits</b>: the URL already uses the <code>-pooler</code> endpoint (PgBouncer), which accepts thousands of client connections. A few more idle ones per instance don't matter.</li>
+          <li><b>Frozen instances</b>: when Vercel suspends an instance, its idle sockets may be closed by the other side. pg-pool removes a broken idle client on its <code>error</code> event and opens a new one for the next query, which is the same thing that happens today after 10 s.</li>
+          <li><b>PGlite, tests, CI</b>: they don't use <code>poolOptions()</code> for a long-lived pool (CI's timeout test closes its pool explicitly), so there's no change.</li>
+          <li><b>Scripts</b> (<code>db-reset</code>, <code>inspect</code>, <code>rotate-data-key</code>): idle connections could keep the process alive up to 60 s after it finishes, unless the script ends the pool. Check that each script calls <code>pool.end()</code> or <code>process.exit()</code> at the end. If one doesn't, add <code>allowExitOnIdle: true</code> next to <code>idleTimeoutMillis</code>, which lets Node exit while connections are idle.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Considered and not done</summary>
+        <ul style="margin-top:6px">
+          <li><b>Turning the hybrid group off to save time</b>: the measurements show there's nothing to save.</li>
+          <li><b>TLS session resumption</b>: pg has no option to reuse TLS sessions. Resumption in TLS 1.3 still sends a fresh (hybrid) key share and only skips the certificate. Connection reuse skips the whole handshake.</li>
+          <li><b><code>attachDatabasePool(pool)</code> from <code>@vercel/functions</code></b>: on Fluid compute it closes idle connections cleanly before an instance is suspended. It adds a dependency, so only add it if Neon's dashboard ever shows leaked connections.</li>
+          <li><b>Neon serverless driver (HTTP/WebSocket)</b>: a different driver with a different API. Too large a change for the time left.</li>
+          <li><b>Cold-start work in <code>connect()</code></b> (transaction, advisory lock, schema check, <code>seed</code>, <code>seedAdmin</code>): several round trips per new instance, more than any TLS cost. It works correctly, so it's left as it is. Revisit only if cold starts feel slow.</li>
+        </ul>
+      </details>
+    </div>
+  </article>
+</section>
+
+<!-- ============================================================ -->
+<section id="safety">
+  <h2>6. Will it break anything? Impact on what exists</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Existing piece</th><th>Touched by</th><th>Impact</th></tr></thead>
+      <tbody>
+        <tr><td><code>npm run dev</code> (PGlite, :5173 / :3001)</td><td>none</td><td><span class="pill ok">none</span> T7 adds a separate script</td></tr>
+        <tr><td><code>npm test</code> on PGlite (CI and local)</td><td>T3, T4, T8 add tests</td><td><span class="pill ok">none</span> no network, no keys, no DB change</td></tr>
+        <tr><td>CI real-Postgres tests (<code>timeout</code>, <code>roles</code>)</td><td>T4, T8</td><td><span class="pill ok">none</span> they override <code>ssl: false</code>, their URL has no <code>sslmode</code>, and they close their pool</td></tr>
+        <tr><td>Neon connection on Vercel</td><td>T4, T8</td><td><span class="pill warn">low</span> verified offline first; fallback groups kept; <code>max: 3</code> unchanged; one-commit rollback each</td></tr>
+        <tr><td>Runbook scripts (<code>db-reset</code>, <code>inspect</code>, <code>rotate-data-key</code>)</td><td>T8</td><td><span class="pill ok">none</span> as long as each ends its pool (or <code>allowExitOnIdle</code> is set); check in the T8 PR</td></tr>
+        <tr><td>Google OpenID sign-in</td><td>T7 only</td><td><span class="pill ok">none</span> for the other tasks; T7 needs a second redirect URI</td></tr>
+        <tr><td>Session cookie, CSRF, MFA, RBAC, crypto</td><td>none</td><td><span class="pill ok">none</span></td></tr>
+        <tr><td>Security headers + <code>headers.test.js</code>, <code>vercel.json</code></td><td>none</td><td><span class="pill ok">none</span> HSTS already in place; no header changes needed</td></tr>
+        <tr><td><code>secrets</code> job (gitleaks)</td><td>T7</td><td><span class="pill ok">none</span> as long as <code>certs/</code> is git-ignored in the same commit</td></tr>
+        <tr><td><code>npm audit</code>, Semgrep, dangerous-sink check</td><td>none</td><td><span class="pill ok">none</span> no new dependencies (all <code>node:tls</code>)</td></tr>
+        <tr><td>Schema / data / env vars</td><td>none</td><td><span class="pill ok">none</span> no <code>SCHEMA_VERSION</code> bump, no new secret</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="dont">
+  <h2>7. Things not to do (and why)</h2>
+  <div class="card">
+    <ul>
+      <li><b>Don't make any link PQ-only</b> (<code>ecdhCurve: 'X25519MLKEM768'</code> alone). One provider change would take the site down. Hybrid-first with a fallback gives the same protection whenever both sides support it.</li>
+      <li><b>Don't try to set TLS versions or ciphers for the live site in <code>vercel.json</code></b>. Vercel has no such option. Its edge already prefers TLS 1.3 + PQ, and TLS 1.2 stays allowed for old clients.</li>
+      <li><b>Don't add a PQ library</b> (liboqs, oqs-provider, noble-post-quantum). Node's bundled OpenSSL 3.5 already includes ML-KEM. A new native dependency is more to explain and more to audit.</li>
+      <li><b>Don't report the group from <code>getEphemeralKeyInfo()</code></b>. It returns <code>{}</code> for hybrids (F1).</li>
+      <li><b>Don't commit keys or certificates</b>, even test ones (F5).</li>
+      <li><b>Don't turn the hybrid group off "for speed"</b>. It costs no measurable time (T8).</li>
+      <li><b>Don't add HSTS <code>preload</code></b> to "go further". <code>*.vercel.app</code> isn't our domain to preload, and HSTS isn't related to PQ.</li>
+      <li><b>Don't use PQ for data at rest</b> because of this plan. AES-256-GCM is already quantum-resistant (Grover only halves the effective key length, which leaves 128-bit security). Only the key <i>exchange</i> needed fixing.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="demo">
+  <h2>8. Demo and viva script (about 60 seconds)</h2>
+  <div class="card">
+    <ol>
+      <li>Chrome → live site → F12 → Security: <i>"TLS 1.3, key exchange X25519MLKEM768: that's classical X25519 plus NIST's post-quantum ML-KEM, combined."</i></li>
+      <li>Terminal: <code>openssl s_client -connect &lt;neon-host&gt;:5432 -starttls postgres -groups X25519MLKEM768 -tls1_3 -brief</code>: <i>"We offer only the post-quantum group, and the last line says the database negotiated it."</i> Then <code>npm run tls-check</code> for the site and Google.</li>
+      <li>Show <code>poolOptions()</code>: <i>"We found pg was silently ignoring our TLS settings because the URL's sslmode overrode them. Now the database link is TLS 1.3 minimum, certificate-checked, hybrid-first, and safe against the pg 9 change. Connections stay open 60 s, so most requests skip the handshake completely."</i></li>
+    </ol>
+    <h3 style="margin-top:14px">Likely questions</h3>
+    <ul>
+      <li><b>Why hybrid and not pure ML-KEM?</b> ML-KEM is new. Hybrid means a flaw in either algorithm alone doesn't expose the traffic.</li>
+      <li><b>Why does it matter now if quantum computers don't exist yet?</b> Harvest now, decrypt later. Cups and student emails should stay private for years.</li>
+      <li><b>Is the certificate post-quantum?</b> No. Authentication only has to hold during the handshake, so it can wait until the Web PKI moves to ML-DSA.</li>
+      <li><b>Don't bigger handshakes slow things down?</b> We measured it: no difference, because both flights fit in TCP's first window. The real cost is opening connections, which is why we keep them open (T8). It would matter with post-quantum certificates, which are several KB each.</li>
+      <li><b>Alternatives considered?</b> PQ-only (rejected: outage risk), adding liboqs (rejected: unnecessary dependency), self-hosting TLS on a VPS (rejected: we deploy on Vercel, and T7 covers the "we configured it" demo), TLS session resumption (rejected: pg doesn't support it, and connection reuse saves more).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="sources">
+  <h2>9. Sources</h2>
+  <div class="card">
+    <ul>
+      <li><a href="https://vercel.com/blog/vercels-response-to-the-nsa-guidance-on-post-quantum-cryptography">Vercel: response to the NSA guidance on post-quantum cryptography</a>: X25519MLKEM768 on by default since 7 Nov 2025; Node runtimes support it.</li>
+      <li><a href="https://vercel.com/docs/cdn-security/encryption">Vercel docs: Encryption and TLS</a> and <a href="https://vercel.com/docs/cdn-security">CDN security</a>: TLS 1.2+ and minimum browser versions.</li>
+      <li><a href="https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/">IETF draft-ietf-tls-ecdhe-mlkem</a> (<a href="https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/history/">history</a>): X25519MLKEM768, codepoint 0x11EC, IESG-approved June 2026.</li>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc10024.html">RFC 10024: Post-Quantum Traditional (PQ/T) Hybrid Key Agreement for TLS 1.3</a></li>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc6928.html">RFC 6928: Increasing TCP's Initial Window</a>: the 10-segment initial congestion window behind the T8 size argument.</li>
+      <li>NIST FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM).</li>
+      <li><a href="https://nodejs.org/en/blog/release/v22.20.0">Node.js v22.20.0 release notes</a>: bundled OpenSSL updated to 3.5.</li>
+      <li><a href="https://neo4j.com/docs/operations-manual/current/security/ssl-post-quantum/">Neo4j: configuring SSL for post-quantum hybrid key exchange</a> and <a href="https://dev.classmethod.jp/en/articles/rds-postgresql-post-quantum-tls/">RDS PostgreSQL PQ TLS write-up</a>: "restrict to the PQ group and see if it connects" verification method.</li>
+      <li><a href="https://agentgateway.dev/blog/2026-12-03-post-quantum-tls-agentgateway/">agentgateway: turning on post-quantum TLS and proving it works</a></li>
+      <li>Local source read: <code>node_modules/pg/lib/connection-parameters.js</code>, <code>node_modules/pg-connection-string/index.js</code> and <code>node_modules/pg-pool/index.js</code> (pg 8.23.1, pg-connection-string 2.14.1) for Findings F2 and F6.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>Spill The Tea · BUE Data Privacy (26CSCN26H) · plan for WP 3.3 extension · updated 3 Dec 2026 (T8 added). Measurements are reproducible with T1 and the T8 timing method.</footer>
+</main>
+</div>
+</body>
+</html>

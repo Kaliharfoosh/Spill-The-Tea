@@ -3,7 +3,7 @@
 // security can be checked in one place. Uses only Node's built-in node:crypto.
 //
 //   encrypt / decrypt    AES-256-GCM for email, student ID, TOTP secret, cup content.
-//   authorTag            "I wrote this cup" without storing who wrote it (CLAUDE.md rule 1).
+//   authorTag            "I wrote this cup" without storing who wrote it (project rule 1).
 //   reporterTag          one report per person per cup, reporter stays anonymous (rule 8).
 //   reactionTag          one reaction per person per cup, reactor stays anonymous.
 //   blindIndex           "is this email taken?" even though emails are encrypted.

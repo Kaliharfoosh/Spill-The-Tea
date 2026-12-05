@@ -54,7 +54,7 @@ export const ROUTES = Object.freeze([
   { method: 'GET', path: '/api/admin/inspect', perm: 'data:inspect' },
 ]);
 
-// Routes that must never exist, for any role (CLAUDE.md rule 1: no one can unmask a poster).
+// Routes that must never exist, for any role (project rule 1: no one can unmask a poster).
 export const FORBIDDEN_ROUTES = Object.freeze([
   { method: 'GET', path: '/api/cups/:id/author' },
   { method: 'GET', path: '/api/cups/:id/unmask' },

@@ -15,7 +15,7 @@
 // audit_log has no detail column: "cup.verdict.steeped", "role.changed.witness".
 // Habiba's WP 2.6 adds more events (logins, 403s, validation anomalies, exports) to the list below.
 //
-// Privacy (CLAUDE.md rules 1, 6, 8). The log records only WHO ACTED (an Admin, Moderator or Verifier),
+// Privacy (project rules 1, 6, 8). The log records only WHO ACTED (an Admin, Moderator or Verifier),
 // WHAT they did, and to WHICH user or cup. Never who wrote a cup, who reported it, codes, passwords or
 // decrypted data. To make that impossible rather than just discouraged:
 //   - actions come from a fixed list, and each has one kind of target (a user or a cup);

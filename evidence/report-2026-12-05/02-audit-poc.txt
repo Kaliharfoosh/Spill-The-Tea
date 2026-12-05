@@ -1,0 +1,30 @@
+Tamper-evident audit log proof of concept (PQ-ACIL Milestone C)
+Node v24.16.0, OpenSSL 3.5.6, suite ml-dsa-65+slh-dsa-sha2-192s
+Story: 1 row from before v12, 6 chained rows, checkpoint 1 signed (rows 1-7), then 2 more rows.
+
+as expected  C-1  INTACT    Untouched log
+as expected  C-2  DETECTED  Edit one row (Admin disabled user:9 -> user:8)
+                            chain: row 5: hash does not match the row (the row was edited)
+                            checkpoint 1: Merkle root differs: a covered row was edited, removed or added
+as expected  C-3  DETECTED  Edit one row AND recompute every hash after it
+                            checkpoint 1: Merkle root differs: a covered row was edited, removed or added
+                            checkpoint 1: chain head differs
+as expected  C-4  DETECTED  Delete a covered row and re-link the chain
+                            checkpoint 1: signed 7 rows up to id 7, the database has 6
+                            checkpoint 1: Merkle root differs: a covered row was edited, removed or added
+                            checkpoint 1: chain head differs
+as expected  C-5  DETECTED  Delete the pre-v12 row (it has no hash)
+                            checkpoint 1: signed 7 rows up to id 7, the database has 6
+                            checkpoint 1: Merkle root differs: a covered row was edited, removed or added
+as expected  C-6  DETECTED  Insert a fake row linked into the signed part of the chain
+                            chain: row 100: prev_hash does not match the row before (a row was removed, added or moved)
+as expected  C-7  DETECTED  Forge a new checkpoint for the edited log with the attacker's own keys
+                            checkpoint 1: mldsa: key 35f91bf3e4a0bd90 is not trusted
+                            checkpoint 1: slhdsa: key 996b63cb2f3d511b is not trusted
+as expected  C-8  INTACT    LIMIT: delete the 2 rows newer than the last checkpoint
+
+C-8 is the honest limit: rows newer than the newest checkpoint are protected only by the chain,
+which an owner can rebuild. Checkpoint often (runbook scenario G) to keep that window short.
+
+Every result is as expected.
+exit 0

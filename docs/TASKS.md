@@ -14,7 +14,7 @@ Each task lives in its own files, so the three of us can work in parallel withou
    Every merge to `main` deploys to the live site.
 6. Add a line to `BUILD_LOG.md` for what you built.
 7. Using Claude in WebStorm? Tell it: *"Do Task A from docs/TASKS.md"*. It already reads
-   `CLAUDE.md` for the project rules.
+   `docs/project-rules.md` for the project rules.
 
 ---
 
@@ -107,7 +107,7 @@ Files: `backend/audit.js`, `backend/audit.test.js`
   and `$1` placeholders. `target` is like `'user:12'` or `'cup:7'`.
 - Use it for role changes, approve, hide, verdicts, account disables and MFA resets.
 - **Privacy:** never record who wrote a cup, who reported it, codes, passwords or decrypted fields
-  (CLAUDE.md rules 1, 6 and 8). For a cup event, `target` is the cup and `actorId` is the Moderator,
+  (project rules 1, 6 and 8). For a cup event, `target` is the cup and `actorId` is the Moderator,
   never the author. Add a test that refuses an action or target that isn't on an allowed list.
 - **Wait for WP 2.1 (Habiba)** before `backend/routes/admin.js` and the admin and audit log pages.
   Habiba's WP 2.6 adds more events on top of `logAudit`, with a heads-up to you.
