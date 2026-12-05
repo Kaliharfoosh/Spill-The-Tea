@@ -127,7 +127,7 @@ export function rateLimit(scope, { accountOf } = {}) {
 // It reuses the rate_limits table (no schema change): `failures` holds the count for this window and
 // `updated_at` the moment the window started, so the daily prune removes old rows as before.
 // The key is throttleTag(scope, user) = HMAC(PEPPER, ...), never "cups-create:user:42": a row saying
-// when user 42 last posted would sit right next to the cup's own time (threat I2, CLAUDE.md rule 1).
+// when user 42 last posted would sit right next to the cup's own time (threat I2, project rule 1).
 //
 // Mounted AFTER requirePerm, so req.user is always set and someone without the right still gets
 // 401/403 rather than a count.

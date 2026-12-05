@@ -19,7 +19,7 @@
 // - A secret can't be replaced once MFA is on (403), or someone with a stolen session could swap in
 //   their own phone. Resetting MFA is an Admin runbook tool (WP 5.2), after checking who is asking.
 // - The secret is stored only as AES-256-GCM ciphertext (users.totp_secret_enc) and is never logged;
-//   codes are never logged either (CLAUDE.md rules 4 and 6).
+//   codes are never logged either (project rules 4 and 6).
 // - WP 3.5 consumes each TOTP time step once across all sessions.
 
 import { randomBytes } from 'node:crypto';
@@ -63,7 +63,7 @@ function withMfaLimit() {
   return rateLimit('mfa', { accountOf: (req) => req.user?.id });
 }
 
-// Step-up for sensitive changes (CLAUDE.md rule 5, spec 2.2). Two strengths:
+// Step-up for sensitive changes (project rule 5, spec 2.2). Two strengths:
 //
 //   requireFreshMfa   ALWAYS a new code in X-MFA-Code. For credential changes (password, new recovery
 //                     codes): OWASP asks for re-authentication on every credential change.

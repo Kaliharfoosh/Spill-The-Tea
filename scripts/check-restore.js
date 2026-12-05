@@ -17,7 +17,7 @@
 // - The connection string goes in an env var, never on the command line (it holds a password and
 //   would land in the shell history). It is never printed.
 // - Nothing decrypted is printed or kept: values are decrypted only to count which ones work, and
-//   --find answers yes/no (CLAUDE.md rule 6).
+//   --find answers yes/no (project rule 6).
 
 import { pathToFileURL } from 'node:url';
 import { decrypt } from '../backend/crypto.js';

@@ -24,7 +24,7 @@ proves the person has the phone, so a stolen password or Google account alone is
 ## Security choices
 
 - The secret is AES-256-GCM ciphertext at rest (`users.totp_secret_enc`) and is never logged; codes are
-  never logged either (CLAUDE.md rules 4 and 6).
+  never logged either (project rules 4 and 6).
 - Wrong codes are rate limited per IP and per account: 5 in a row, then 429 (a code has only a million values).
 - Once MFA is on, the secret can't be replaced through the app (403), so a stolen session can't swap in
   another phone. An Admin can reset a student's MFA after identity verification and a fresh authenticator code.

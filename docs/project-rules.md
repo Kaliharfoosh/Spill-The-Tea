@@ -1,9 +1,11 @@
-# Spill The Tea - project rules for Claude
+# Spill The Tea - project rules
 
 Anonymous campus tea / confessions board for the BUE Data Privacy module (26CSCN26H, Option 1:
 Secure & Privacy-Hardened Mini-Application). Team: Habiba Harfoosh, Mayan Nassar, Moaaz Saeed.
 Every team member must be able to explain every part, so keep code simple, commented where
-the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each milestone.
+the *security reason* isn't obvious, and add a line to `BUILD_LOG.md` for each milestone.
+
+Code comments cite these as "project rule N" (the numbered privacy and security rules below).
 
 ## Stack
 - React 19 + Vite (`frontend/`), Express 5 API (`backend/app.js`), served on Vercel via `api/index.js`.
@@ -23,19 +25,15 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
   below Vercel's `maxDuration` 10 s. PGlite ignores `statement_timeout`; CI proves it on real Postgres.
 
 ## Git & CI (adopted 2026-12-01)
-1. **Never commit or push without asking first, every time.** Make the changes, then ask
-   "Shall I commit and push this?" and only commit after a clear yes for *that* change. A yes to the
-   work is not a yes to committing, even when a plan step says "commit and push".
-2. **Never commit straight to `main`.** Work on the person's branch (`habiba`, `mayan`, `moaaz`) and
-   open a pull request. `gh` is not installed: push, then give the link
-   `https://github.com/Kaliharfoosh/Spill-The-Tea/pull/new/<branch>`.
-3. **One change per commit**, short imperative messages ("Add login rate limit").
-4. Never print or commit secrets: not in a commit, PR, log, evidence file or chat.
-5. Behaviour changes come with tests; run `npm test` and `npm run build` before saying work is done.
-6. CI (`.github/workflows/ci.yml`) must be green before merging: jobs `test` (install, tests,
+1. **Never commit straight to `main`.** Work on your own branch (`habiba`, `mayan`, `moaaz`) and
+   open a pull request: `https://github.com/Kaliharfoosh/Spill-The-Tea/pull/new/<branch>`.
+2. **One change per commit**, short imperative messages ("Add login rate limit").
+3. Never print or commit secrets: not in a commit, PR, log, evidence file or chat.
+4. Behaviour changes come with tests; run `npm test` and `npm run build` before saying work is done.
+5. CI (`.github/workflows/ci.yml`) must be green before merging: jobs `test` (install, tests,
    `npm audit --audit-level=high`, dangerous-sink check, build) and `secrets` (gitleaks, full history).
    Never set `DATABASE_URL` in CI; tests run on PGlite. The `protect-main` ruleset needs 0 approvals.
-7. Workflow, PR template and policy: `CONTRIBUTING.md`, `.github/pull_request_template.md`, `SECURITY.md`.
+6. Workflow, PR template and policy: `CONTRIBUTING.md`, `.github/pull_request_template.md`, `SECURITY.md`.
 
 ## Privacy & security rules (non-negotiable)
 1. **Cups use app-generated public pseudonyms.** `posts.author_handle` holds the assigned handle
@@ -61,13 +59,13 @@ the *security reason* isn't obvious, and add a line to BUILD_LOG.md for each mil
 Posts are "cups". New cups start `served` (published). Moderators can move them to `drained` (hidden).
 `brewing` is retained for legacy unpublished drafts.
 Verifier verdicts: `steeped` (confirmed) / `weak` (unverified). Reactions: hot ☕, cold 🧊, more 🫖.
-The standards below use the plain words (`pending`, `approved`, `hidden`, `Confirmed`, `Unverified`);
+Security standards use the plain words (`pending`, `approved`, `hidden`, `Confirmed`, `Unverified`);
 in code always use the theme words. The spec's `flagged` state is not modelled yet: decide as a team
 before adding it (new status value, or a separate flag on a served cup).
 
 ## Security baseline
 We follow **OWASP ASVS Level 2**. When implementing or reviewing, cite the control ID you apply
 (e.g. `ASVS-AC-02`, `ASVS-SESS-02`) in code comments where the reason isn't obvious, in the pull
-request's "Controls:" line and in BUILD_LOG.md. If a standard and the rules above differ, the stricter
+request's "Controls:" line and in `BUILD_LOG.md`. If a standard and the rules above differ, the stricter
 one wins. Work added for the standards is in `docs/PLAN.html` and `docs/TASKS.md` (Task D), all owned
 by Habiba, who keeps the standards coverage table.

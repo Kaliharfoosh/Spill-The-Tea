@@ -19,7 +19,7 @@
 - **Never commit secrets.** `.env` files are git-ignored; only `.env.example` (names, no values) is
   tracked. gitleaks scans the full history on every pull request. Real keys live only in Vercel's
   environment variables.
-- **Privacy rules are non-negotiable** (see `CLAUDE.md`): no `user_id` on posts, access checks in the
+- **Privacy rules are non-negotiable** (see `docs/project-rules.md`): no `user_id` on posts, access checks in the
   API, never log authors, reporters, passwords, codes or decrypted data.
 - **Security standards:** we follow OWASP ASVS Level 2; name the controls you apply in the pull request.
 - **Database changes** go in `backend/db/schema.js`. Neon holds only demo data, so we reset tables with

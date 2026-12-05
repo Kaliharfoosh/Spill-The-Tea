@@ -13,7 +13,7 @@
 //     keys/pq-public.local.json is git-ignored: every developer has their own local keys.
 //   - PRIVATE keys are printed to stdout as two .env lines. Copy them into .env (local) or into
 //     Vercel > Settings > Environment Variables with ONLY that environment ticked. Never paste them
-//     in chat, a commit, a PR, a log or a screenshot (CLAUDE.md rule 9).
+//     in chat, a commit, a PR, a log or a screenshot (project rule 9).
 // Rotation: running it again adds a new active pair next to the old one, so old artifacts still
 // verify until they are re-signed. Then revoke the old key ids.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

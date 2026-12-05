@@ -12,7 +12,7 @@
 // Habiba's WP 3.5 builds on this: replay protection (saves the step checkCode returns in
 // users.last_totp_step), step-up before sensitive changes, and recovery codes.
 //
-// Privacy: the secret and the codes are never logged (CLAUDE.md rule 6), and the secret is stored
+// Privacy: the secret and the codes are never logged (project rule 6), and the secret is stored
 // only as AES-256-GCM ciphertext (rule 4).
 import speakeasy from 'speakeasy';
 import QRCode from 'qrcode';

@@ -19,7 +19,7 @@
 // - See emails, student IDs, Google ids, birth years or stats answers: the user list sends none of
 //   them (data minimisation). And there is no way to see who wrote a cup: no such data exists.
 // Every change ends the user's sessions (ASVS-SESS-04) and is written to the audit log (STRIDE R).
-// Step-up (CLAUDE.md rule 5): every route that changes an account (role, disable, MFA reset, sign
+// Step-up (project rule 5): every route that changes an account (role, disable, MFA reset, sign
 // out a user or a whole role) needs a TOTP code typed in this session in the last 5 minutes
 // (requireRecentMfa, routes/mfa.js). A stolen Admin cookie alone can't lock people out or sign
 // everyone out.

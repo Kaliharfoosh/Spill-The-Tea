@@ -166,7 +166,7 @@ test('Moderator and Verifier actions are recorded with them as the actor; writin
     [moderator.id, 'reports.resolved'],
     [moderator.id, 'cup.drain'],
   ]);
-  // The writer and the reporter appear nowhere in the audit log (CLAUDE.md rules 1 and 8).
+  // The writer and the reporter appear nowhere in the audit log (project rules 1 and 8).
   const { rows } = await t.db.query('SELECT 1 FROM audit_log WHERE actor_id = ANY($1)', [[spiller.id, sipper.id]]);
   assert.equal(rows.length, 0);
 });

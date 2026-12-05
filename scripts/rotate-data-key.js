@@ -23,7 +23,7 @@
 // PEPPER is NOT rotated here: the author, report and reaction tags and the email blind index are
 // HMACs with PEPPER, and a new PEPPER would orphan every one of them (nobody could edit their own cup).
 //
-// Privacy: no plaintext is ever printed or kept; output is counts per column only (CLAUDE.md rule 6).
+// Privacy: no plaintext is ever printed or kept; output is counts per column only (project rule 6).
 
 import { pathToFileURL } from 'node:url';
 import { currentKeyVersion, decrypt, encrypt } from '../backend/crypto.js';

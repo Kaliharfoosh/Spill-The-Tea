@@ -98,9 +98,8 @@ scripts/                   Operator tools: keys, rotation, migrations, restore c
 tests/                     verification/ (report checks) and performance/ (k6)
 keys/                      Public keys only (PQ signing, ML-KEM account key per environment)
 audit-checkpoints/         Signed audit-log checkpoints
-docs/                      Architecture, security design, PQ, runbook and continuity (index: docs/README.md)
+docs/                      Project rules, architecture, security design, PQ, runbook, continuity (index: docs/README.md)
 evidence/                  Screenshots, command output and benchmarks for the report
-CLAUDE.md                  Project rules (also read by Claude Code)
 CONTRIBUTING.md            Branch, pull request and CI workflow
 SECURITY.md                How to report a vulnerability privately
 BUILD_LOG.md               Who built what, and why
