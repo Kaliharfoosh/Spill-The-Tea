@@ -145,7 +145,11 @@ test('author, report and reaction tags never collide for the same user and cup',
 test('ipTag hides the address, is stable per IP, and is separate from the other tags', () => {
   const tag = ipTag('203.0.113.7');
   assert.match(tag, /^[0-9a-f]{64}$/);
-  assert.doesNotMatch(tag, /203|113/);
+  // Not the address itself in another form: not its hex, and not an unkeyed SHA-256 (which anyone
+  // could recompute for every IPv4 address). (The old check looked for the digits "203"/"113" in
+  // the hex and failed by chance in about 1 run in 16.)
+  assert.ok(!tag.includes(Buffer.from('203.0.113.7').toString('hex')));
+  assert.notEqual(tag, createHash('sha256').update('203.0.113.7').digest('hex'));
   assert.equal(ipTag(' 203.0.113.7 '), tag, 'same IP, same tag');
   assert.notEqual(ipTag('203.0.113.8'), tag);
   assert.notEqual(ipTag('7'), blindIndex('7'), 'its own prefix');
