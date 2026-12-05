@@ -17,6 +17,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { query } from './db/connection.js';
 import { logSafe } from './log.js';
+import { effectiveRole } from './roleGrants.js';
 
 export const SESSION_COOKIE = '__Host-sid';
 export const IDLE_MINUTES = 30;
@@ -100,7 +101,7 @@ export async function loadSession(req, res, next) {
 
   const tokenHash = hashToken(token);
   const { rows } = await query(
-    `SELECT u.id, u.handle, u.role, u.mfa_enabled, u.stats_consent, u.mfa_skips, s.mfa_setup_skipped,
+    `SELECT u.id, u.handle, u.role, u.role_version, u.mfa_enabled, u.stats_consent, u.mfa_skips, s.mfa_setup_skipped,
             u.password_hash IS NOT NULL AS has_password,
             u.birth_year_enc IS NULL AS no_birth_year,
             s.mfa_at IS NOT NULL AS mfa_passed,
@@ -133,10 +134,14 @@ export async function loadSession(req, res, next) {
   );
 
   req.sessionHash = tokenHash;
+  // PQ-ACIL Milestone B (backend/roleGrants.js): a Moderator or Admin keeps their powers only if their
+  // role is backed by a valid dual-signed grant. With PQ_ENFORCE=enforce, an unsigned or tampered role
+  // acts as 'sipper' for this request. Student roles and PQ_ENFORCE=off are unchanged.
+  const role = await effectiveRole({ query }, { id: row.id, role: row.role, roleVersion: row.role_version }, req.id);
   req.user = {
     id: row.id,
     handle: row.handle,
-    role: row.role,
+    role,
     mfaEnabled: row.mfa_enabled,
     // Has THIS session passed the TOTP step (WP 3.1)? Always true or false, never missing: requirePerm
     // treats anything but true as "no", so a privileged role without MFA is refused (fail closed).

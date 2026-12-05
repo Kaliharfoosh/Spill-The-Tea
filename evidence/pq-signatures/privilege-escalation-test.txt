@@ -1,0 +1,23 @@
+PQ-ACIL Milestone B: signed role grants - test run
+node --test backend/roleGrants.test.js   (v24.16.0, OpenSSL 3.5.6, 2026-12-05T00:36Z)
+In-memory PGlite, throwaway keys made for this run. Log lines removed (they carry no keys).
+
+✔ PQ_ENFORCE: unset or off is off, monitor is monitor, anything else (even a typo) is enforce (753.8609ms)
+✔ with PQ_ENFORCE off, an unsigned Moderator works as before (CI and other tests) (33.2925ms)
+✔ PQ-02: a user made Moderator straight in the database has only Sipper powers (12.1083ms)
+✔ monitor mode only logs: the unsigned Moderator keeps their powers (6.1091ms)
+✔ an unsigned Admin cannot use the Admin pages in enforce mode (6.084ms)
+✔ an Admin role change stores a signed grant, and the new Moderator gets their powers (1028.1249ms)
+✔ PQ-08: after a demotion, putting the old Moderator version back gives nothing (1508.0529ms)
+✔ grants are append-only while the user exists, but go when the account is deleted (997.1949ms)
+✔ a grant edited in the database fails its signatures (with the trigger out of the way) (1044.688ms)
+✔ PQ-16: two role changes at once leave one consistent, signed state (1000.2013ms)
+✔ if the signing keys are missing, the role change fails and nothing changes (501.033ms)
+✔ grants signed with keys that are not in the trust file are refused (4508.6705ms)
+✔ bootstrap signs accounts with no grant yet, refuses tampered ones, and is safe to run twice (1572.7932ms)
+✔ a rewound role_version cannot make the next grant collide with an old one (1992.6396ms)
+✔ a preview grant is refused by a server running as production (PQ-13) (991.2193ms)
+ℹ tests 15
+ℹ pass 15
+ℹ fail 0
+ℹ duration_ms 16358.6635

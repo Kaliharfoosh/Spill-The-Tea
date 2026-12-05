@@ -13,6 +13,7 @@ import { MIGRATE_V7 } from './migrate-v7.js';
 import { MIGRATE_V9 } from './migrate-v9.js';
 import { MIGRATE_V8 } from './migrate-v8.js';
 import { MIGRATE_V10 } from './migrate-v10.js';
+import { MIGRATE_V11 } from './migrate-v11.js';
 
 process.env.DATA_KEY = randomBytes(32).toString('base64');
 process.env.PEPPER = randomBytes(32).toString('base64');
@@ -54,7 +55,8 @@ test('cups store a public pseudonym without storing an account ID or user foreig
     JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name
     WHERE tc.constraint_type = 'FOREIGN KEY' AND ccu.table_name = 'users'`);
   const linked = fks.map((r) => r.table_name).sort();
-  assert.deepEqual(linked, ['recovery_codes', 'sessions'], 'only login data points at users');
+  // role_grants (v11) holds signed staff role records, never anything about cups.
+  assert.deepEqual(linked, ['recovery_codes', 'role_grants', 'sessions'], 'only login and role data point at users');
   await db.close();
 });
 
@@ -106,6 +108,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     await db.query(MIGRATE_V8); // v8: witness marks
     await db.query(MIGRATE_V9);
     await db.query(MIGRATE_V10);
+    await db.query(MIGRATE_V11);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [stored] } = await db.query(
       'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
@@ -142,6 +145,7 @@ test('v6 grants legacy students posting access while preserving restrictions and
     await db.query(MIGRATE_V8); // v8: witness marks
     await db.query(MIGRATE_V9);
     await db.query(MIGRATE_V10);
+    await db.query(MIGRATE_V11);
     assert.equal(await checkSchemaVersion(db), false);
     const { rows } = await db.query('SELECT handle, role, session_version FROM users ORDER BY handle');
     assert.deepEqual(rows, [
@@ -354,6 +358,10 @@ test('the restricted app role can use the app but not change the audit log or th
   await assert.rejects(db.query('DROP TABLE posts'), DENIED, 'no DROP');
   await assert.rejects(db.query('CREATE TABLE evil (id int)'), DENIED, 'no CREATE');
   await assert.rejects(db.query('DELETE FROM schema_version'), DENIED, 'cannot fake the schema version');
+  // v11: the app may add signed role grants but never change or remove one (PQ-ACIL Milestone B).
+  await assert.rejects(db.query(`UPDATE role_grants SET role = 'admin'`), DENIED, 'no UPDATE on role_grants');
+  await assert.rejects(db.query('DELETE FROM role_grants'), DENIED, 'no DELETE on role_grants');
+  await assert.rejects(db.query('ALTER TABLE role_grants DISABLE TRIGGER role_grants_no_change'), DENIED);
   await db.close();
 });
 
@@ -391,10 +399,11 @@ test('v10 adds the MFA skip counter and the per-session skip flag, keeps data, a
       ALTER TABLE sessions DROP COLUMN mfa_setup_skipped;
       UPDATE schema_version SET version = 9;
       INSERT INTO users (handle, google_sub_hash, role) VALUES ('old_student', 's', 'spiller');`);
-    await assert.rejects(checkSchemaVersion(db), /schema v9 but the code needs v10/);
+    await assert.rejects(checkSchemaVersion(db), /schema v9 but the code needs v11/);
 
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V10);
+    await db.query(MIGRATE_V11);
     assert.equal(await checkSchemaVersion(db), false);
     assert.deepEqual((await db.query(`SELECT mfa_skips FROM users WHERE handle = 'old_student'`)).rows, [{ mfa_skips: 0 }],
       'existing accounts start with all 3 skips');
@@ -404,3 +413,26 @@ test('v10 adds the MFA skip counter and the per-session skip flag, keeps data, a
   }
 });
 
+test('v11 adds role_version and the append-only role_grants table, keeps data, and is safe to run twice', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(SCHEMA);
+    // Make it look like a v10 database: no role_version, no role_grants.
+    await db.exec(`DROP TABLE role_grants; DROP FUNCTION role_grants_guard();
+      ALTER TABLE users DROP COLUMN role_version;
+      UPDATE schema_version SET version = 10;
+      INSERT INTO users (handle, google_sub_hash, role) VALUES ('old_mod', 'm', 'moderator');`);
+    await assert.rejects(checkSchemaVersion(db), /schema v10 but the code needs v11/);
+
+    await db.query(MIGRATE_V11);
+    await db.query(MIGRATE_V11);
+    assert.equal(await checkSchemaVersion(db), false);
+    const { rows: [mod] } = await db.query(`SELECT id, role, role_version FROM users WHERE handle = 'old_mod'`);
+    assert.deepEqual({ role: mod.role, role_version: mod.role_version }, { role: 'moderator', role_version: 0 },
+      'existing accounts keep their role and start at version 0, with no grant (pq-bootstrap signs them)');
+    await db.query(`INSERT INTO role_grants (user_id, version, role, artifact) VALUES ($1, 1, 'moderator', '{}')`, [mod.id]);
+    await assert.rejects(db.query('DELETE FROM role_grants'), /append-only/, 'the guard is installed');
+  } finally {
+    await db.close();
+  }
+});

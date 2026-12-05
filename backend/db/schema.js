@@ -25,7 +25,8 @@
 // v4: reaction_marks.witnessed, so a Witness's reaction counts as "I saw this happen" (WP 2.2).
 // v8: witness_marks, so any logged-in user can mark a cup "I saw this" (migration: migrate-v8.js).
 // v10: users.mfa_skips and sessions.mfa_setup_skipped: MFA setup can be skipped at sign-in 3 times.
-export const SCHEMA_VERSION = 10;
+// v11: users.role_version and role_grants: dual-signed role grants (PQ-ACIL Milestone B, migrate-v11.js).
+export const SCHEMA_VERSION = 11;
 
 // Shared by SCHEMA (new databases) and MIGRATE_V8 (existing ones), so both build the same table.
 export const WITNESS_MARKS = `
@@ -37,6 +38,38 @@ CREATE TABLE IF NOT EXISTS witness_marks (
   post_id      INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS witness_marks_post_idx ON witness_marks (post_id);
+`;
+
+// Shared by SCHEMA (new databases) and MIGRATE_V11 (existing ones). Plain SQL that also runs inside the
+// migration's DO block, so the function body uses its own dollar tag ($rg$), not $$.
+export const ROLE_GRANTS = `
+-- Signed role grants (v11, PQ-ACIL Milestone B, docs/pq-signatures-plan.md section 5). Each row is one
+-- record "user N has role R at version V", signed with ML-DSA-65 AND SLH-DSA-SHA2-192s
+-- (backend/roleGrants.js). A Moderator or Admin gets their powers only if their NEWEST grant verifies
+-- and matches users.role and users.role_version, so editing users.role by hand gives nothing.
+-- The private keys are never in the database; the trusted public keys are in git (keys/).
+CREATE TABLE IF NOT EXISTS role_grants (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version     INTEGER NOT NULL CHECK (version >= 1),
+  role        TEXT NOT NULL CHECK (role IN ('sipper','spiller','moderator','admin')),
+  artifact    JSONB NOT NULL,                 -- { body, signatures } from signArtifact(), about 26 KB
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, version)
+);
+-- Grants are history: never edited, and never removed while their user exists, so nobody can delete a
+-- newer grant to bring an older one back (replay, PQ-08). Deleting the account still works: the
+-- ON DELETE CASCADE runs after the user row is gone. On Neon the app role has no UPDATE or DELETE here.
+CREATE OR REPLACE FUNCTION role_grants_guard() RETURNS trigger LANGUAGE plpgsql AS $rg$
+BEGIN
+  IF TG_OP = 'DELETE' AND NOT EXISTS (SELECT 1 FROM users WHERE id = OLD.user_id) THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'role_grants is append-only' USING ERRCODE = 'insufficient_privilege';
+END $rg$;
+CREATE OR REPLACE TRIGGER role_grants_no_change BEFORE UPDATE OR DELETE ON role_grants
+  FOR EACH ROW EXECUTE FUNCTION role_grants_guard();
+CREATE OR REPLACE TRIGGER role_grants_no_truncate BEFORE TRUNCATE ON role_grants
+  FOR EACH STATEMENT EXECUTE FUNCTION role_grants_guard();
 `;
 
 export const POSTS_GUARD = `
@@ -106,6 +139,9 @@ CREATE TABLE IF NOT EXISTS users (
   mfa_skips           SMALLINT NOT NULL DEFAULT 0 CHECK (mfa_skips BETWEEN 0 AND 3),
 
   session_version     INTEGER NOT NULL DEFAULT 0,  -- bump to sign a user out everywhere
+  -- Version of this user's role (v11). Every Admin role change adds 1 and stores a signed grant with
+  -- the same number in role_grants; a Moderator/Admin whose numbers don't match gets no extra powers.
+  role_version        INTEGER NOT NULL DEFAULT 0,
   disabled            BOOLEAN NOT NULL DEFAULT false,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -224,6 +260,7 @@ CREATE TABLE IF NOT EXISTS campus_stats (
   PRIMARY KEY (age_band, faculty, study_year, gender, role)
 );
 
+${ROLE_GRANTS}
 -- ---------- WP 1.10: rules the database enforces itself ----------
 -- These hold even for SQL typed by hand or a buggy route. requirePerm() checks the same rules first
 -- (backend/permissions.js STATUS_CHANGES), so a user sees a clean 403 instead of a database error.
@@ -253,6 +290,7 @@ BEGIN
     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO spill_app;
     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO spill_app;
     REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM spill_app;
+    REVOKE UPDATE, DELETE, TRUNCATE ON role_grants FROM spill_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON schema_version FROM spill_app;
   END IF;
 END $$;
@@ -263,8 +301,8 @@ INSERT INTO schema_version (version) VALUES (${SCHEMA_VERSION}) ON CONFLICT DO N
 // Drops every table, for `npm run db:reset`. Demo data only: real sign-ups must never be reset.
 export const RESET = `
 DROP TABLE IF EXISTS campus_stats, audit_log, rate_limits, recovery_codes, sessions, reports,
-  witness_marks, reaction_marks, reactions, posts, users, schema_version CASCADE;
-DROP FUNCTION IF EXISTS posts_guard(), audit_log_append_only() CASCADE;
+  witness_marks, reaction_marks, reactions, posts, role_grants, users, schema_version CASCADE;
+DROP FUNCTION IF EXISTS posts_guard(), audit_log_append_only(), role_grants_guard() CASCADE;
 `;
 
 // Run at start-up. Returns true for an EMPTY database (the caller then applies SCHEMA) and false for
@@ -284,7 +322,7 @@ export async function checkSchemaVersion(db) {
     version = result.rows[0].version ?? 1;
   }
   if (version !== SCHEMA_VERSION) {
-    const upgrade = [4, 5, 6, 7, 8, 9].includes(version)
+    const upgrade = [4, 5, 6, 7, 8, 9, 10].includes(version)
       ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-db.js --yes'
       : 'For disposable demo data only: npm run db:reset -- --yes';
     throw new Error(

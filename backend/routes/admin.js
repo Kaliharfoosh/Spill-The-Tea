@@ -28,6 +28,7 @@
 import { Router } from 'express';
 import { requireRecentMfa } from './mfa.js';
 import { query, transaction } from '../db/connection.js';
+import { recordGrant } from '../roleGrants.js';
 import { validate } from '../validate.js';
 import { auditQuery, idParams, noBody, noQuery, roleChange, roleParams } from '../schemas.js';
 import { requirePerm } from '../permissions.js';
@@ -88,11 +89,19 @@ router.post(
     const from = await roleOf(req);
     // "AND role = $3": if someone else changed the role a moment ago, nothing happens (404) instead of
     // making a change that requirePerm never checked.
-    const { rows } = await query(
-      `UPDATE users SET role = $2 WHERE id = $1 AND role = $3 AND role <> 'admin' AND NOT disabled RETURNING id`,
-      [id, to, from],
-    );
-    if (rows.length === 0) return reply(req, res, 404);
+    // PQ-ACIL (backend/roleGrants.js): the new role gets a new role_version and a dual-signed grant
+    // with the same number, in ONE transaction, so if signing fails the role change is undone too.
+    const changed = await transaction(async (db) => {
+      const { rows } = await db.query(
+        `UPDATE users SET role = $2, role_version = GREATEST(role_version, COALESCE((SELECT max(version) FROM role_grants WHERE user_id = $1), 0)) + 1
+         WHERE id = $1 AND role = $3 AND role <> 'admin' AND NOT disabled RETURNING role_version`,
+        [id, to, from],
+      );
+      if (rows.length === 0) return false;
+      await recordGrant(db, id, to, rows[0].role_version);
+      return true;
+    });
+    if (!changed) return reply(req, res, 404);
     // Signed out everywhere, so the next request starts a session with the new role (ASVS-SESS-01).
     await endAllSessions(id);
     logSafe('role.changed', { requestId: req.id, actorId: req.user.id, target: `user:${id}`, from, to });

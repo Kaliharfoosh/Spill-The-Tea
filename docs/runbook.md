@@ -160,6 +160,36 @@ a stolen `DATA_KEY` would expose every TOTP secret, email and cup at once. The r
 
 *(Habiba fills these in; they use the same timeline, roles and section 6.)*
 
+### Scenario F: signed role grants (PQ-ACIL, Habiba)
+
+Applies once `PQ_ENFORCE` is `monitor` or `enforce` (see `docs/pq-signatures-plan.md` section 5).
+Three ways it starts, same timeline as section 2:
+
+| Signal | Likely cause |
+|---|---|
+| Vercel log `pq.grant.invalid` for an account that should be a Moderator/Admin, or `npm run pq-bootstrap -- --env <env> --dry-run` prints `SKIPPED` | Someone changed `users.role` in the database without an Admin (tampering), or a key was rotated |
+| A signing private key (`PQ_MLDSA_PRIVATE_KEY` / `PQ_SLHDSA_PRIVATE_KEY`) seen in a log, chat, commit or screenshot | Key leak |
+| Every Moderator and the Admin suddenly act as Sippers | Wrong keys or trust file deployed (lockout) |
+
+**Tampering (T+10–25).** With `enforce`, the account already has only Sipper powers, so the risk is
+contained. Do **not** run `pq-bootstrap --resign`: it would sign the attacker's role. An Admin sets the
+account back to its correct role on the Admin page (this signs a fresh grant), then **Sign out a whole
+role** for `moderator`. Treat the database as exposed: rotate the `spill_app` password in Neon and
+update `DATABASE_URL` in Vercel, then follow scenario A's review of what was done meanwhile.
+
+**One signing key leaked (T+10–25).** One key alone can't forge a grant (both families must verify,
+`npm run pq-poc` rows PQ-09/PQ-10), so there is time to do it properly:
+1. `npm run pq-keys -- <env>` for a new pair; put the two printed lines into Vercel for that environment only.
+2. `npm run pq-keys -- <env> --revoke <old keyId>` for **both** old keys (a pair is replaced together).
+3. Commit `keys/pq-public.<env>.json`, deploy, then `npm run pq-bootstrap -- --env <env> --dry-run`:
+   every account shows as `SKIPPED` (old key revoked). Check the list is exactly the real staff, then
+   run it with `--resign --yes`.
+If **both** keys leaked, do the same and also treat it as tampering: review every role change since the leak.
+
+**Lockout (T+0–10).** Set `PQ_ENFORCE=monitor` in Vercel and redeploy: powers come back at once and
+failures are only logged. Then find the cause (`pq.grant.invalid` reason in the log: wrong key,
+missing `keys/` file, env mismatch), fix it, re-run the bootstrap dry run, and switch back to `enforce`.
+
 ---
 
 ## 6. Communications and the breach decision

@@ -6,7 +6,7 @@
   "regions": ["fra1"],
   "crons": [{ "path": "/api/cron/prune", "schedule": "0 3 * * *" }],
   "functions": {
-    "api/index.js": { "maxDuration": 10 }
+    "api/index.js": { "maxDuration": 10, "includeFiles": "keys/**" }
   },
   "headers": [
     {
