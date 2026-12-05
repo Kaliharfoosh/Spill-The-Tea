@@ -18,6 +18,9 @@
     "load-stats": "node --env-file-if-exists=.env scripts/load-stats.js",
     "tls-check": "node --env-file-if-exists=.env scripts/tls-check.js",
     "pq-bench": "node --env-file-if-exists=.env scripts/pq-bench.js",
+    "pq-keys": "node scripts/gen-pq-keys.js",
+    "pq-poc": "node scripts/pq-signature-poc.js",
+    "pq-sig-bench": "node scripts/pq-signature-bench.js",
     "test-sessions": "node --env-file-if-exists=.env scripts/attack-sessions.js",
     "attack": "node scripts/attack.mjs",
     "test": "node --test"
