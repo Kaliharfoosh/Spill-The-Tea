@@ -47,6 +47,20 @@ Work on your own branch and open a pull request; `main` is protected and CI (`te
 must be green before merging. See [CONTRIBUTING.md](CONTRIBUTING.md). Found a security problem?
 See [SECURITY.md](SECURITY.md); please don't open a public issue.
 
+## Architecture
+
+See [docs/architecture.md](docs/architecture.md) for the one-page overview (layers, roles,
+encryption, request flow) and [docs/README.md](docs/README.md) for every design and operations doc.
+
+## Tests
+
+```bash
+npm test                                      # unit + integration tests (Node test runner)
+npm run verify                                # report verification checks (tests/verification)
+python -m unittest discover analytics/tests   # k-anonymity script
+npm run build                                 # production build of the React app
+```
+
 ## Project layout
 
 ```
@@ -56,30 +70,36 @@ See [SECURITY.md](SECURITY.md); please don't open a public issue.
   pull_request_template.md PR checklist (privacy rules, controls, build log)
 .zap/rules.tsv             Accepted ZAP findings, each with a reason
 api/index.js               Vercel serverless entry (wraps the Express app); must stay in api/
-vercel.json                Vercel build, security headers for the page, 10 s function limit
+vercel.json                Vercel build, security headers for the page, daily clean-up cron
 backend/
   app.js                   Express API: middleware order and route mounting
-  routes/                  feed (public), account + auth + google (sign-in), cups (WP 2.2), admin (WP 2.4), cron
+  routes/                  feed (public), account, auth, google, mfa, cups, witness, stats, admin, cron
   permissions.js           The permission matrix and requirePerm() (every access check)
   session.js               __Host-sid sessions: hashed tokens, 30 min idle / 12 h absolute
   csrf.js                  X-Requested-With header required on every write (CSRF)
   google.js                Google OpenID Connect sign-in (PKCE, state, nonce)
-  passwords.js             Admin password rules and bcrypt
+  passwords.js             Staff password rules and bcrypt
   mfa.js                   TOTP MFA: secrets, QR codes, checking codes (routes in routes/mfa.js)
-  audit.js                 Audit log: logAudit()/audit() for Admin, Moderator and Verifier actions (append-only table)
+  crypto.js                AES-256-GCM encryption and HMAC tags (DATA_KEY, PEPPER)
+  audit.js, auditChain.js  Append-only, hash-chained audit log with signed checkpoints
+  roleGrants.js            Dual-signed (post-quantum) role grants
+  honeytokens.js           Breach tripwires: fake Admin, fake cup, decoy paths
+  doxxing.js               Refuses cups containing personal details
+  rateLimit.js, retention.js, validate.js, schemas.js, log.js, securityHeaders.js, tlsPolicy.js
+  pq/                      ML-KEM account sealing, ML-DSA + SLH-DSA dual signatures
+  db/                      connection (Neon / PGlite), schema (v13), migrations, seed
   server.js                Local dev server (npm run dev); Vercel uses api/index.js instead
-  log.js                   Safe logging (logSafe), request IDs, generic error replies
-  securityHeaders.js       Security headers for API answers (the page gets the same via vercel.json)
-  *.test.js                Tests (npm test, Node's built-in test runner)
-  db/connection.js         Neon (production) / PGlite (local) database connection
-  db/schema.js             Tables
-  db/seed.js               Demo cups (empty database only) and the first Admin (from DEMO_PASSWORD)
+  *.test.js                Tests next to the code they test
 frontend/
-  index.html               Page shell
-  vite.config.js           Vite config; proxies /api to the local API on :3001
+  index.html, vite.config.js
   src/                     React app: App.jsx (screens by role), api.js (fetch + CSRF header), views/
-docs/                      Delivery plan (PLAN.html), team task briefs (TASKS.md)
-evidence/                  Screenshots and command output for the report
+analytics/                 k-anonymity script (Python) and its tests
+scripts/                   Operator tools: keys, rotation, migrations, restore check, attacks, TLS, PQ, verify
+tests/                     verification/ (report checks) and performance/ (k6)
+keys/                      Public keys only (PQ signing, ML-KEM account key per environment)
+audit-checkpoints/         Signed audit-log checkpoints
+docs/                      Architecture, security design, PQ, runbook and continuity (index: docs/README.md)
+evidence/                  Screenshots, command output and benchmarks for the report
 CLAUDE.md                  Project rules (also read by Claude Code)
 CONTRIBUTING.md            Branch, pull request and CI workflow
 SECURITY.md                How to report a vulnerability privately
