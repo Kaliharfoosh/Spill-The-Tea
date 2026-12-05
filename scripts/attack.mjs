@@ -2,7 +2,7 @@
 // Role-attack suite, HTTP half (WP 2.3). Sends real requests to a running site and prints a
 // pass/fail table for the live demo.
 //
-//   node scripts/attack.mjs                       # http://localhost:3000
+//   node scripts/attack.mjs                       # http://localhost:3001 (the local API, npm run dev)
 //   node scripts/attack.mjs https://spill-the-tea-jet.vercel.app
 //
 // Sessions come from env vars, one per role: SID_SIPPER, SID_SPILLER,
@@ -21,10 +21,15 @@
 import { ROLES, PERMISSIONS, can, needsMfa } from '../backend/permissions.js';
 import { ROUTES, FORBIDDEN_ROUTES, LEAKY_KEYS, fillPath } from './attack-routes.js';
 
-const BASE = (process.argv[2] || process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const BASE = (process.argv[2] || process.env.BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+
+// A request that got no answer at all proves nothing, so it can never count as a PASS. Without this,
+// checks that pass on "anything but 403" or "anything but 200" would pass with the server down.
 const results = [];
+const NO_RESPONSE = 'NO RESPONSE';
 
 function record(check, who, expected, got, outcome) {
+  if (got === NO_RESPONSE) outcome = 'FAIL';
   results.push({ check, who, expected: String(expected), got: String(got), outcome });
 }
 
@@ -46,7 +51,7 @@ async function send(method, path, { sid, body } = {}) {
   try {
     return await fetch(BASE + path, init);
   } catch (e) {
-    return { status: 'NO RESPONSE', headers: new Headers(), json: async () => null, text: async () => '' };
+    return { status: NO_RESPONSE, headers: new Headers(), json: async () => null, text: async () => '' };
   }
 }
 
@@ -205,6 +210,13 @@ function printTable() {
   if (count('SKIP')) console.log('SKIP = no SID_<ROLE> (or SID_<ROLE>_NOMFA / _PENDING) variable. Run: npm run test-sessions');
   if (count('NOT BUILT')) console.log('NOT BUILT = the route answered 404; it lands with WP 2.1 / 2.2 / 2.4, or its path in scripts/attack-routes.js needs updating.');
   return count('FAIL') + count('NOT BUILT');
+}
+
+// Stop at once if nothing answers, instead of printing a table of failures (or, before, false passes).
+const health = await send('GET', '/api/health');
+if (health.status === NO_RESPONSE) {
+  console.error(`No response from ${BASE}. Start the API first (npm run dev, API on :3001) or pass the right address.`);
+  process.exit(2);
 }
 
 await roleChecks();
