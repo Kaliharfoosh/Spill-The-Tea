@@ -3,7 +3,7 @@
 **WP 1.1 · Owner: Moaaz · Status: ready for review (done once §7 is ticked)**
 Built from the proposal (section 4), `docs/PLAN.html` and the 2 Dec 2026 plan update in `BUILD_LOG.md` (students sign in with Google; only Admins have passwords; k-anonymity runs on real, consented sign-up data). Every threat below points to the work package (WP) that builds its control. The attack map in `docs/security-architecture.svg` shows the same layers.
 
-> **For Habiba (WP 1.3):** the build log says the schema's asset list is waiting on this file. Section 1 (Assets) is that list. Please check it matches the columns in schema v2.
+> **Updated 5 Dec 2026:** four roles (Sipper, Spiller, Moderator, Admin; Witness and Verifier retired in schema v9), cups publish immediately, Campus stats readable by Moderators and Admins only (`stats:read`), one encryption key `DATA_KEY` (with `DATA_KEY_VERSION` for rotation).
 
 ---
 
@@ -12,15 +12,15 @@ Built from the proposal (section 4), `docs/PLAN.html` and the 2 Dec 2026 plan up
 | ID | Asset | Where it lives | Protection |
 |----|-------|----------------|------------|
 | A1 | **Poster identity** (who wrote a cup) | Nowhere directly: `posts.author_tag` = `HMAC(PEPPER, user_id:post_id)` | No `user_id` on `posts`, no unmask route, times stored hourly |
-| A2 | Post content | `posts.content_enc` | AES-256-GCM, `CONTENT_KEY` |
-| A3 | Student email (from Google sign-in) | `users.email_enc` + `users.email_hash` (blind index) | AES-256-GCM, `IDENTITY_KEY`; HMAC for lookups |
-| A4 | Student ID | `users.student_id_enc` | AES-256-GCM, `IDENTITY_KEY` |
+| A2 | Post content | `posts.content_enc` | AES-256-GCM, `DATA_KEY` |
+| A3 | Student email (from Google sign-in) | `users.email_enc` + `users.email_hash` (blind index) | AES-256-GCM, `DATA_KEY`; HMAC (`PEPPER`) for lookups |
+| A4 | Student ID | `users.student_id_enc` | AES-256-GCM, `DATA_KEY` |
 | A5 | Admin passwords (students have none) | `users` (bcrypt hash only) | bcrypt cost 12; a Google account can never become Admin |
 | A6 | TOTP secrets and recovery codes | `users.totp_secret_enc`, `recovery_codes` | AES-256-GCM / bcrypt-hashed codes |
 | A7 | Reporter and reactor identity | `reports.reporter_tag`, `reaction_marks` | HMAC tags, never an id |
 | A8 | Keys and secrets | Vercel env vars, `.env` locally | Never in the DB or git; gitleaks in CI |
 | A9 | Session tokens | `sessions` (hash only), `__Host-sid` cookie | HttpOnly, Secure, SameSite=Strict |
-| A10 | Campus stats | `campus_stats` (anonymised only, built from real consented data) | k-anonymity, k ≥ 5; only the anonymised version leaves the database |
+| A10 | Campus stats | `campus_stats` (anonymised only, built from real consented data) | k-anonymity, k ≥ 5; the loader re-checks k; readable by Moderators and Admins only (`stats:read`) |
 | A11 | Google account link | Google account hash on `users` | Stored as a hash, never the raw Google id; scopes `openid email` only (no name, photo or birthday) |
 | A12 | Birth year and opt-in "About you" data (faculty, year, gender) | `users`, encrypted | AES-256-GCM; faculty/year/gender can't exist without consent and are erased when consent is withdrawn (Law 151/2020) |
 | A13 | Audit log | `audit_log` | Append-only by trigger; app DB role can't UPDATE/DELETE; cup events carry no actor and report events no reporter; Admin-only page |
@@ -35,7 +35,7 @@ Poster identity (A1) is the main asset. The app exists to keep it secret, from A
 | ID | Actor | What they can reach | What they want |
 |----|-------|---------------------|----------------|
 | T1 | **Curious admin** | Admin console, audit log, inspect view | Find out who posted a cup |
-| T2 | Escalating student | Their own account and the public API | A role they weren't given (approve, verdicts, admin) |
+| T2 | Escalating student | Their own account and the public API | A role they weren't given (moderate, read stats, admin) |
 | T3 | Database thief | A full copy of the Neon database | Emails, content, authorship |
 | T4 | Network sniffer | Traffic between the browser, Vercel and Neon | Cookies, passwords, content |
 | T5 | Insider with env access | Vercel project, env vars, request logs | Keys, which allow decryption or tag brute force |
@@ -60,7 +60,7 @@ T1 is the attacker the design is built against. T5 is limited to the three of us
 
 | ID | Threat | Actor | Asset | L | I | Score | Control | WP |
 |----|--------|-------|-------|---|---|-------|---------|----|
-| S1 | Log in as an Admin with a stolen or guessed password, or as a Verifier/Moderator through a hijacked Google account | T6, T2 | A5, all | 2 | 3 | **6** | Admins: bcrypt cost 12, 10k common-password list, rate limit + backoff. Everyone privileged: TOTP mandatory for Verifier/Moderator/Admin, so a stolen Google login alone isn't enough | 2.1, 1.9, 3.1 |
+| S1 | Log in as an Admin with a stolen or guessed password, or as a Moderator through a hijacked Google account | T6, T2 | A5, all | 2 | 3 | **6** | Admins: bcrypt cost 12, 10k common-password list, rate limit + backoff. Everyone privileged: TOTP mandatory for Moderator and Admin, so a stolen Google login alone isn't enough | 2.1, 1.9, 3.1 |
 | S1b | Forge or intercept the Google sign-in (stolen authorization code, login CSRF, forged ID token) | T6 | A3, A9 | 1 | 3 | 3 | OpenID Connect with PKCE, `state` and `nonce` checked, ID token issuer, audience and expiry verified on the server; scopes `openid email` only | 2.1 |
 | S2 | Hijack a session by stealing the cookie | T4, T6 | A9 | 2 | 2 | 4 | `__Host-sid` HttpOnly + Secure + SameSite=Strict, only the token hash stored, new token on login/MFA/role change, 30 min idle / 12 h absolute | 2.1, 3.5 |
 | S3 | Replay a TOTP code, or use a leaked MFA secret | T6 | A6 | 1 | 3 | 3 | Last accepted step stored, secret encrypted, step-up for sensitive actions; runbook B (reset MFA + revoke sessions) | 3.1, 3.5, 5.1, 5.2 |
@@ -71,11 +71,11 @@ T1 is the attacker the design is built against. T5 is limited to the three of us
 | ID | Threat | Actor | Asset | L | I | Score | Control | WP |
 |----|--------|-------|-------|---|---|-------|---------|----|
 | T-1 | Edit or swap ciphertext in the database | T3, T5 | A2–A4 | 1 | 2 | 2 | GCM auth tag; field name bound as AAD, so a transplanted value fails | 1.4, 1.11 |
-| T-2 | Push a cup to `served`, or add a verdict, by skipping moderation (request body or buggy route) | T2 | Moderation | 2 | 2 | 4 | Status transitions checked in `requirePerm()`; zod `.strict()`; DB trigger allows only legal moves | 1.2, 1.8, 1.10 |
+| T-2 | Bring a drained cup back, or rewrite a published cup, by skipping moderation (request body or buggy route) | T2 | Moderation | 2 | 2 | 4 | Status transitions checked in `requirePerm()`; zod `.strict()`; DB trigger allows only legal moves | 1.2, 1.8, 1.10 |
 | T-3 | CSRF: another site makes the browser send a write | T6 | All writes | 2 | 2 | 4 | SameSite=Strict + required `X-Requested-With` header; no CORS headers | 2.5 |
 | T-4 | Stored XSS through cup content | T2, T6 | A9, all | 2 | 3 | **6** | React escaping, CI fails on dangerous sinks (incl. `javascript:` URLs), CSP `script-src 'self'` | 1.6, 3.3 |
 | T-5 | SQL injection | T6 | All | 1 | 3 | 3 | Only parameterised `query(sql, params)`; input validation | 1.8 |
-| T-6 | Clickjacking: our page framed invisibly | T6 | All writes | 1 | 2 | 2 | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'` | 1.7, 3.3 |
+| T-6 | Clickjacking: our page framed invisibly | T6 | All writes | 1 | 2 | 2 | CSP `frame-ancestors 'none'` (replaces `X-Frame-Options`, which we don't send; checked live in `docs/tls.md` §3) | 1.7, 3.3 |
 
 ### R: Repudiation
 
@@ -115,18 +115,18 @@ T1 is the attacker the design is built against. T5 is limited to the three of us
 
 | ID | Threat | Actor | Asset | L | I | Score | Control | WP |
 |----|--------|-------|-------|---|---|-------|---------|----|
-| E1 | A Sipper calls a Moderator or Admin endpoint directly | T2 | All | 3 | 3 | **9** | `requirePerm()` on every route, default deny (unknown perm → 403), attack suite for all six roles | 1.2, 2.3, 2.7 |
-| E2 | A Moderator makes someone Admin, or an Admin changes roles without MFA | T1, T2 | All | 2 | 3 | **6** | Moderator can only promote Sipper → Witness; step-up TOTP for role changes; audited | 1.2, 2.4, 3.5 |
+| E1 | A Sipper calls a Moderator or Admin endpoint directly | T2 | All | 3 | 3 | **9** | `requirePerm()` on every route, default deny (unknown perm → 403), attack suite for all four roles | 1.2, 2.3, 2.7 |
+| E2 | A Moderator makes someone Admin, or an Admin changes roles without MFA | T1, T2 | All | 2 | 3 | **6** | Moderator can only move Sipper ↔ Spiller (grant or suspend posting); step-up TOTP for role changes; audited | 1.2, 2.4, 3.5 |
 | E3 | Mass assignment: send `role` or `status` in a body | T2 | All | 2 | 2 | 4 | zod `.strict()` rejects unknown fields with 400 | 1.8 |
 | E4 | IDOR: edit or delete another user's cup by changing the id | T2 | A2 | 2 | 2 | 4 | Ownership checked by recomputing the author tag | 2.2 |
 | E5 | A misconfigured role reaches production | Us | All | 2 | 3 | **6** | Matrix unit test, attack suite on every PR; runbook A (rollback, revoke role sessions, review audit log) | 1.2, 2.3, 5.1 |
-| E6 | A privileged route is used before MFA is set up | T2 | All | 2 | 3 | **6** | Verifier/Moderator/Admin routes refused until MFA is on | 3.1 |
+| E6 | A privileged route is used before MFA is set up | T2 | All | 2 | 3 | **6** | Moderator and Admin routes refused until MFA is on; the attack suite checks every one (`evidence/2.3-attack-suite.txt`) | 3.1 |
 
 ---
 
 ## 5. Highest risks
 
-Score 6 or more: **E1 (9)**, then S1, T-4, I1, I2, I3, I4, I7, E2, E5, E6 (each 6). I7 rose from 4 to 6 because the stats now come from real students. The live demo shows E1 (Sipper → 403, `attack.sh` green), I1 and I4 (inspect view shows only ciphertext and tags), and S1 (MFA login).
+Score 6 or more: **E1 (9)**, then S1, T-4, I1, I2, I3, I4, I7, E2, E5, E6 (each 6). I7 rose from 4 to 6 because the stats now come from real students. The live demo shows E1 (Sipper → 403, `npm run attack` all PASS), I1 and I4 (inspect view shows only ciphertext and tags), and S1 (MFA login).
 
 ---
 
