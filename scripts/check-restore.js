@@ -7,7 +7,9 @@
 //
 // It prints, per table, how many rows there are; the schema version; the newest audit log entry; and,
 // for every encrypted column, how many values there are and how many decrypt with this .env's DATA_KEY
-// (so a restore that came back with data our keys can't read is caught). --find says whether a cup
+// (so a restore that came back with data our keys can't read is caught). The six account columns
+// (schema v13) are ML-KEM envelopes for the OFFLINE key, which this script never has: for those it
+// counts well-formed envelopes only; opening them is `npm run pq-kem -- check` on the key holder's laptop. --find says whether a cup
 // with exactly that text exists, which shows which side of the restore point the copy is on.
 //
 // Safety and privacy:
@@ -19,6 +21,9 @@
 
 import { pathToFileURL } from 'node:url';
 import { decrypt } from '../backend/crypto.js';
+import { ACCOUNT_COLUMNS, isAccountEnvelope } from '../backend/pq/accountSeal.js';
+
+const ACCOUNT = new Set(Object.values(ACCOUNT_COLUMNS).map((c) => `users.${c}`));
 
 // Tables worth counting after a restore. All of them, so a missing one shows up as an error.
 export const TABLES = Object.freeze([
@@ -33,7 +38,7 @@ const ident = (name) => {
 
 // `db.query(sql, params)` as in backend/db/connection.js. Returns a plain summary object.
 export async function checkDatabase(db, { find = null } = {}) {
-  const summary = { schemaVersion: null, tables: {}, encrypted: {}, newestAudit: null, found: null };
+  const summary = { schemaVersion: null, tables: {}, encrypted: {}, sealed: {}, newestAudit: null, found: null };
 
   const { rows: [v] } = await db.query('SELECT max(version) AS version FROM schema_version');
   summary.schemaVersion = v?.version ?? null;
@@ -54,6 +59,10 @@ export async function checkDatabase(db, { find = null } = {}) {
   );
   for (const { table_name: table, column_name: column } of cols) {
     const { rows } = await db.query(`SELECT ${ident(column)} AS v FROM ${ident(table)} WHERE ${ident(column)} IS NOT NULL`);
+    if (ACCOUNT.has(`${table}.${column}`)) {
+      summary.sealed[`${table}.${column}`] = { values: rows.length, envelopes: rows.filter(({ v }) => isAccountEnvelope(v)).length };
+      continue;
+    }
     let readable = 0;
     for (const { v: value } of rows) {
       try {
@@ -80,9 +89,11 @@ export async function checkDatabase(db, { find = null } = {}) {
   return summary;
 }
 
-// Everything readable? Used for the exit code and the "OK" line.
+// Everything readable? Used for the exit code and the "OK" line. For the account columns that means
+// every value is a well-formed envelope (opening them needs the offline key).
 export function allReadable(summary) {
-  return Object.values(summary.encrypted).every((c) => c.values === c.readable);
+  return Object.values(summary.encrypted).every((c) => c.values === c.readable)
+    && Object.values(summary.sealed ?? {}).every((c) => c.values === c.envelopes);
 }
 
 // Command line. Imported by tests, it does nothing on its own.
@@ -111,6 +122,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.log(`Newest audit entry: ${summary.newestAudit ? `#${summary.newestAudit.id} ${summary.newestAudit.action} at ${new Date(summary.newestAudit.at).toISOString()}` : 'none'}`);
     console.log('Encrypted values readable with this DATA_KEY:');
     for (const [col, c] of Object.entries(summary.encrypted)) console.log(`  ${col.padEnd(26)} ${c.readable}/${c.values}`);
+    console.log('Account envelopes (offline key; open them with `npm run pq-kem -- check`):');
+    for (const [col, c] of Object.entries(summary.sealed)) console.log(`  ${col.padEnd(26)} ${c.envelopes}/${c.values} well-formed`);
     if (find !== null) console.log(`Cup with that exact text: ${summary.found ? 'YES, present' : 'no, not present'}`);
     console.log(allReadable(summary) ? 'OK: every encrypted value is readable.' : 'PROBLEM: some encrypted values are not readable with this DATA_KEY.');
     process.exitCode = allReadable(summary) ? 0 : 2;

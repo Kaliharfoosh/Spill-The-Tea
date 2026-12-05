@@ -13,7 +13,8 @@ import { query } from '../db/connection.js';
 import { validate } from '../validate.js';
 import { googleCallback, noQuery } from '../schemas.js';
 import { rateLimit } from '../rateLimit.js';
-import { blindIndex, encrypt, googleSubTag } from '../crypto.js';
+import { blindIndex, googleSubTag } from '../crypto.js';
+import { sealAccountField } from '../pq/accountSeal.js';
 import { FLOW_COOKIE, checkFlow, finishGoogleSignIn, flowCookieOptions, startGoogleSignIn } from '../google.js';
 import { logIn, readCookie } from '../session.js';
 import { logSafe } from '../log.js';
@@ -27,17 +28,21 @@ router.get('/auth/google', validate({ query: noQuery }), (req, res) => {
 });
 
 // Find the student's account, or create it as a Spiller with a random handle. Google's id and the
-// email are never stored as they are: an HMAC of the id, and the email encrypted plus its blind index.
+// email are never stored as they are: an HMAC of the id, and the email sealed for the offline account
+// key (ML-KEM, schema v13: the app can't read it back) plus its blind index for uniqueness.
 async function findOrCreateStudent({ sub, email }) {
   const subHash = googleSubTag(sub);
   const { rows } = await query('SELECT id, disabled FROM users WHERE google_sub_hash = $1', [subHash]);
   if (rows[0]) return rows[0].disabled ? null : rows[0].id;
 
+  // The envelope is bound to "users/<id>/email", so the id is taken from the sequence first. If the
+  // insert is refused (that email has another Google account), that number is simply never used.
+  const { rows: [{ id }] } = await query("SELECT nextval(pg_get_serial_sequence('users', 'id'))::int AS id");
   const { rows: created } = await query(
-    `INSERT INTO users (handle, role, google_sub_hash, email_enc, email_hash)
-     VALUES ($1, 'spiller', $2, $3, $4)
+    `INSERT INTO users (id, handle, role, google_sub_hash, email_enc, email_hash)
+     VALUES ($1, $2, 'spiller', $3, $4, $5)
      ON CONFLICT DO NOTHING RETURNING id`,
-    [`tea_${randomBytes(5).toString('hex')}`, subHash, encrypt(email), blindIndex(email)],
+    [id, `tea_${randomBytes(5).toString('hex')}`, subHash, sealAccountField(id, 'email', email), blindIndex(email)],
   );
   return created[0]?.id ?? null; // null: that email already belongs to another Google account
 }

@@ -71,7 +71,9 @@ test('a first sign-in creates a Spiller who can post after "About you"; Google i
   assert.equal(me.body.needsProfile, true);
 
   const { rows: [u] } = await t.db.query(`SELECT * FROM users WHERE google_sub_hash = $1`, [googleSubTag('1111111111')]);
-  assert.match(u.email_enc, /^v1:/, 'email encrypted');
+  // Sealed for the offline account key (schema v13), bound to this user's row; the app can't open it.
+  assert.equal(JSON.parse(u.email_enc).resource, `users/${u.id}/email`);
+  assert.equal(t.openAccount(u.id, 'email', u.email_enc).toLowerCase(), 'new.student@example.edu');
   assert.equal(u.password_hash, null, 'students have no password');
   const everything = JSON.stringify(u);
   assert.ok(!everything.includes('1111111111') && !everything.toLowerCase().includes('new.student'), 'no raw id or email');

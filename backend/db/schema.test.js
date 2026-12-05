@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { SCHEMA, SCHEMA_VERSION, RESET, checkSchemaVersion } from './schema.js';
 import { seed } from './seed.js';
-import { decrypt } from '../crypto.js';
+import { decrypt, encrypt as encryptV1 } from '../crypto.js';
 import { randomBytes } from 'node:crypto';
 import { migrateToV5 } from './migrate-v5.js';
 import { MIGRATE_V6 } from './migrate-v6.js';
@@ -15,9 +15,14 @@ import { MIGRATE_V8 } from './migrate-v8.js';
 import { MIGRATE_V10 } from './migrate-v10.js';
 import { MIGRATE_V11 } from './migrate-v11.js';
 import { MIGRATE_V12 } from './migrate-v12.js';
+import { migrateToV13 } from './migrate-v13.js';
+import { openAccount, testAccountKey } from '../testApp.js';
+import { sealAccountField } from '../pq/accountSeal.js';
 
 process.env.DATA_KEY = randomBytes(32).toString('base64');
 process.env.PEPPER = randomBytes(32).toString('base64');
+delete process.env.VERCEL_ENV;
+testAccountKey(); // a throw-away account key pair (schema v13 account envelopes), in a temp folder
 
 async function freshDb() {
   const db = new PGlite(); // in memory
@@ -111,6 +116,7 @@ test('the v4 upgrade preserves existing cups and reactions, and can be retried',
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V11);
     await db.query(MIGRATE_V12);
+    await migrateToV13(db, { env: 'local' });
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [stored] } = await db.query(
       'SELECT p.*, r.count FROM posts p JOIN reactions r ON r.post_id = p.id',
@@ -149,6 +155,7 @@ test('v6 grants legacy students posting access while preserving restrictions and
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V11);
     await db.query(MIGRATE_V12);
+    await migrateToV13(db, { env: 'local' });
     assert.equal(await checkSchemaVersion(db), false);
     const { rows } = await db.query('SELECT handle, role, session_version FROM users ORDER BY handle');
     assert.deepEqual(rows, [
@@ -211,11 +218,13 @@ test('handles are short, lower-case and plain', async () => {
 
 test('stats attributes exist only with consent, and consent always has a date', async () => {
   const db = await freshDb();
-  await assert.rejects(db.query(`${student('faculty_enc')} VALUES ('no_consent', 'sipper', 'g1', 'v1:x')`), CHECK_FAILED);
+  await assert.rejects(db.query(`${student('id, faculty_enc')} VALUES ('no_consent', 'sipper', 'g1', 51, $1)`,
+    [sealAccountField(51, 'faculty', 'law')]), CHECK_FAILED);
   await assert.rejects(db.query(`${student('stats_consent')} VALUES ('no_date', 'sipper', 'g2', true)`), CHECK_FAILED);
   await db.query(
-    `${student('stats_consent, stats_consent_at, faculty_enc, study_year_enc, gender_enc')}
-     VALUES ('opted_in', 'sipper', 'g3', true, now(), 'v1:f', 'v1:y', 'v1:g')`,
+    `${student('id, stats_consent, stats_consent_at, faculty_enc, study_year_enc, gender_enc')}
+     VALUES ('opted_in', 'sipper', 'g3', 50, true, now(), $1, $2, $3)`,
+    [sealAccountField(50, 'faculty', 'law'), sealAccountField(50, 'study_year', 'y1'), sealAccountField(50, 'gender', 'male')],
   );
   // Withdrawing without erasing the three fields is refused; erasing them in the same update works.
   await assert.rejects(db.query(`UPDATE users SET stats_consent = false, stats_consent_at = NULL WHERE handle = 'opted_in'`), CHECK_FAILED);
@@ -402,12 +411,13 @@ test('v10 adds the MFA skip counter and the per-session skip flag, keeps data, a
       ALTER TABLE sessions DROP COLUMN mfa_setup_skipped;
       UPDATE schema_version SET version = 9;
       INSERT INTO users (handle, google_sub_hash, role) VALUES ('old_student', 's', 'spiller');`);
-    await assert.rejects(checkSchemaVersion(db), /schema v9 but the code needs v12/);
+    await assert.rejects(checkSchemaVersion(db), /schema v9 but the code needs v13/);
 
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V10);
     await db.query(MIGRATE_V11);
     await db.query(MIGRATE_V12);
+    await migrateToV13(db, { env: 'local' });
     assert.equal(await checkSchemaVersion(db), false);
     assert.deepEqual((await db.query(`SELECT mfa_skips FROM users WHERE handle = 'old_student'`)).rows, [{ mfa_skips: 0 }],
       'existing accounts start with all 3 skips');
@@ -426,11 +436,12 @@ test('v11 adds role_version and the append-only role_grants table, keeps data, a
       ALTER TABLE users DROP COLUMN role_version;
       UPDATE schema_version SET version = 10;
       INSERT INTO users (handle, google_sub_hash, role) VALUES ('old_mod', 'm', 'moderator');`);
-    await assert.rejects(checkSchemaVersion(db), /schema v10 but the code needs v12/);
+    await assert.rejects(checkSchemaVersion(db), /schema v10 but the code needs v13/);
 
     await db.query(MIGRATE_V11);
     await db.query(MIGRATE_V11);
     await db.query(MIGRATE_V12); // v12 columns already exist in this test database: a no-op apart from the version
+    await migrateToV13(db, { env: 'local' });
     assert.equal(await checkSchemaVersion(db), false);
     const { rows: [mod] } = await db.query(`SELECT id, role, role_version FROM users WHERE handle = 'old_mod'`);
     assert.deepEqual({ role: mod.role, role_version: mod.role_version }, { role: 'moderator', role_version: 0 },
@@ -450,16 +461,115 @@ test('v12 adds the audit chain columns, keeps old audit rows unchained, and is s
     await db.exec(`ALTER TABLE audit_log DROP COLUMN prev_hash; ALTER TABLE audit_log DROP COLUMN hash;
       UPDATE schema_version SET version = 11;
       INSERT INTO audit_log (actor_id, action, target) VALUES (1, 'cup.serve', 'cup:1');`);
-    await assert.rejects(checkSchemaVersion(db), /schema v11 but the code needs v12/);
+    await assert.rejects(checkSchemaVersion(db), /schema v11 but the code needs v13/);
 
     await db.query(MIGRATE_V12);
     await db.query(MIGRATE_V12);
+    await migrateToV13(db, { env: 'local' });
     assert.equal(await checkSchemaVersion(db), false);
     assert.deepEqual((await db.query('SELECT action, prev_hash, hash FROM audit_log')).rows,
       [{ action: 'cup.serve', prev_hash: null, hash: null }], 'the old row is kept as it was');
     await assert.rejects(db.query(`INSERT INTO audit_log (action, hash) VALUES ('cup.serve', 'not-a-hash')`), CHECK_FAILED,
       'only SHA-384 hex fits in the hash columns');
     await assert.rejects(db.query('DELETE FROM audit_log'), /append-only/, 'still append-only');
+  } finally {
+    await db.close();
+  }
+});
+
+// ---------- v13: account fields are ML-KEM account envelopes (docs/pq-kem-audit.md section 7) ----------
+
+// A v12 database: today's schema without the v13 function and constraint, with old DATA_KEY values.
+async function v12Db() {
+  const db = new PGlite();
+  await db.exec(SCHEMA);
+  await db.exec(`ALTER TABLE users DROP CONSTRAINT account_fields_are_envelopes;
+    DROP FUNCTION account_envelope_ok(TEXT, INTEGER, TEXT);
+    UPDATE schema_version SET version = 12;`);
+  return db;
+}
+const ACCOUNT_COLS = 'email_enc, student_id_enc, birth_year_enc, faculty_enc, study_year_enc, gender_enc';
+
+test('v13: the six account columns take only an envelope for their own row and column, or nothing', async () => {
+  const db = await freshDb();
+  try {
+    await db.query(`${student('id')} VALUES ('ten', 'sipper', 'g10', 10)`);
+    const set = (column, value) => db.query(`UPDATE users SET ${column} = $1 WHERE id = 10`, [value]);
+    await assert.rejects(set('birth_year_enc', '2000'), CHECK_FAILED, 'plain text');
+    await assert.rejects(set('birth_year_enc', encryptV1('2000')), CHECK_FAILED, 'old DATA_KEY ciphertext');
+    await assert.rejects(set('birth_year_enc', sealAccountField(11, 'birth_year', '2000')), CHECK_FAILED, "another user's envelope");
+    await assert.rejects(set('birth_year_enc', sealAccountField(10, 'email', 'a@b.c')), CHECK_FAILED, "another column's envelope");
+    await assert.rejects(set('email_enc', '{"v":1'), CHECK_FAILED, 'broken JSON');
+    await assert.rejects(set('email_enc', '[1,2]'), CHECK_FAILED, 'JSON that is not an envelope');
+    const forged = JSON.stringify({ ...JSON.parse(sealAccountField(10, 'email', 'a@b.c')), suite: 'MLKEM512' });
+    await assert.rejects(set('email_enc', forged), CHECK_FAILED, 'another suite');
+
+    await set('birth_year_enc', sealAccountField(10, 'birth_year', '2000'));
+    await set('email_enc', sealAccountField(10, 'email', 'ten@example.test'));
+    const { rows: [u] } = await db.query('SELECT birth_year_enc, email_enc FROM users WHERE id = 10');
+    assert.equal(openAccount(10, 'birth_year', u.birth_year_enc), '2000');
+    await set('email_enc', null);
+  } finally {
+    await db.close();
+  }
+});
+
+test('v13 migration: seals every old value with the public key, in one go, and is safe to run twice', async () => {
+  const db = await v12Db();
+  try {
+    await db.query(`INSERT INTO users (id, handle, role, google_sub_hash, ${ACCOUNT_COLS}, stats_consent, stats_consent_at)
+      VALUES (1, 'old_one', 'spiller', 'g1', $1, $2, $3, $4, $5, $6, true, now()),
+             (2, 'old_two', 'sipper', 'g2', $7, NULL, $8, NULL, NULL, NULL, false, NULL),
+             (3, 'no_profile', 'spiller', 'g3', NULL, NULL, NULL, NULL, NULL, NULL, false, NULL)`,
+    [encryptV1('one@example.test'), encryptV1('230001'), encryptV1('2001'), encryptV1('law'), encryptV1('y3'), encryptV1('female'),
+      encryptV1('two@example.test'), encryptV1('1999')]);
+    await assert.rejects(checkSchemaVersion(db), /schema v12 but the code needs v13/);
+
+    // Without --env nothing happens: production data must never be sealed to the local key by default.
+    await assert.rejects(migrateToV13(db), /needs --env/);
+    assert.equal((await db.query('SELECT max(version) AS v FROM schema_version')).rows[0].v, 12);
+
+    assert.deepEqual(await migrateToV13(db, { env: 'local' }), { migrated: true, sealed: 8 });
+    assert.equal(await checkSchemaVersion(db), false);
+    const { rows } = await db.query(`SELECT id, ${ACCOUNT_COLS} FROM users ORDER BY id`);
+    const opened = rows.map((r) => Object.fromEntries(
+      ['email', 'student_id', 'birth_year', 'faculty', 'study_year', 'gender']
+        .map((f) => [f, r[`${f}_enc`] === null ? null : openAccount(r.id, f, r[`${f}_enc`])]),
+    ));
+    assert.deepEqual(opened, [
+      { email: 'one@example.test', student_id: '230001', birth_year: '2001', faculty: 'law', study_year: 'y3', gender: 'female' },
+      { email: 'two@example.test', student_id: null, birth_year: '1999', faculty: null, study_year: null, gender: null },
+      { email: null, student_id: null, birth_year: null, faculty: null, study_year: null, gender: null },
+    ]);
+    assert.ok(rows.every((r) => !JSON.stringify(r).includes('v1:')), 'no DATA_KEY ciphertext left in these columns');
+    await assert.rejects(db.query("UPDATE users SET birth_year_enc = '2000' WHERE id = 3"), CHECK_FAILED, 'the rule is on');
+
+    assert.deepEqual(await migrateToV13(db, { env: 'local' }), { migrated: false, sealed: 0 });
+  } finally {
+    await db.close();
+  }
+});
+
+test('v13 migration: one value DATA_KEY cannot read, or no public key, and nothing changes at all', async () => {
+  const db = await v12Db();
+  try {
+    const right = process.env.DATA_KEY;
+    process.env.DATA_KEY = randomBytes(32).toString('base64');
+    const foreign = encryptV1('1990'); // encrypted with a key this database's app doesn't have
+    process.env.DATA_KEY = right;
+    await db.query(`INSERT INTO users (id, handle, role, google_sub_hash, email_enc, birth_year_enc)
+      VALUES (1, 'fine', 'spiller', 'g1', $1, $2), (2, 'broken', 'spiller', 'g2', NULL, $3)`,
+    [encryptV1('fine@example.test'), encryptV1('2000'), foreign]);
+    const before = (await db.query(`SELECT ${ACCOUNT_COLS} FROM users ORDER BY id`)).rows;
+
+    // No public key for that environment: refused before anything is touched.
+    await assert.rejects(migrateToV13(db, { env: 'preview' }), /no account public key for "preview"/);
+    // Row 1 converts fine, row 2 can't be read: the whole transaction is rolled back, row 1 included.
+    await assert.rejects(migrateToV13(db, { env: 'local' }), /Decryption failed/);
+
+    assert.deepEqual((await db.query(`SELECT ${ACCOUNT_COLS} FROM users ORDER BY id`)).rows, before, 'row 1 was not half-converted');
+    assert.equal((await db.query('SELECT max(version) AS v FROM schema_version')).rows[0].v, 12);
+     await db.query("UPDATE users SET student_id_enc = 'still allowed on v12' WHERE id = 1"); // no constraint was added
   } finally {
     await db.close();
   }
