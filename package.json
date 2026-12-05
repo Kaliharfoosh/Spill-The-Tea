@@ -23,6 +23,7 @@
     "pq-poc": "node scripts/pq-signature-poc.js",
     "pq-sig-bench": "node scripts/pq-signature-bench.js",
     "pq-kem-poc": "node scripts/pq-kem-poc.js",
+    "pq-kem": "node scripts/pq-kem-offline.js",
     "audit-checkpoint": "node --env-file-if-exists=.env scripts/audit-checkpoint.js",
     "verify-artifacts": "node --env-file-if-exists=.env scripts/verify-artifacts.js",
     "audit-poc": "node scripts/audit-chain-poc.js",

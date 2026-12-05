@@ -192,11 +192,42 @@ per user; that is a Days 6-7 design choice.
 
 | Days | Step | Gate |
 | --- | --- | --- |
-| 4-5 | Account compartment key pair per environment; encrypt-only path in the backend (public key from a pinned file); private key kept out of the app | Team agrees where the offline key lives |
-| 6-7 | `wrapped_keys` / envelope columns (BYTEA) as schema v13 on a Neon **branch**; migrate the account columns with backup and rollback | Habiba (schema owner) reviews; Preview only |
-| 8-9 | Restricted decrypt path for the offline key (restore check, data-subject request) with the signed role state | Moaaz reviews against the threat model |
-| 10-11 | Registry pinned in git, signed with the dual-signature manifest; rotation and recovery drill | |
+| 4-5 | **Done** (section 6): offline account key, encrypt-only app path, offline tool | Team agreed: offline key on one laptop |
+| 6-7 | Envelope column(s) for the six account fields as schema v13 on a Neon **branch**; new values sealed with `sealAccountField()`; migrate existing values with backup and rollback | Habiba (schema owner) reviews; Preview only |
+| 8-9 | Offline tool reads the sealed columns from a database export (restore check, data-subject request); permission check with the signed role state | Moaaz reviews against the threat model |
+| 10-11 | Registry signed with the dual-signature manifest; rotation (`rewrap()`) and recovery drill | |
 | 12-13 | Evaluation on Preview (Vercel runtime check first), report section | Approval before any production change |
+
+## 6. Days 4-5: the offline account key
+
+**Decision:** the account compartment's private key lives **offline**, on the laptop of one team
+member, encrypted with a passphrase. It is never on Vercel, in Neon, in git or in the app. A second
+copy of the encrypted file is kept somewhere safe (USB stick or password manager), because without
+it sealed account data can't be read again.
+
+| Part | File | What it can do |
+| --- | --- | --- |
+| App (encrypt only) | `backend/pq/accountSeal.js` | `sealAccountField(userId, field, value)` for the six account fields, with the active public key from `keys/pq-kem-public.<env>.json`. Imports `seal()` only. |
+| Public keys (trust root) | `keys/pq-kem-public.<env>.json` | In git and deployed with the code (`vercel.json` already ships `keys/**`); local file git-ignored. A key whose id isn't its hash, a wrong suite/env/status, or no active key stops sealing. |
+| Private key file | `~/.spill-the-tea/pq-kem-account.<env>.private.json` | ML-KEM private key encrypted with AES-256-GCM under scrypt(passphrase) (N = 2^17, r = 8, p = 1); the header is the GCM additional data. Refused inside the project folder; never overwritten. |
+| Offline tool | `scripts/pq-kem-offline.js` (`npm run pq-kem`) | `keys`, `sample`, `check` (counts only), `show` (one user, for a data-subject request). |
+
+```
+npm run pq-kem -- keys local                                   # passphrase typed, not shown
+npm run pq-kem -- sample local evidence/pq-kem-sample.jsonl 20  # needs only the public key
+npm run pq-kem -- check local evidence/pq-kem-sample.jsonl      # "120 of 120 values open"
+npm run pq-kem -- show local evidence/pq-kem-sample.jsonl --user 3
+```
+
+Tests (`backend/pq/kemOffline.test.js`, 8): seal with the pinned public key and open only with the
+offline key; only the six fields; a substituted, wrong-suite, wrong-env, wrong-compartment, revoked
+or missing trust file stops sealing; **no app file imports `open`, `rewrap`, `decapsulate` or the
+offline tool** (checked on every file under `backend/`, comments ignored; adding such an import to a
+route makes it fail); the key file refuses a wrong passphrase, a changed header or ciphertext and
+weaker KDF settings; the tool end to end, including a value moved to another user being refused.
+
+What this does **not** do yet: no route calls `sealAccountField()` (Days 6-7, schema change), and
+the tool reads a file of sealed values, not the database (Days 8-9).
 
 ## References
 

@@ -21,3 +21,7 @@ __pycache__/
 /keys/pq-public.local.json
 # Checkpoints of each developer's own local database (preview / production ones are committed)
 /audit-checkpoints/local-*
+# Each developer's own local ML-KEM account public key (preview / production ones are committed)
+/keys/pq-kem-public.local.json
+# Offline private key files belong outside the project; this is a backstop
+*.private.json
