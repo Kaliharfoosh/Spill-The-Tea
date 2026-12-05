@@ -73,6 +73,35 @@ test('a database from the old schema is refused with reset instructions', async 
   await db.close();
 });
 
+// Regression (2026-12-05 production outage): the advice was a hand-written list [4..11], so a v12
+// database was told to reset (wipe everything) when v13 shipped. Every migratable version, including
+// the one just before the current one, must be told to MIGRATE, never to reset.
+async function adviceFor(version) {
+  const db = new PGlite();
+  try {
+    await db.exec(`CREATE TABLE users (id SERIAL PRIMARY KEY);
+      CREATE TABLE schema_version (version INT PRIMARY KEY);
+      INSERT INTO schema_version (version) VALUES (${version});`);
+    return await checkSchemaVersion(db).then(() => 'no error', (err) => err.message);
+  } finally {
+    await db.close();
+  }
+}
+
+test('every older migratable schema is told to migrate in place, never to reset', async () => {
+  for (let version = 4; version < SCHEMA_VERSION; version++) {
+    const advice = await adviceFor(version);
+    assert.match(advice, /scripts\/migrate-db\.js --env <local\|preview\|production> --yes/, `v${version}`);
+    assert.doesNotMatch(advice, /db:reset/, `v${version} must not be told to reset`);
+  }
+});
+
+test('a database newer than the code is told to deploy, not to reset', async () => {
+  const advice = await adviceFor(SCHEMA_VERSION + 1);
+  assert.match(advice, /newer than this code/);
+  assert.doesNotMatch(advice, /db:reset/);
+});
+
 test('the reset drops everything, and the next start rebuilds it', async () => {
   const db = await freshDb();
   await seed(db);

@@ -364,9 +364,19 @@ export async function checkSchemaVersion(db) {
     version = result.rows[0].version ?? 1;
   }
   if (version !== SCHEMA_VERSION) {
-    const upgrade = [4, 5, 6, 7, 8, 9, 10, 11].includes(version)
-      ? 'Upgrade in place: node --env-file-if-exists=.env scripts/migrate-db.js --yes'
-      : 'For disposable demo data only: npm run db:reset -- --yes';
+    // Which advice to give. This used to be a hand-written list of versions [4..11]; when v13 arrived
+    // nobody added 12, so production on v12 was told to RESET (wipe all data) instead of migrate.
+    // A range can't go stale: every version from 4 up to the one before the code's has a migration.
+    let upgrade;
+    if (version >= 4 && version < SCHEMA_VERSION) {
+      upgrade =
+        'Upgrade in place, keeping the data: node --env-file-if-exists=.env scripts/migrate-db.js ' +
+        '--env <local|preview|production> --yes';
+    } else if (version > SCHEMA_VERSION) {
+      upgrade = 'The database is newer than this code: deploy the current code, do not reset';
+    } else {
+      upgrade = 'For disposable demo data only: npm run db:reset -- --yes';
+    }
     throw new Error(
       `Database has schema v${version} but the code needs v${SCHEMA_VERSION}. ` +
         `${upgrade} (see docs/data-model.md)`,
