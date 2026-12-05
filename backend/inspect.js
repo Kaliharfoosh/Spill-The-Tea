@@ -8,8 +8,9 @@
 //   GET /api/admin/inspect     Admin only (data:inspect), backend/routes/admin.js, Inspect tab
 //
 // Rules for this view:
-// - NEVER decrypt. Encrypted fields are shown as stored (v1:iv:tag:ciphertext), shortened for reading.
-//   This module doesn't even import decrypt().
+// - NEVER decrypt. Encrypted fields are shown as stored, shortened for reading: v1:iv:tag:ciphertext
+//   for DATA_KEY values, and {"v":1,"suite":"MLKEM768-…"} envelopes for the six account fields (v13),
+//   which nobody online could decrypt anyway (offline key). This module doesn't even import decrypt().
 // - Tags and hashes (author_tag, reporter_tag, email_hash, google_sub_hash, token_hash) are shown
 //   shortened: enough to see they are random-looking HMAC/SHA-256 output, never the full value.
 // - The password hash is never sent, only whether one is set.
@@ -18,13 +19,15 @@
 // - A check counts every encrypted field that does NOT look like our ciphertext. It must be 0.
 
 import { query } from './db/connection.js';
+import { ACCOUNT_COLUMNS, isAccountEnvelope } from './pq/accountSeal.js';
 
 export const INSPECT_LIMIT = 20; // newest rows per table; enough for the demo
 // Any key version (v1, v2, ...): after a key rotation (WP 5.2, docs/key-rotation.md) values start with v2.
 const CIPHERTEXT = /^v[1-9][0-9]{0,3}:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]*$/;
 
-// Columns stored with encrypt() (backend/crypto.js). The four the plan names are email, student ID,
-// TOTP secret and cup content; birth year and the three stats answers are encrypted the same way.
+// Encrypted columns. The four the plan names are email, student ID, TOTP secret and cup content.
+// Since v13 the six account columns (email, student ID, birth year, faculty, study year, gender) hold
+// ML-KEM account envelopes; the TOTP secret and cup content stay on DATA_KEY (backend/crypto.js).
 export const ENCRYPTED = Object.freeze({
   users: ['email_enc', 'student_id_enc', 'birth_year_enc', 'faculty_enc', 'study_year_enc', 'gender_enc', 'totp_secret_enc'],
   posts: ['content_enc'],
@@ -38,6 +41,9 @@ export function shorten(value, keep = 24) {
 }
 
 export const looksEncrypted = (value) => typeof value === 'string' && CIPHERTEXT.test(value);
+const ACCOUNT = new Set(Object.values(ACCOUNT_COLUMNS));
+// The right form for each column: an account envelope, or DATA_KEY ciphertext.
+const looksRight = (column, value) => (ACCOUNT.has(column) ? isAccountEnvelope(value) : looksEncrypted(value));
 
 export async function inspectRows({ limit = INSPECT_LIMIT, db = { query } } = {}) {
   const { rows: users } = await db.query(
@@ -71,7 +77,7 @@ export async function inspectRows({ limit = INSPECT_LIMIT, db = { query } } = {}
       for (const col of cols) {
         if (row[col] === null || row[col] === undefined) continue; // empty is fine: nothing stored
         encryptedFields += 1;
-        if (!looksEncrypted(row[col])) notEncrypted += 1;
+        if (!looksRight(col, row[col])) notEncrypted += 1;
       }
     }
   }

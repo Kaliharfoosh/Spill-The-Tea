@@ -26,7 +26,7 @@
 // v8: witness_marks, so any logged-in user can mark a cup "I saw this" (migration: migrate-v8.js).
 // v10: users.mfa_skips and sessions.mfa_setup_skipped: MFA setup can be skipped at sign-in 3 times.
 // v11: users.role_version and role_grants: dual-signed role grants (PQ-ACIL Milestone B, migrate-v11.js).
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 // Shared by SCHEMA (new databases) and MIGRATE_V8 (existing ones), so both build the same table.
 export const WITNESS_MARKS = `
@@ -102,11 +102,44 @@ BEGIN
 END $guard$;
 `;
 
+// v13 (PQ-CKMS Days 6-7, docs/pq-kem-audit.md section 7): the six account columns hold only ML-KEM
+// account envelopes, sealed by the app with the public key (backend/pq/accountSeal.js) and opened only
+// with the offline private key. This function is the database's side of that rule: the value must be
+// an envelope for the account compartment AND for this very row and column ("users/<id>/<field>"), so
+// old DATA_KEY ciphertext, plaintext, or an envelope copied from another user or column is refused.
+// It can't check the cryptography (that needs the private key), only that nothing else gets stored.
+// Shared by SCHEMA and the v13 migration. Its own dollar tag ($ae$), like role_grants_guard.
+export const ACCOUNT_ENVELOPE_FN = `
+CREATE OR REPLACE FUNCTION account_envelope_ok(value TEXT, user_id INTEGER, field TEXT)
+RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $ae$
+DECLARE e jsonb;
+BEGIN
+  IF value IS NULL THEN RETURN true; END IF;
+  BEGIN
+    e := value::jsonb;
+  EXCEPTION WHEN others THEN
+    RETURN false;
+  END;
+  RETURN jsonb_typeof(e) = 'object'
+     AND e->>'v' = '1'
+     AND e->>'suite' = 'MLKEM768-HKDFSHA384-A256GCM'
+     AND e->>'compartment' = 'account'
+     AND e->>'resource' = 'users/' || user_id || '/' || field;
+END $ae$;
+`;
+
+export const ACCOUNT_ENVELOPE_CHECK = `CHECK (
+    account_envelope_ok(email_enc, id, 'email') AND account_envelope_ok(student_id_enc, id, 'student_id')
+    AND account_envelope_ok(birth_year_enc, id, 'birth_year') AND account_envelope_ok(faculty_enc, id, 'faculty')
+    AND account_envelope_ok(study_year_enc, id, 'study_year') AND account_envelope_ok(gender_enc, id, 'gender')
+  )`;
+
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS schema_version (
   version INTEGER PRIMARY KEY
 );
 
+${ACCOUNT_ENVELOPE_FN}
 CREATE TABLE IF NOT EXISTS users (
   id                  SERIAL PRIMARY KEY,
   -- Admins choose a username; students get a random handle at first sign-in (WP 2.1).
@@ -114,7 +147,8 @@ CREATE TABLE IF NOT EXISTS users (
   role                TEXT NOT NULL DEFAULT 'spiller'
                       CHECK (role IN ('sipper','spiller','moderator','admin')),
 
-  -- Identity: encrypted, with blind indexes so the database can still enforce uniqueness.
+  -- Identity: sealed for the offline account key (v13), with blind indexes so the database can still
+  -- enforce uniqueness.
   email_enc           TEXT,
   email_hash          TEXT UNIQUE,            -- HMAC of the lower-cased email
   student_id_enc      TEXT,
@@ -158,7 +192,10 @@ CREATE TABLE IF NOT EXISTS users (
   ),
   CONSTRAINT consent_has_a_date CHECK (stats_consent = (stats_consent_at IS NOT NULL)),
   -- An MFA-enabled account always has a secret to check codes against.
-  CONSTRAINT mfa_needs_a_secret CHECK (NOT mfa_enabled OR totp_secret_enc IS NOT NULL)
+  CONSTRAINT mfa_needs_a_secret CHECK (NOT mfa_enabled OR totp_secret_enc IS NOT NULL),
+  -- v13: email, student ID, birth year, faculty, study year and gender are ML-KEM account envelopes
+  -- for this row and column, or empty (see ACCOUNT_ENVELOPE_FN above).
+  CONSTRAINT account_fields_are_envelopes ${ACCOUNT_ENVELOPE_CHECK}
 );
 
 CREATE TABLE IF NOT EXISTS posts (
@@ -307,7 +344,7 @@ INSERT INTO schema_version (version) VALUES (${SCHEMA_VERSION}) ON CONFLICT DO N
 export const RESET = `
 DROP TABLE IF EXISTS campus_stats, audit_log, rate_limits, recovery_codes, sessions, reports,
   witness_marks, reaction_marks, reactions, posts, role_grants, users, schema_version CASCADE;
-DROP FUNCTION IF EXISTS posts_guard(), audit_log_append_only(), role_grants_guard() CASCADE;
+DROP FUNCTION IF EXISTS posts_guard(), audit_log_append_only(), role_grants_guard(), account_envelope_ok(TEXT, INTEGER, TEXT) CASCADE;
 `;
 
 // Run at start-up. Returns true for an EMPTY database (the caller then applies SCHEMA) and false for
