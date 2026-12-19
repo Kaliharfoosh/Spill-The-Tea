@@ -9,7 +9,9 @@ Report it privately through GitHub instead: go to the **Security** tab of this r
 expect. We aim to reply within a few working days.
 
 Anything that could reveal who wrote a post (unmasking a poster) is treated as the most serious kind
-of report, because poster anonymity is the core promise of this app.
+of report, because poster anonymity is the core promise of this app. Close behind it: any way to read
+sealed personal data without the offline ML-KEM key, forge an ML-DSA / SLH-DSA signed record, or
+downgrade the hybrid post-quantum TLS connection to the database.
 
 ## Scope
 

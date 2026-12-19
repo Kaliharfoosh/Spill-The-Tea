@@ -1,1 +1,22 @@
 * text=auto eol=lf
+
+# ---------------------------------------------------------------------------
+# GitHub language statistics (Linguist)
+# The language bar should show the code that runs the app, not the material
+# we produced while building and testing it.
+# ---------------------------------------------------------------------------
+
+# Evidence, reports and the scripts that render them are coursework output.
+evidence/**           linguist-documentation
+docs/**               linguist-documentation
+
+# Machine-written files: audit checkpoints and published public keys.
+audit-checkpoints/**  linguist-generated
+keys/**               linguist-generated
+*.jsonl               linguist-generated
+
+# Static assets (fonts, art) are not source code.
+frontend/public/**    linguist-vendored
+
+# SQL is hidden by default; our at-rest verification query is real code.
+*.sql                 linguist-detectable
