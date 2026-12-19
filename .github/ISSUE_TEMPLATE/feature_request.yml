@@ -1,0 +1,16 @@
+name: Feature or improvement
+description: Suggest a change to the app, its security or its documentation.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What and why
+      description: The change you want and the problem it solves.
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy and security impact
+      description: Could it reveal who wrote a post, add personal data, or touch keys, roles or MFA? Name any OWASP ASVS controls involved.
