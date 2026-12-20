@@ -3,7 +3,7 @@
 Anonymous campus tea / confessions board for the BUE Data Privacy module (26CSCN26H, Option 1:
 Secure & Privacy-Hardened Mini-Application). Team: Habiba Harfoosh, Mayan Nassar, Moaaz Saeed.
 Every team member must be able to explain every part, so keep code simple, commented where
-the *security reason* isn't obvious, and add a line to `BUILD_LOG.md` for each milestone.
+the *security reason* isn't obvious.
 
 Code comments cite these as "project rule N" (the numbered privacy and security rules below).
 
@@ -33,7 +33,7 @@ Code comments cite these as "project rule N" (the numbered privacy and security 
 5. CI (`.github/workflows/ci.yml`) must be green before merging: jobs `test` (install, tests,
    `npm audit --audit-level=high`, dangerous-sink check, build) and `secrets` (gitleaks, full history).
    Never set `DATABASE_URL` in CI; tests run on PGlite. The `protect-main` ruleset needs 0 approvals.
-6. Workflow, PR template and policy: `CONTRIBUTING.md`, `.github/pull_request_template.md`, `SECURITY.md`.
+6. Workflow, PR template and policy: `.github/pull_request_template.md`, `SECURITY.md`.
 
 ## Privacy & security rules (non-negotiable)
 1. **Cups use app-generated public pseudonyms.** `posts.author_handle` holds the assigned handle
@@ -66,6 +66,6 @@ before adding it (new status value, or a separate flag on a served cup).
 ## Security baseline
 We follow **OWASP ASVS Level 2**. When implementing or reviewing, cite the control ID you apply
 (e.g. `ASVS-AC-02`, `ASVS-SESS-02`) in code comments where the reason isn't obvious, in the pull
-request's "Controls:" line and in `BUILD_LOG.md`. If a standard and the rules above differ, the stricter
-one wins. Work added for the standards is in `docs/PLAN.html` and `docs/TASKS.md` (Task D), all owned
+request's "Controls:" line. If a standard and the rules above differ, the stricter
+one wins. Work added for the standards is in `docs/PLAN.html`, all owned
 by Habiba, who keeps the standards coverage table.

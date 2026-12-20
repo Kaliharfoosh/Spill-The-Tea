@@ -16,7 +16,6 @@
 - [ ] Privacy rules in `docs/project-rules.md` still hold (no `user_id` on posts, no authors or reporters in logs, fuzzy times only)
 - [ ] Access checks are in the API (`requirePerm()`), not only in the React UI
 - [ ] Schema changes are in `backend/db/schema.js` and the reset step is noted below
-- [ ] One line added to `BUILD_LOG.md`
 
 ## How to check it
 
