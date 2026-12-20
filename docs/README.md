@@ -11,7 +11,6 @@ them (for example `docs/runbook.md`).
 | [security-architecture.svg](security-architecture.svg) / [.png](security-architecture.png) | Architecture diagram |
 | [screenshots/](screenshots/) | In-app screenshots used in the main README (local build, synthetic test accounts) |
 | [PLAN.html](PLAN.html) | Delivery plan and work packages |
-| [TASKS.md](TASKS.md) | Team task briefs |
 | [GLOSSARY.html](GLOSSARY.html) | Terms used in the project |
 
 ## Security design

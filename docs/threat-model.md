@@ -1,7 +1,7 @@
 # Spill The Tea: Threat Model & Risk Register
 
 **WP 1.1 · Owner: Moaaz · Status: ready for review (done once §7 is ticked)**
-Built from the proposal (section 4), `docs/PLAN.html` and the 2 Dec 2026 plan update in `BUILD_LOG.md` (students sign in with Google; only Admins have passwords; k-anonymity runs on real, consented sign-up data). Every threat below points to the work package (WP) that builds its control. The attack map in `docs/security-architecture.svg` shows the same layers.
+Built from the proposal (section 4), `docs/PLAN.html` and the 2 Dec 2026 plan update (students sign in with Google; only Admins have passwords; k-anonymity runs on real, consented sign-up data). Every threat below points to the work package (WP) that builds its control. The attack map in `docs/security-architecture.svg` shows the same layers.
 
 > **Updated 5 Dec 2026:** four roles (Sipper, Spiller, Moderator, Admin; Witness and Verifier retired in schema v9), cups publish immediately, Campus stats readable by Moderators and Admins only (`stats:read`), one encryption key `DATA_KEY` (with `DATA_KEY_VERSION` for rotation).
 

@@ -313,12 +313,12 @@ evidence/            Command output, benchmarks and figures behind the report
 | Cryptography | [crypto.md](docs/crypto.md) · [data-model.md](docs/data-model.md) · [key-rotation.md](docs/key-rotation.md) · [tls.md](docs/tls.md) |
 | Post-quantum | [pq-experiment.md](docs/pq-experiment.md) · [pq-kem-audit.md](docs/pq-kem-audit.md) · [pq-signatures.md](docs/pq-signatures.md) · [tls-pqc-plan.html](docs/tls-pqc-plan.html) |
 | Operations | [runbook.md](docs/runbook.md) · [continuity.md](docs/continuity.md) · [verification-checklist.md](docs/verification-checklist.md) |
-| History | [BUILD_LOG.md](BUILD_LOG.md): who built what, and why |
 
 ## Contributing and security reports
 
 Work on your own branch and open a pull request. `main` is protected, and CI (`test` + `secrets`)
-must pass before merging. See [CONTRIBUTING.md](CONTRIBUTING.md).
+must pass before merging. The checklist is in the
+[pull request template](.github/pull_request_template.md).
 
 Found a vulnerability? Please report it privately as described in [SECURITY.md](SECURITY.md) instead
 of opening a public issue.
